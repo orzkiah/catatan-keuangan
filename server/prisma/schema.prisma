@@ -326,6 +326,8 @@ model Attachment {
   mimeType      String   @map("mime_type") @db.VarChar(100)
   size          Int
   storageKey    String   @unique @map("storage_key")
+  /// Isi berkas disimpan di database (hosting tanpa disk permanen). Null = berkas lama di UPLOAD_DIR.
+  data          Bytes?
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)

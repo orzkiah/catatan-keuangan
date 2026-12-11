@@ -217,13 +217,13 @@ describe('Lampiran', () => {
 
     const list = (await u.call('GET', `/transactions/${t.id}/attachments`)).json().items;
     expect(list).toHaveLength(2);
+    // Isi berkas tersimpan di database, bukan di disk (hosting tanpa disk permanen)
     const row = await prisma.attachment.findUniqueOrThrow({ where: { id: att.id } });
-    const disk = path.resolve(env.UPLOAD_DIR, row.storageKey);
-    expect(existsSync(disk)).toBe(true);
+    expect(Buffer.from(row.data!).equals(PNG)).toBe(true);
+    expect(existsSync(path.resolve(env.UPLOAD_DIR, row.storageKey))).toBe(false);
 
-    // Hapus transaksi → lampiran & berkasnya ikut terhapus
+    // Hapus transaksi → lampiran ikut terhapus
     expect((await u.call('DELETE', `/transactions/${t.id}`)).statusCode).toBe(204);
     expect(await prisma.attachment.count({ where: { transactionId: t.id } })).toBe(0);
-    expect(existsSync(disk)).toBe(false);
   });
 });

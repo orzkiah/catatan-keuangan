@@ -27,6 +27,8 @@ export async function buildApp(opts: FastifyServerOptions = {}) {
   const app = Fastify({
     logger: env.NODE_ENV === 'test' ? false : { level: 'info' },
     bodyLimit: 1024 * 1024,
+    // Di hosting (Render) server berada di balik proxy: pakai IP asli pengguna untuk rate limit.
+    trustProxy: env.NODE_ENV === 'production',
     ...opts,
   });
 

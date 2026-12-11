@@ -1,9 +1,11 @@
 // Lampiran transaksi: gambar (JPEG/PNG/WEBP/HEIC) atau PDF, maks. 5 MB, maks. 10 per transaksi.
+// Isi berkas disimpan di kolom `data` (database), agar tetap aman di hosting tanpa disk permanen.
+// Lampiran lama (data null) masih dibaca dari UPLOAD_DIR.
 // Jenis berkas diperiksa dari isi (magic bytes), bukan dari nama/header saja.
 // Berkas hanya bisa dibuka pemiliknya: lewat API ber-token, atau tautan bertanda tangan yang berlaku 10 menit
 // (agar <Image>, browser, dan penampil PDF bisa membukanya tanpa header Authorization).
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
-import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
+import { readFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import multipart from '@fastify/multipart';
 import type { FastifyInstance } from 'fastify';
@@ -57,7 +59,9 @@ export function signedUrl(id: string) {
   return `/files/${id}?exp=${exp}&sig=${sign(id, exp)}`;
 }
 
-type Row = Awaited<ReturnType<typeof prisma.attachment.findFirstOrThrow>>;
+/** Kolom `data` (isi berkas) tidak ikut dimuat saat daftar/hapus agar ringan. */
+const NO_DATA = { data: true } as const;
+type Row = Omit<Awaited<ReturnType<typeof prisma.attachment.findFirstOrThrow>>, 'data'>;
 const serialize = (a: Row) => ({
   id: a.id,
   fileName: a.fileName,
@@ -82,7 +86,7 @@ export async function fileRoutes(app: FastifyInstance) {
     if (!valid) throw notFound('Tautan lampiran tidak valid atau sudah kedaluwarsa.');
     const a = await prisma.attachment.findUnique({ where: { id } });
     if (!a) throw notFound('Lampiran tidak ditemukan.');
-    const buf = await readFile(filePath(a.storageKey)).catch(() => null);
+    const buf = a.data ? Buffer.from(a.data) : await readFile(filePath(a.storageKey)).catch(() => null);
     if (!buf) throw notFound('Berkas lampiran tidak ditemukan di server.');
     const safeName = a.fileName.replace(/["\\\r\n]/g, '_');
     return reply
@@ -114,7 +118,7 @@ export async function attachmentRoutes(app: FastifyInstance) {
     app.get(`/${kind}/:id/attachments`, async (req) => {
       const { id } = z.object({ id: z.uuid() }).parse(req.params);
       const where = await owned(kind, req.userId, id);
-      const rows = await prisma.attachment.findMany({ where, orderBy: { createdAt: 'asc' } });
+      const rows = await prisma.attachment.findMany({ where, omit: NO_DATA, orderBy: { createdAt: 'asc' } });
       return { items: rows.map(serialize) };
     });
 
@@ -135,24 +139,18 @@ export async function attachmentRoutes(app: FastifyInstance) {
       const sniffed = sniff(buf);
       if (!sniffed) throw badRequest('Jenis berkas tidak didukung. Gunakan gambar (JPG, PNG, WEBP, HEIC) atau PDF.');
       const key = `${req.userId}/${randomUUID()}${sniffed.ext}`;
-      await mkdir(path.dirname(filePath(key)), { recursive: true });
-      await writeFile(filePath(key), buf);
       const name = (file.filename || `lampiran${sniffed.ext}`).replace(/[/\\]/g, '_').slice(0, 200);
-      try {
-        const a = await prisma.attachment.create({
-          data: { userId: req.userId, ...where, fileName: name, mimeType: sniffed.mime, size: buf.length, storageKey: key },
-        });
-        return reply.status(201).send({ attachment: serialize(a) });
-      } catch (e) {
-        await removeFiles([key]);
-        throw e;
-      }
+      const a = await prisma.attachment.create({
+        data: { userId: req.userId, ...where, fileName: name, mimeType: sniffed.mime, size: buf.length, storageKey: key, data: new Uint8Array(buf) },
+        omit: NO_DATA,
+      });
+      return reply.status(201).send({ attachment: serialize(a) });
     });
   }
 
   app.delete('/attachments/:id', async (req, reply) => {
     const { id } = z.object({ id: z.uuid() }).parse(req.params);
-    const a = await prisma.attachment.findFirst({ where: { id, userId: req.userId } });
+    const a = await prisma.attachment.findFirst({ where: { id, userId: req.userId }, omit: NO_DATA });
     if (!a) throw notFound('Lampiran tidak ditemukan.');
     await prisma.attachment.delete({ where: { id } });
     await removeFiles([a.storageKey]);

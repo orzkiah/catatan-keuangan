@@ -1,0 +1,26 @@
+# Blueprint Render untuk API Rupialog (paket gratis).
+# Database PostgreSQL di Neon: isi DATABASE_URL saat membuat Blueprint.
+services:
+  - type: web
+    name: rupialog-api
+    runtime: node
+    plan: free
+    region: singapore
+    # Server juga memakai folder ../shared, jadi build dijalankan dari root repo.
+    buildCommand: cd server && npm ci --include=dev && npx prisma generate
+    startCommand: cd server && npx prisma migrate deploy && npm start
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22.22.0"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: http://localhost:8081
+      - key: APP_URL
+        value: http://localhost:8081

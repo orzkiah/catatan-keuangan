@@ -45,5 +45,8 @@
     "@prisma/engines@7.10.1": true,
     "esbuild@0.28.2": true
   },
+  "engines": {
+    "node": ">=22 <25"
+  },
   "private": true
 }
