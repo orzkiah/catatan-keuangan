@@ -1,0 +1,13 @@
+# Ping server tiap ±10 menit agar Render gratis tidak tidur (tidur setelah 15 menit tanpa permintaan).
+# Satu layanan menyala terus ≈ 744 jam/bulan, masih di bawah jatah gratis Render 750 jam.
+name: keepalive
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: curl -fsS --max-time 90 https://rupialog-api.onrender.com/health
