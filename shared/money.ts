@@ -1,0 +1,66 @@
+// Nominal selalu bilangan bulat rupiah. Tidak ada floating point dalam perhitungan uang.
+
+const rupiahFormatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
+
+/**
+ * Mata uang tampilan (pengaturan pengguna). Nominal tetap bilangan bulat dalam satuan mata uang itu;
+ * mengganti mata uang hanya mengubah simbol, tidak mengonversi kurs.
+ */
+export const CURRENCIES = [
+  { code: 'IDR', symbol: 'Rp', label: 'Rupiah Indonesia' },
+  { code: 'USD', symbol: 'US$', label: 'Dolar Amerika' },
+  { code: 'SGD', symbol: 'S$', label: 'Dolar Singapura' },
+  { code: 'MYR', symbol: 'RM', label: 'Ringgit Malaysia' },
+  { code: 'EUR', symbol: '€', label: 'Euro' },
+  { code: 'JPY', symbol: '¥', label: 'Yen Jepang' },
+] as const;
+let currencySymbolValue = 'Rp';
+export function setDisplayCurrency(code: string) {
+  currencySymbolValue = CURRENCIES.find((c) => c.code === code)?.symbol ?? 'Rp';
+}
+export function currencySymbol() {
+  return currencySymbolValue;
+}
+
+/** 1500000 → "Rp1.500.000"; -25000 → "-Rp25.000" */
+export function formatRupiah(value: number, opts: { sign?: boolean } = {}): string {
+  const abs = rupiahFormatter.format(Math.abs(Math.round(value)));
+  const c = currencySymbolValue;
+  if (value < 0) return `-${c}${abs}`;
+  if (opts.sign && value > 0) return `+${c}${abs}`;
+  return `${c}${abs}`;
+}
+
+/** Versi ringkas untuk sel kalender & sumbu grafik: 1.500.000 → "1,5 jt" */
+export function formatRupiahShort(value: number): string {
+  const abs = Math.abs(value);
+  const sign = value < 0 ? '-' : '';
+  const fmt = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 1 });
+  if (abs >= 1_000_000_000) return `${sign}${fmt(abs / 1_000_000_000)} M`;
+  if (abs >= 1_000_000) return `${sign}${fmt(abs / 1_000_000)} jt`;
+  if (abs >= 1_000) return `${sign}${fmt(abs / 1_000)} rb`;
+  return `${sign}${abs}`;
+}
+
+/** Mengurai input pengguna "1.500.000" / "Rp 1.500.000" → 1500000. Mengembalikan null jika tidak valid. */
+export function parseRupiahInput(text: string): number | null {
+  const digits = text.replace(/[^0-9]/g, '');
+  if (!digits) return null;
+  const n = Number(digits);
+  return Number.isSafeInteger(n) ? n : null;
+}
+
+/** Menampilkan angka di kolom input dengan pemisah ribuan: 1500000 → "1.500.000" */
+export function formatThousands(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '';
+  return rupiahFormatter.format(value);
+}
+
+/** Batas aman nominal satu transaksi: 1 triliun rupiah. */
+export const MAX_AMOUNT = 1_000_000_000_000;
+
+/** Persentase bulat yang aman terhadap pembagian dengan nol. */
+export function percent(part: number, whole: number): number {
+  if (!whole) return 0;
+  return Math.round((part / whole) * 100);
+}

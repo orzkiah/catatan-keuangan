@@ -1,0 +1,145 @@
+// Penjadwal pengingat: dijalankan berkala oleh server (lihat startScheduler) dan juga saat pengguna membuka notifikasi.
+// Setiap notifikasi punya dedupeKey unik per pengguna, sehingga menjalankan ulang tidak pernah membuat duplikat.
+import { addDays, formatDMY, nowTimeJakarta, todayJakarta } from '../../../shared/dates.ts';
+import { formatRupiah } from '../../../shared/money.ts';
+import type { Prisma } from '../../generated/prisma/client.ts';
+import { prisma } from '../db.ts';
+import { isoDate, toDbDate } from '../lib/serialize.ts';
+import { occurrencesBetween, runRecurring } from '../modules/recurring/service.ts';
+import { summarizeGoal } from '../modules/savings/service.ts';
+
+export type NotificationPrefs = {
+  budget: boolean;
+  bills: boolean;
+  installments: boolean;
+  goals: boolean;
+  dailyReminder: boolean;
+  dailyReminderTime: string;
+};
+export const DEFAULT_PREFS: NotificationPrefs = { budget: true, bills: true, installments: true, goals: true, dailyReminder: true, dailyReminderTime: '20:00' };
+export const prefsOf = (raw: unknown): NotificationPrefs => ({ ...DEFAULT_PREFS, ...((raw ?? {}) as Partial<NotificationPrefs>) });
+
+/** Tagihan diingatkan mulai H-3 sampai dibayar. */
+export const BILL_LEAD_DAYS = 3;
+type Log = { error: (o: unknown, m: string) => void };
+
+const when = (date: string, today: string) => (date === today ? 'hari ini' : date < today ? `sejak ${formatDMY(date)} (terlambat)` : `pada ${formatDMY(date)}`);
+
+export async function checkReminders(userId: string, opts: { today?: string; now?: string } = {}) {
+  const today = opts.today ?? todayJakarta();
+  const now = opts.now ?? nowTimeJakarta();
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { notificationPrefs: true } });
+  if (!user) return [];
+  const prefs = prefsOf(user.notificationPrefs);
+  const notes: Prisma.NotificationCreateManyInput[] = [];
+  const soon = addDays(today, BILL_LEAD_DAYS);
+
+  // Tagihan & pengingat berulang (mode REMINDER) yang belum dibayar: jatuh tempo ≤ H+3, maksimal 30 hari ke belakang.
+  if (prefs.bills) {
+    const recs = await prisma.recurringTransaction.findMany({ where: { userId, isActive: true, mode: 'REMINDER', type: { not: 'INCOME' } } });
+    for (const r of recs) {
+      const dates = occurrencesBetween(r, addDays(today, -30), soon);
+      if (!dates.length) continue;
+      const paid = await prisma.transaction.findMany({ where: { recurringId: r.id, occurrenceDate: { in: dates.map(toDbDate) } }, select: { occurrenceDate: true } });
+      const paidSet = new Set(paid.map((p) => isoDate(p.occurrenceDate!)));
+      for (const d of dates.filter((x) => !paidSet.has(x))) {
+        const overdue = d < today;
+        notes.push({
+          userId,
+          type: 'BILL_DUE',
+          title: overdue ? `${r.name} belum dibayar` : `${r.name} jatuh tempo ${d === today ? 'hari ini' : formatDMY(d)}`,
+          body: `${formatRupiah(Number(r.amount))} jatuh tempo ${when(d, today)}.`,
+          link: `/recurring/${r.id}`,
+          // Kunci terpisah untuk "mendekati" dan "terlambat" agar keduanya bisa muncul sekali.
+          dedupeKey: `bill:${r.id}:${d}:${overdue ? 'late' : 'soon'}`,
+        });
+      }
+    }
+  }
+
+  // Cicilan utang yang mendekati/lewat jatuh tempo dan belum dibayar.
+  if (prefs.installments) {
+    const due = await prisma.debtPayment.findMany({
+      where: { status: { not: 'PAID' }, dueDate: { lte: toDbDate(soon), gte: toDbDate(addDays(today, -60)) }, debt: { userId, status: { not: 'PAID' } } },
+      include: { debt: { select: { id: true, kind: true, counterparty: true } } },
+    });
+    for (const p of due) {
+      const d = isoDate(p.dueDate);
+      const overdue = d < today;
+      const payable = p.debt.kind === 'PAYABLE';
+      notes.push({
+        userId,
+        type: 'INSTALLMENT_UNPAID',
+        title: payable ? `Cicilan ke ${p.debt.counterparty} ${overdue ? 'belum dibayar' : 'segera jatuh tempo'}` : `Cicilan dari ${p.debt.counterparty} ${overdue ? 'belum diterima' : 'segera jatuh tempo'}`,
+        body: `${formatRupiah(Number(p.amount))} jatuh tempo ${when(d, today)}.`,
+        link: `/debt/${p.debt.id}`,
+        dedupeKey: `inst:${p.id}:${overdue ? 'late' : 'soon'}`,
+      });
+    }
+  }
+
+  // Target tabungan yang tertinggal dari tenggat — paling banyak sekali per bulan per target.
+  if (prefs.goals) {
+    const goals = await prisma.savingsGoal.findMany({ where: { userId, status: 'ACTIVE', deadline: { not: null } }, include: { savingsAccount: { select: { id: true, name: true } } } });
+    for (const g of goals) {
+      const s = await summarizeGoal(g, today);
+      if (s.onTrack !== false || s.remaining <= 0) continue;
+      const passed = (s.daysLeft ?? 0) < 0;
+      notes.push({
+        userId,
+        type: 'GOAL_BEHIND',
+        title: passed ? `Target ${g.name} melewati tenggat` : `Target ${g.name} tertinggal`,
+        body: passed
+          ? `Masih kurang ${formatRupiah(s.remaining)} dari target ${formatRupiah(s.targetAmount)}.`
+          : `Perlu menabung sekitar ${formatRupiah(s.requiredPerMonth ?? 0)}/bulan agar tercapai pada ${formatDMY(s.deadline!)}.`,
+        link: `/goal/${g.id}`,
+        dedupeKey: `goal:${g.id}:${today.slice(0, 7)}`,
+      });
+    }
+  }
+
+  // Pengingat harian: setelah jam yang dipilih, bila hari ini belum ada transaksi yang dicatat.
+  if (prefs.dailyReminder && now >= prefs.dailyReminderTime) {
+    const count = await prisma.transaction.count({ where: { userId, date: toDbDate(today) } });
+    if (!count)
+      notes.push({
+        userId,
+        type: 'DAILY_REMINDER',
+        title: 'Sudah catat transaksi hari ini?',
+        body: 'Belum ada transaksi tercatat hari ini. Catat sekarang agar laporanmu tetap akurat.',
+        link: '/transaction/form',
+        dedupeKey: `daily:${today}`,
+      });
+  }
+
+  if (notes.length) await prisma.notification.createMany({ data: notes, skipDuplicates: true });
+  return notes.map((n) => n.dedupeKey);
+}
+
+/** Satu putaran penjadwal untuk semua pengguna: transaksi berulang otomatis lalu pengingat. */
+export async function runScheduledJobs(log?: Log) {
+  await runRecurring({ log }).catch((e) => log?.error(e, 'Gagal menjalankan transaksi berulang'));
+  const users = await prisma.user.findMany({ select: { id: true } });
+  for (const u of users) await checkReminders(u.id).catch((e) => log?.error(e, 'Gagal membuat pengingat'));
+}
+
+/** Penjadwal sederhana di dalam proses server (tiap 15 menit). Tidak dijalankan saat pengujian. */
+export function startScheduler(log: Log & { info: (m: string) => void }, everyMs = 15 * 60_000) {
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    try {
+      await runScheduledJobs(log);
+    } finally {
+      running = false;
+    }
+  };
+  const first = setTimeout(() => void tick(), 5_000);
+  const timer = setInterval(() => void tick(), everyMs);
+  log.info(`Penjadwal pengingat aktif (tiap ${Math.round(everyMs / 60_000)} menit).`);
+  return () => {
+    clearTimeout(first);
+    clearInterval(timer);
+  };
+}

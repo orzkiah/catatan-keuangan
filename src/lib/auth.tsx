@@ -1,0 +1,176 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ApiError, rawRequest, request } from './api';
+import { clearCache } from './query';
+import { storage } from './storage';
+import type { AuthResponse, User } from './types';
+import { setDisplayDateFormat } from '@shared/dates';
+import { setDisplayCurrency } from '@shared/money';
+
+// Refresh token disimpan di SecureStore (Android/iOS) / localStorage (web).
+// Access token (berlaku 15 menit) hanya di memori dan diperbarui otomatis.
+const REFRESH_KEY = 'monex.refreshToken';
+const ONBOARDED_KEY = 'monex.onboarded';
+
+type Status = 'loading' | 'signedOut' | 'signedIn';
+
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+export type Api = <T>(path: string, opts?: { method?: Method; body?: unknown }) => Promise<T>;
+export type FetchRaw = (path: string, init?: RequestInit) => Promise<Response>;
+
+type AuthContextValue = {
+  status: Status;
+  user: User | null;
+  onboarded: boolean;
+  completeOnboarding: () => void;
+  login: (email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
+  setUser: (u: User) => void;
+  api: Api;
+  fetchRaw: FetchRaw;
+};
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [status, setStatus] = useState<Status>('loading');
+  const [user, setUserState] = useState<User | null>(null);
+  // Mata uang & format tanggal dari profil berlaku untuk semua tampilan angka/tanggal.
+  const setUser = useCallback((u: User | null) => {
+    if (u) {
+      setDisplayCurrency(u.currency);
+      setDisplayDateFormat(u.dateFormat);
+    }
+    setUserState(u);
+  }, []);
+  const [onboarded, setOnboarded] = useState(false);
+  const accessToken = useRef<string | null>(null);
+  const refreshing = useRef<Promise<boolean> | null>(null);
+
+  const applySession = useCallback(async (res: AuthResponse) => {
+    accessToken.current = res.accessToken;
+    await storage.set(REFRESH_KEY, res.refreshToken);
+    setUser(res.user);
+    setStatus('signedIn');
+  }, [setUser]);
+
+  const signOutLocal = useCallback(async () => {
+    accessToken.current = null;
+    await storage.remove(REFRESH_KEY);
+    clearCache();
+    setUser(null);
+    setStatus('signedOut');
+  }, [setUser]);
+
+  /** Satu proses refresh untuk semua permintaan yang gagal bersamaan. */
+  const refreshSession = useCallback(async (): Promise<boolean> => {
+    if (!refreshing.current) {
+      refreshing.current = (async () => {
+        const token = await storage.get(REFRESH_KEY);
+        if (!token) return false;
+        try {
+          await applySession(await request<AuthResponse>('/auth/refresh', { method: 'POST', body: { refreshToken: token } }));
+          return true;
+        } catch (e) {
+          // Jaringan putus ≠ sesi tidak valid: jangan keluarkan pengguna karena offline.
+          if (e instanceof ApiError && e.status === 401) await signOutLocal();
+          return false;
+        } finally {
+          refreshing.current = null;
+        }
+      })();
+    }
+    return refreshing.current;
+  }, [applySession, signOutLocal]);
+
+  useEffect(() => {
+    (async () => {
+      setOnboarded((await storage.get(ONBOARDED_KEY)) === '1');
+      const ok = await refreshSession();
+      if (!ok) setStatus((s) => (s === 'loading' ? 'signedOut' : s));
+    })();
+  }, [refreshSession]);
+
+  const api = useCallback<Api>(
+    async (path, opts = {}) => {
+      try {
+        return await request(path, { ...opts, token: accessToken.current });
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401 && (await refreshSession())) {
+          return request(path, { ...opts, token: accessToken.current });
+        }
+        throw e;
+      }
+    },
+    [refreshSession],
+  );
+
+  const fetchRaw = useCallback<FetchRaw>(
+    async (path, init = {}) => {
+      try {
+        return await rawRequest(path, init, accessToken.current);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401 && (await refreshSession())) return rawRequest(path, init, accessToken.current);
+        throw e;
+      }
+    },
+    [refreshSession],
+  );
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      status,
+      user,
+      onboarded,
+      completeOnboarding: () => {
+        setOnboarded(true);
+        void storage.set(ONBOARDED_KEY, '1');
+      },
+      login: async (email, password) => {
+        await applySession(await request<AuthResponse>('/auth/login', { method: 'POST', body: { email, password } }));
+      },
+      register: async (name, email, password) => {
+        await applySession(await request<AuthResponse>('/auth/register', { method: 'POST', body: { name, email, password } }));
+      },
+      logout: async () => {
+        const token = await storage.get(REFRESH_KEY);
+        if (token) await request('/auth/logout', { method: 'POST', body: { refreshToken: token } }).catch(() => undefined);
+        await signOutLocal();
+      },
+      setUser,
+      api,
+      fetchRaw,
+    }),
+    [status, user, onboarded, applySession, signOutLocal, api, fetchRaw, setUser],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth harus di dalam AuthProvider');
+  return ctx;
+}
+
+export function useApi() {
+  return useAuth().api;
+}
+
+export function useFetchRaw() {
+  return useAuth().fetchRaw;
+}
+
+/** Pesan error ramah untuk ditampilkan (termasuk error validasi per kolom). */
+export function errorMessage(e: unknown): string {
+  if (e instanceof ApiError) return e.message;
+  if (e instanceof Error) return e.message;
+  return 'Terjadi kesalahan. Silakan coba lagi.';
+}
+
+export function fieldErrors(e: unknown): Record<string, string> {
+  if (!(e instanceof ApiError) || !Array.isArray(e.details)) return {};
+  const out: Record<string, string> = {};
+  for (const d of e.details as { path: string; message: string }[]) if (d.path && !out[d.path]) out[d.path] = d.message;
+  return out;
+}

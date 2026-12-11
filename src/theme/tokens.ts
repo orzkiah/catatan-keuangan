@@ -1,0 +1,98 @@
+// Design token Monex. Warna semantik mengikuti spesifikasi:
+// hijau = pemasukan, merah = pengeluaran, biru = saldo/informasi utama & transfer,
+// oranye = peringatan anggaran / tagihan & cicilan, ungu = tabungan.
+
+export type ColorScheme = 'light' | 'dark';
+
+const brand = {
+  primary: '#2D4BFF',
+  primaryPressed: '#1F38D6',
+};
+
+export const lightColors = {
+  ...brand,
+  primarySoft: '#E9EDFF',
+  onPrimary: '#FFFFFF',
+  background: '#F4F6FB',
+  surface: '#FFFFFF',
+  surfaceAlt: '#F1F3F9',
+  border: '#E3E7F0',
+  text: '#0E1430',
+  textMuted: '#5E6680',
+  textFaint: '#8A91A8',
+  income: '#139A4B',
+  incomeSoft: '#E5F6EC',
+  expense: '#D92D3A',
+  expenseSoft: '#FDE8EA',
+  transfer: '#2563EB',
+  transferSoft: '#E6EEFD',
+  warning: '#C96A00',
+  warningSoft: '#FFF1DC',
+  saving: '#7339D6',
+  savingSoft: '#F0E9FC',
+  overlay: 'rgba(14, 20, 48, 0.45)',
+  shadow: '#1B2559',
+};
+
+export type ThemeColors = typeof lightColors;
+
+export const darkColors: ThemeColors = {
+  ...brand,
+  primary: '#5B74FF',
+  primaryPressed: '#4760F0',
+  primarySoft: '#1C2550',
+  onPrimary: '#FFFFFF',
+  background: '#0A0F1F',
+  surface: '#141A2E',
+  surfaceAlt: '#1B2239',
+  border: '#262E48',
+  text: '#EEF1FA',
+  textMuted: '#A3AAC2',
+  textFaint: '#737B96',
+  income: '#3BC97A',
+  incomeSoft: '#12301F',
+  expense: '#FF6B76',
+  expenseSoft: '#3A1A1F',
+  transfer: '#6B9BFF',
+  transferSoft: '#17264A',
+  warning: '#FFAA3B',
+  warningSoft: '#3A2A12',
+  saving: '#B08CFF',
+  savingSoft: '#2A1F45',
+  overlay: 'rgba(0, 0, 0, 0.6)',
+  shadow: '#000000',
+};
+
+export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 } as const;
+export const radius = { sm: 8, md: 12, lg: 16, xl: 22, pill: 999 } as const;
+export const fontSize = { xs: 11, sm: 13, md: 15, lg: 17, xl: 20, xxl: 26, display: 34 } as const;
+
+/** Lebar layar untuk tata letak desktop (sidebar) */
+export const BREAKPOINT_DESKTOP = 1024;
+export const BREAKPOINT_TABLET = 700;
+
+/** Keluarga font per ketebalan (Android butuh nama font spesifik, bukan fontWeight). */
+export const fonts = {
+  regular: 'PlusJakartaSans_400Regular',
+  medium: 'PlusJakartaSans_500Medium',
+  semibold: 'PlusJakartaSans_600SemiBold',
+  bold: 'PlusJakartaSans_700Bold',
+  extrabold: 'PlusJakartaSans_800ExtraBold',
+} as const;
+
+export function fontForWeight(weight?: string | number): string {
+  switch (String(weight ?? '400')) {
+    case '500':
+      return fonts.medium;
+    case '600':
+      return fonts.semibold;
+    case '700':
+    case 'bold':
+      return fonts.bold;
+    case '800':
+    case '900':
+      return fonts.extrabold;
+    default:
+      return fonts.regular;
+  }
+}

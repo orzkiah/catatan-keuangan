@@ -1,0 +1,161 @@
+// Lampiran transaksi: gambar (JPEG/PNG/WEBP/HEIC) atau PDF, maks. 5 MB, maks. 10 per transaksi.
+// Jenis berkas diperiksa dari isi (magic bytes), bukan dari nama/header saja.
+// Berkas hanya bisa dibuka pemiliknya: lewat API ber-token, atau tautan bertanda tangan yang berlaku 10 menit
+// (agar <Image>, browser, dan penampil PDF bisa membukanya tanpa header Authorization).
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import multipart from '@fastify/multipart';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { Prisma } from '../../../generated/prisma/client.ts';
+import { prisma } from '../../db.ts';
+import { env } from '../../env.ts';
+import { badRequest, notFound } from '../../lib/errors.ts';
+
+export const MAX_SIZE = 5 * 1024 * 1024;
+const MAX_PER_TX = 10;
+const URL_TTL_SECONDS = 600;
+const root = path.resolve(env.UPLOAD_DIR);
+
+function sniff(buf: Buffer): { mime: string; ext: string } | null {
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return { mime: 'image/jpeg', ext: '.jpg' };
+  if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return { mime: 'image/png', ext: '.png' };
+  if (buf.length >= 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return { mime: 'image/webp', ext: '.webp' };
+  if (buf.length >= 5 && buf.toString('ascii', 0, 5) === '%PDF-') return { mime: 'application/pdf', ext: '.pdf' };
+  if (buf.length >= 12 && buf.toString('ascii', 4, 8) === 'ftyp' && /^(heic|heix|hevc|mif1|msf1)$/.test(buf.toString('ascii', 8, 12)))
+    return { mime: 'image/heic', ext: '.heic' };
+  return null;
+}
+
+const filePath = (key: string) => {
+  const p = path.resolve(root, key);
+  if (!p.startsWith(root + path.sep)) throw badRequest('Lokasi berkas tidak valid.');
+  return p;
+};
+
+/** Hapus berkas fisik (dipanggil setelah baris DB terhapus). Gagal menghapus tidak menggagalkan permintaan. */
+export async function removeFiles(keys: string[]) {
+  await Promise.all(keys.map((k) => unlink(filePath(k)).catch(() => undefined)));
+}
+
+/** Kunci berkas milik transaksi tertentu — ambil SEBELUM transaksi dihapus (baris lampiran ikut terhapus cascade). */
+export async function attachmentKeys(db: Prisma.TransactionClient | typeof prisma, transactionIds: string[], noteIds: string[] = []) {
+  if (!transactionIds.length && !noteIds.length) return [];
+  const rows = await db.attachment.findMany({
+    where: { OR: [{ transactionId: { in: transactionIds } }, { noteId: { in: noteIds } }] },
+    select: { storageKey: true },
+  });
+  return rows.map((r) => r.storageKey);
+}
+
+function sign(id: string, exp: number) {
+  return createHmac('sha256', env.JWT_SECRET).update(`attachment:${id}:${exp}`).digest('base64url');
+}
+export function signedUrl(id: string) {
+  const exp = Math.floor(Date.now() / 1000) + URL_TTL_SECONDS;
+  return `/files/${id}?exp=${exp}&sig=${sign(id, exp)}`;
+}
+
+type Row = Awaited<ReturnType<typeof prisma.attachment.findFirstOrThrow>>;
+const serialize = (a: Row) => ({
+  id: a.id,
+  fileName: a.fileName,
+  mimeType: a.mimeType,
+  size: a.size,
+  isImage: a.mimeType.startsWith('image/'),
+  url: signedUrl(a.id),
+  createdAt: a.createdAt.toISOString(),
+});
+
+/** Rute publik (tanpa login) untuk tautan bertanda tangan. */
+export async function fileRoutes(app: FastifyInstance) {
+  app.get('/files/:id', async (req, reply) => {
+    const { id } = z.object({ id: z.uuid() }).parse(req.params);
+    const q = z.object({ exp: z.coerce.number().int(), sig: z.string().min(10), download: z.coerce.boolean().optional() }).safeParse(req.query);
+    const expected = q.success ? sign(id, q.data.exp) : '';
+    const valid =
+      q.success &&
+      q.data.exp >= Math.floor(Date.now() / 1000) &&
+      expected.length === q.data.sig.length &&
+      timingSafeEqual(Buffer.from(expected), Buffer.from(q.data.sig));
+    if (!valid) throw notFound('Tautan lampiran tidak valid atau sudah kedaluwarsa.');
+    const a = await prisma.attachment.findUnique({ where: { id } });
+    if (!a) throw notFound('Lampiran tidak ditemukan.');
+    const buf = await readFile(filePath(a.storageKey)).catch(() => null);
+    if (!buf) throw notFound('Berkas lampiran tidak ditemukan di server.');
+    const safeName = a.fileName.replace(/["\\\r\n]/g, '_');
+    return reply
+      .header('Content-Type', a.mimeType)
+      .header('Content-Disposition', `${q.data!.download ? 'attachment' : 'inline'}; filename="${safeName}"`)
+      .header('Cache-Control', 'private, max-age=300')
+      .header('Cross-Origin-Resource-Policy', 'cross-origin')
+      .header('X-Content-Type-Options', 'nosniff')
+      .send(buf);
+  });
+}
+
+export async function attachmentRoutes(app: FastifyInstance) {
+  await app.register(multipart, { limits: { fileSize: MAX_SIZE, files: 1, fields: 5 } });
+
+  // Lampiran dapat dimiliki transaksi atau catatan; pemiliknya selalu diperiksa terhadap pengguna yang login.
+  const owners = {
+    transactions: { field: 'transactionId', label: 'Transaksi', check: (userId: string, id: string) => prisma.transaction.count({ where: { id, userId } }) },
+    notes: { field: 'noteId', label: 'Catatan', check: (userId: string, id: string) => prisma.note.count({ where: { id, userId } }) },
+  } as const;
+  type OwnerKind = keyof typeof owners;
+
+  const owned = async (kind: OwnerKind, userId: string, id: string) => {
+    if (!(await owners[kind].check(userId, id))) throw notFound(`${owners[kind].label} tidak ditemukan.`);
+    return { [owners[kind].field]: id } as { transactionId: string } | { noteId: string };
+  };
+
+  for (const kind of Object.keys(owners) as OwnerKind[]) {
+    app.get(`/${kind}/:id/attachments`, async (req) => {
+      const { id } = z.object({ id: z.uuid() }).parse(req.params);
+      const where = await owned(kind, req.userId, id);
+      const rows = await prisma.attachment.findMany({ where, orderBy: { createdAt: 'asc' } });
+      return { items: rows.map(serialize) };
+    });
+
+    app.post(`/${kind}/:id/attachments`, async (req, reply) => {
+      const { id } = z.object({ id: z.uuid() }).parse(req.params);
+      const where = await owned(kind, req.userId, id);
+      if (!req.isMultipart()) throw badRequest('Kirim berkas sebagai multipart/form-data dengan nama field "file".');
+      const count = await prisma.attachment.count({ where });
+      if (count >= MAX_PER_TX) throw badRequest(`Maksimal ${MAX_PER_TX} lampiran per ${owners[kind].label.toLowerCase()}.`);
+      const file = await req.file();
+      if (!file) throw badRequest('Berkas belum dipilih.');
+      const buf = await file.toBuffer().catch((e: { code?: string }) => {
+        if (e.code === 'FST_REQ_FILE_TOO_LARGE') throw badRequest('Ukuran berkas maksimal 5 MB.');
+        throw e;
+      });
+      if (file.file.truncated) throw badRequest('Ukuran berkas maksimal 5 MB.');
+      if (buf.length === 0) throw badRequest('Berkas kosong.');
+      const sniffed = sniff(buf);
+      if (!sniffed) throw badRequest('Jenis berkas tidak didukung. Gunakan gambar (JPG, PNG, WEBP, HEIC) atau PDF.');
+      const key = `${req.userId}/${randomUUID()}${sniffed.ext}`;
+      await mkdir(path.dirname(filePath(key)), { recursive: true });
+      await writeFile(filePath(key), buf);
+      const name = (file.filename || `lampiran${sniffed.ext}`).replace(/[/\\]/g, '_').slice(0, 200);
+      try {
+        const a = await prisma.attachment.create({
+          data: { userId: req.userId, ...where, fileName: name, mimeType: sniffed.mime, size: buf.length, storageKey: key },
+        });
+        return reply.status(201).send({ attachment: serialize(a) });
+      } catch (e) {
+        await removeFiles([key]);
+        throw e;
+      }
+    });
+  }
+
+  app.delete('/attachments/:id', async (req, reply) => {
+    const { id } = z.object({ id: z.uuid() }).parse(req.params);
+    const a = await prisma.attachment.findFirst({ where: { id, userId: req.userId } });
+    if (!a) throw notFound('Lampiran tidak ditemukan.');
+    await prisma.attachment.delete({ where: { id } });
+    await removeFiles([a.storageKey]);
+    return reply.status(204).send();
+  });
+}

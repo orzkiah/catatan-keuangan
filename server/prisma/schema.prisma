@@ -1,0 +1,517 @@
+// Skema database Monex — lihat docs/02-desain-database.md
+// Nominal: BigInt rupiah utuh. Tanggal transaksi: @db.Date (tanggal lokal Asia/Jakarta).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ThemeMode {
+  SYSTEM
+  LIGHT
+  DARK
+}
+
+enum AccountType {
+  CASH
+  BANK
+  EWALLET
+  DIGITAL_WALLET
+  SAVINGS
+  CREDIT_CARD
+}
+
+enum CategoryType {
+  INCOME
+  EXPENSE
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  TRANSFER
+  ADJUSTMENT
+}
+
+enum TransactionStatus {
+  COMPLETED
+  PENDING
+}
+
+enum PaymentMethod {
+  CASH
+  DEBIT
+  CREDIT
+  TRANSFER
+  EWALLET
+  QRIS
+  OTHER
+}
+
+enum GoalStatus {
+  ACTIVE
+  ACHIEVED
+  ARCHIVED
+}
+
+enum SavingsKind {
+  DEPOSIT
+  WITHDRAW
+}
+
+enum DebtKind {
+  PAYABLE
+  RECEIVABLE
+}
+
+enum DebtStatus {
+  ACTIVE
+  PAID
+  OVERDUE
+}
+
+enum DebtPaymentStatus {
+  SCHEDULED
+  PAID
+}
+
+enum Frequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum RecurringMode {
+  AUTO
+  REMINDER
+}
+
+enum RecurringKind {
+  SALARY
+  BILL
+  INSTALLMENT
+  SUBSCRIPTION
+  RENT
+  OTHER
+}
+
+enum NoteKind {
+  DAILY
+  EXPENSE
+  INCOME
+  PLAN
+  MONTHLY_NEEDS
+}
+
+enum NotificationType {
+  BUDGET_THRESHOLD
+  BUDGET_EXCEEDED
+  BILL_DUE
+  INSTALLMENT_UNPAID
+  GOAL_BEHIND
+  DAILY_REMINDER
+}
+
+model User {
+  id                String    @id @default(uuid()) @db.Uuid
+  name              String    @db.VarChar(100)
+  email             String    @unique @db.VarChar(255)
+  passwordHash      String    @map("password_hash")
+  currency          String    @default("IDR") @db.Char(3)
+  dateFormat        String    @default("DD/MM/YYYY") @map("date_format") @db.VarChar(20)
+  theme             ThemeMode @default(SYSTEM)
+  notificationPrefs Json      @default("{}") @map("notification_prefs")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  sessions       Session[]
+  passwordResets PasswordReset[]
+  accounts       Account[]
+  categories     Category[]
+  transactions   Transaction[]
+  tags           Tag[]
+  attachments    Attachment[]
+  budgets        Budget[]
+  goals          SavingsGoal[]
+  debts          Debt[]
+  recurring      RecurringTransaction[]
+  notes          Note[]
+  notifications  Notification[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  userAgent String?   @map("user_agent") @db.VarChar(255)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model PasswordReset {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_resets")
+}
+
+model Account {
+  id             String      @id @default(uuid()) @db.Uuid
+  userId         String      @map("user_id") @db.Uuid
+  name           String      @db.VarChar(60)
+  type           AccountType
+  initialBalance BigInt      @default(0) @map("initial_balance")
+  description    String?     @db.VarChar(255)
+  color          String      @default("#2D4BFF") @db.VarChar(9)
+  icon           String      @default("wallet") @db.VarChar(40)
+  isArchived     Boolean     @default(false) @map("is_archived")
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user             User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions     Transaction[]          @relation("TxAccount")
+  transfersIn      Transaction[]          @relation("TxToAccount")
+  goals            SavingsGoal[]
+  debts            Debt[]
+  recurring        RecurringTransaction[] @relation("RecAccount")
+  recurringTo      RecurringTransaction[] @relation("RecToAccount")
+
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Category {
+  id        String       @id @default(uuid()) @db.Uuid
+  userId    String       @map("user_id") @db.Uuid
+  name      String       @db.VarChar(60)
+  type      CategoryType
+  color     String       @default("#2D4BFF") @db.VarChar(9)
+  icon      String       @default("tag") @db.VarChar(40)
+  sortOrder Int          @default(0) @map("sort_order")
+  isSystem  Boolean      @default(false) @map("is_system")
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user             User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subcategories    Subcategory[]
+  transactions     Transaction[]
+  budgetCategories BudgetCategory[]
+  recurring        RecurringTransaction[]
+
+  @@unique([userId, type, name])
+  @@index([userId, type])
+  @@map("categories")
+}
+
+model Subcategory {
+  id         String   @id @default(uuid()) @db.Uuid
+  categoryId String   @map("category_id") @db.Uuid
+  name       String   @db.VarChar(60)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  category     Category               @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  recurring    RecurringTransaction[]
+
+  @@unique([categoryId, name])
+  @@map("subcategories")
+}
+
+model Transaction {
+  id              String            @id @default(uuid()) @db.Uuid
+  userId          String            @map("user_id") @db.Uuid
+  type            TransactionType
+  name            String            @db.VarChar(120)
+  amount          BigInt
+  date            DateTime          @db.Date
+  time            String            @default("00:00") @db.Char(5)
+  accountId       String            @map("account_id") @db.Uuid
+  toAccountId     String?           @map("to_account_id") @db.Uuid
+  categoryId      String?           @map("category_id") @db.Uuid
+  subcategoryId   String?           @map("subcategory_id") @db.Uuid
+  paymentMethod   PaymentMethod?    @map("payment_method")
+  note            String?
+  status          TransactionStatus @default(COMPLETED)
+  adjustmentSign  Int?              @map("adjustment_sign") @db.SmallInt
+  recurringId     String?           @map("recurring_id") @db.Uuid
+  occurrenceDate  DateTime?         @map("occurrence_date") @db.Date
+  clientRequestId String?           @map("client_request_id") @db.Uuid
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user          User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account       Account               @relation("TxAccount", fields: [accountId], references: [id], onDelete: Restrict)
+  toAccount     Account?              @relation("TxToAccount", fields: [toAccountId], references: [id], onDelete: Restrict)
+  category      Category?             @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  subcategory   Subcategory?          @relation(fields: [subcategoryId], references: [id], onDelete: SetNull)
+  recurring     RecurringTransaction? @relation(fields: [recurringId], references: [id], onDelete: SetNull)
+  tags          TransactionTag[]
+  attachments   Attachment[]
+  savingsEntry  SavingsTransaction?
+  debtPayment   DebtPayment?
+
+  @@unique([userId, clientRequestId])
+  @@unique([recurringId, occurrenceDate])
+  @@index([userId, date])
+  @@index([userId, accountId, date])
+  @@index([userId, toAccountId])
+  @@index([userId, categoryId, date])
+  @@index([userId, type, date])
+  @@map("transactions")
+}
+
+model Tag {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  name      String   @db.VarChar(40)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions TransactionTag[]
+  notes        NoteTag[]
+
+  @@unique([userId, name])
+  @@map("tags")
+}
+
+model TransactionTag {
+  transactionId String @map("transaction_id") @db.Uuid
+  tagId         String @map("tag_id") @db.Uuid
+
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  tag         Tag         @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([transactionId, tagId])
+  @@map("transaction_tags")
+}
+
+model NoteTag {
+  noteId String @map("note_id") @db.Uuid
+  tagId  String @map("tag_id") @db.Uuid
+
+  note Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([noteId, tagId])
+  @@map("note_tags")
+}
+
+model Attachment {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  transactionId String?  @map("transaction_id") @db.Uuid
+  noteId        String?  @map("note_id") @db.Uuid
+  fileName      String   @map("file_name") @db.VarChar(255)
+  mimeType      String   @map("mime_type") @db.VarChar(100)
+  size          Int
+  storageKey    String   @unique @map("storage_key")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transaction Transaction? @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  note        Note?        @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([transactionId])
+  @@index([noteId])
+  @@map("attachments")
+}
+
+model Budget {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  month        DateTime @db.Date
+  totalLimit   BigInt   @map("total_limit")
+  maxSpending  BigInt?  @map("max_spending")
+  savingTarget BigInt?  @map("saving_target")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categories BudgetCategory[]
+
+  @@unique([userId, month])
+  @@map("budgets")
+}
+
+model BudgetCategory {
+  id         String @id @default(uuid()) @db.Uuid
+  budgetId   String @map("budget_id") @db.Uuid
+  categoryId String @map("category_id") @db.Uuid
+  limit      BigInt
+
+  budget   Budget   @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([budgetId, categoryId])
+  @@map("budget_categories")
+}
+
+model SavingsGoal {
+  id               String     @id @default(uuid()) @db.Uuid
+  userId           String     @map("user_id") @db.Uuid
+  name             String     @db.VarChar(80)
+  targetAmount     BigInt     @map("target_amount")
+  deadline         DateTime?  @db.Date
+  savingsAccountId String     @map("savings_account_id") @db.Uuid
+  color            String     @default("#7339D6") @db.VarChar(9)
+  icon             String     @default("piggy-bank") @db.VarChar(40)
+  status           GoalStatus @default(ACTIVE)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  savingsAccount Account              @relation(fields: [savingsAccountId], references: [id], onDelete: Restrict)
+  entries        SavingsTransaction[]
+
+  @@index([userId])
+  @@map("savings_goals")
+}
+
+model SavingsTransaction {
+  id            String      @id @default(uuid()) @db.Uuid
+  goalId        String      @map("goal_id") @db.Uuid
+  transactionId String      @unique @map("transaction_id") @db.Uuid
+  kind          SavingsKind
+  amount        BigInt
+  date          DateTime    @db.Date
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  goal        SavingsGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@index([goalId])
+  @@map("savings_transactions")
+}
+
+model Debt {
+  id               String     @id @default(uuid()) @db.Uuid
+  userId           String     @map("user_id") @db.Uuid
+  kind             DebtKind
+  counterparty     String     @db.VarChar(100)
+  principal        BigInt
+  startDate        DateTime   @map("start_date") @db.Date
+  dueDate          DateTime?  @map("due_date") @db.Date
+  isInstallment    Boolean    @default(false) @map("is_installment")
+  installmentCount Int?       @map("installment_count")
+  accountId        String?    @map("account_id") @db.Uuid
+  note             String?
+  status           DebtStatus @default(ACTIVE)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account  Account?      @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  payments DebtPayment[]
+
+  @@index([userId, status])
+  @@map("debts")
+}
+
+model DebtPayment {
+  id            String            @id @default(uuid()) @db.Uuid
+  debtId        String            @map("debt_id") @db.Uuid
+  dueDate       DateTime          @map("due_date") @db.Date
+  amount        BigInt
+  status        DebtPaymentStatus @default(SCHEDULED)
+  paidAt        DateTime?         @map("paid_at") @db.Date
+  transactionId String?           @unique @map("transaction_id") @db.Uuid
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  debt        Debt         @relation(fields: [debtId], references: [id], onDelete: Cascade)
+  transaction Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+
+  @@index([debtId, status])
+  @@map("debt_payments")
+}
+
+model RecurringTransaction {
+  id            String          @id @default(uuid()) @db.Uuid
+  userId        String          @map("user_id") @db.Uuid
+  name          String          @db.VarChar(120)
+  type          TransactionType
+  amount        BigInt
+  accountId     String          @map("account_id") @db.Uuid
+  toAccountId   String?         @map("to_account_id") @db.Uuid
+  categoryId    String?         @map("category_id") @db.Uuid
+  subcategoryId String?         @map("subcategory_id") @db.Uuid
+  paymentMethod PaymentMethod?  @map("payment_method")
+  note          String?
+  frequency     Frequency
+  interval      Int             @default(1)
+  startDate     DateTime        @map("start_date") @db.Date
+  endDate       DateTime?       @map("end_date") @db.Date
+  nextRunDate   DateTime        @map("next_run_date") @db.Date
+  mode          RecurringMode   @default(AUTO)
+  kind          RecurringKind   @default(OTHER)
+  isActive      Boolean         @default(true) @map("is_active")
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account      Account       @relation("RecAccount", fields: [accountId], references: [id], onDelete: Restrict)
+  toAccount    Account?      @relation("RecToAccount", fields: [toAccountId], references: [id], onDelete: Restrict)
+  category     Category?     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  subcategory  Subcategory?  @relation(fields: [subcategoryId], references: [id], onDelete: SetNull)
+  transactions Transaction[]
+
+  @@index([userId, isActive, nextRunDate])
+  @@map("recurring_transactions")
+}
+
+model Note {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  title     String   @db.VarChar(120)
+  content   String   @default("")
+  kind      NoteKind @default(DAILY)
+  noteDate  DateTime @map("note_date") @db.Date
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tags        NoteTag[]
+  attachments Attachment[]
+
+  @@index([userId, noteDate])
+  @@map("notes")
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  type      NotificationType
+  title     String           @db.VarChar(120)
+  body      String           @db.VarChar(500)
+  link      String?          @db.VarChar(255)
+  dedupeKey String           @map("dedupe_key") @db.VarChar(160)
+  readAt    DateTime?        @map("read_at") @db.Timestamptz(6)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, readAt])
+  @@map("notifications")
+}
