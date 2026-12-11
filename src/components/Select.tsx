@@ -152,7 +152,7 @@ function OptionRow({
   return (
     <Pressable
       accessibilityRole="menuitem"
-      accessibilityState={{ selected: active }}
+      aria-selected={active}
       onPress={onPress}
       style={({ pressed }) => [
         styles.option,
@@ -207,7 +207,7 @@ export function Segmented<V extends string>({
           <Pressable
             key={o.value}
             accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
+            aria-selected={active}
             onPress={() => onChange(o.value)}
             style={[
               styles.segItem,

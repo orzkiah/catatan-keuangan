@@ -14,7 +14,7 @@ export function ColorPicker({ value, onChange, label = 'Warna' }: { value: strin
           <Pressable
             key={c}
             accessibilityRole="radio"
-            accessibilityState={{ selected: c === value }}
+            aria-selected={c === value}
             accessibilityLabel={`Warna ${c}`}
             onPress={() => onChange(c)}
             style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: c, alignItems: 'center', justifyContent: 'center' }}
@@ -49,7 +49,7 @@ export function IconPicker({
             <Pressable
               key={name}
               accessibilityRole="radio"
-              accessibilityState={{ selected: active }}
+              aria-selected={active}
               accessibilityLabel={`Ikon ${name}`}
               onPress={() => onChange(name)}
               style={{

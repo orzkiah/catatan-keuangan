@@ -4,8 +4,8 @@ import { storage } from '@/lib/storage';
 import {
   BREAKPOINT_DESKTOP,
   BREAKPOINT_TABLET,
-  darkColors,
-  lightColors,
+  themeColors,
+  type Accent,
   type ColorScheme,
   type ThemeColors,
 } from './tokens';
@@ -17,18 +17,25 @@ type ThemeContextValue = {
   scheme: ColorScheme;
   colors: ThemeColors;
   setMode: (mode: ThemeMode) => void;
+  accent: Accent;
+  setAccent: (accent: Accent) => void;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 const STORAGE_KEY = 'monex.theme';
+const ACCENT_KEY = 'monex.accent';
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
   const [mode, setModeState] = useState<ThemeMode>('system');
+  const [accent, setAccentState] = useState<Accent>('blue');
 
   useEffect(() => {
     storage.get(STORAGE_KEY).then((v) => {
       if (v === 'light' || v === 'dark' || v === 'system') setModeState(v);
+    });
+    storage.get(ACCENT_KEY).then((v) => {
+      if (v === 'blue' || v === 'pink' || v === 'green') setAccentState(v);
     });
   }, []);
 
@@ -37,13 +44,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return {
       mode,
       scheme,
-      colors: scheme === 'dark' ? darkColors : lightColors,
+      colors: themeColors(scheme, accent),
       setMode: (m) => {
         setModeState(m);
         void storage.set(STORAGE_KEY, m);
       },
+      accent,
+      setAccent: (a) => {
+        setAccentState(a);
+        void storage.set(ACCENT_KEY, a);
+      },
     };
-  }, [mode, system]);
+  }, [mode, system, accent]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

@@ -120,7 +120,7 @@ function CategoryCard({ c, all, onEdit }: { c: Category; all: Category[]; onEdit
 
   return (
     <Card padded={false}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${c.name}, ${formatRupiah(c.total)}`} onPress={() => setOpen(!open)} style={styles.head}>
+      <Pressable accessibilityRole="button" aria-expanded={open} accessibilityLabel={`${c.name}, ${formatRupiah(c.total)}`} onPress={() => setOpen(!open)} style={styles.head}>
         <View style={[styles.icon, { backgroundColor: c.color + '1F' }]}>
           <ic.Icon size={20} color={c.color} />
         </View>

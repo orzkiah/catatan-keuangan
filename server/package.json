@@ -1,7 +1,7 @@
 {
-  "name": "monex-server",
+  "name": "rupialog-server",
   "version": "1.0.0",
-  "description": "API REST Monex",
+  "description": "API REST Rupialog",
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",

@@ -66,12 +66,12 @@ export async function ioRoutes(app: FastifyInstance) {
       const data = [TX_EXPORT_COLUMNS.map((c) => c.header), ...rows.map((r) => TX_EXPORT_COLUMNS.map((c) => (r as Record<string, unknown>)[c.key]))];
       return sendFile(reply, toCsv(data), `transaksi-${range}.csv`, 'text/csv; charset=utf-8');
     }
-    const buf = await buildWorkbook([{ name: 'Transaksi', title: `Transaksi Monex (${txs.length})`, columns: TX_EXPORT_COLUMNS, rows }]);
+    const buf = await buildWorkbook([{ name: 'Transaksi', title: `Transaksi Rupialog (${txs.length})`, columns: TX_EXPORT_COLUMNS, rows }]);
     return sendFile(reply, buf, `transaksi-${range}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   });
 
   app.get('/transactions/import/template', async (_req, reply) =>
-    sendFile(reply, toCsv([TX_EXPORT_COLUMNS.map((c) => c.header)]), 'template-impor-monex.csv', 'text/csv; charset=utf-8'),
+    sendFile(reply, toCsv([TX_EXPORT_COLUMNS.map((c) => c.header)]), 'template-impor-rupialog.csv', 'text/csv; charset=utf-8'),
   );
 
   app.post('/transactions/import', { bodyLimit: 6 * 1024 * 1024 }, async (req) => {

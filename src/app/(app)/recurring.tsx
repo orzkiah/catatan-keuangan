@@ -140,7 +140,7 @@ function RecurringCard({ r, style }: { r: Recurring; style?: object }) {
           <Text weight="700" numberOfLines={1}>
             {r.name}
           </Text>
-          <Text variant="caption" color="textMuted" numberOfLines={1}>
+          <Text variant="caption" color="textMuted" numberOfLines={2}>
             {RECURRING_KIND_LABEL[r.kind]} · {frequencyText(r)} · {r.mode === 'AUTO' ? 'otomatis' : 'tandai bayar'}
           </Text>
         </View>

@@ -9,6 +9,7 @@ import { useNotes } from '@/features/data';
 import { NOTE_KIND_LABEL, type Note, type NoteKind } from '@/lib/types';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
+import { maskAmountsInText } from '@shared/money';
 
 const KINDS = Object.keys(NOTE_KIND_LABEL) as NoteKind[];
 
@@ -92,11 +93,12 @@ function Chip({ label, active, onPress, small }: { label: string; active: boolea
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Filter ${label}`}
-      accessibilityState={{ selected: active }}
+      aria-selected={active}
       onPress={onPress}
+      hitSlop={small ? 10 : 6}
       style={({ hovered }) => [
         styles.chip,
-        small && { paddingVertical: 4, paddingHorizontal: spacing.sm },
+        small && { paddingVertical: 4, paddingHorizontal: spacing.sm, minHeight: 28 },
         { backgroundColor: active ? colors.primary : hovered ? colors.surfaceAlt : colors.surface, borderColor: active ? colors.primary : colors.border },
       ]}
     >
@@ -110,7 +112,7 @@ function Chip({ label, active, onPress, small }: { label: string; active: boolea
 function NoteCard({ n, style }: { n: Note; style?: object }) {
   const { colors } = useTheme();
   return (
-    <Card onPress={() => router.push({ pathname: '/note/[id]', params: { id: n.id } })} style={[{ gap: spacing.sm }, style]} accessibilityLabel={`Catatan ${n.title}`} testID={`note-${n.id}`}>
+    <Card onPress={() => router.push({ pathname: '/note/[id]', params: { id: n.id } })} style={[{ gap: spacing.sm }, style]} accessibilityLabel={`Catatan ${maskAmountsInText(n.title)}`} testID={`note-${n.id}`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
         <Badge label={NOTE_KIND_LABEL[n.kind]} tone={n.kind === 'INCOME' ? 'income' : n.kind === 'EXPENSE' ? 'expense' : n.kind === 'PLAN' ? 'saving' : n.kind === 'MONTHLY_NEEDS' ? 'warning' : 'primary'} />
         <Text variant="tiny" color="textFaint">
@@ -118,11 +120,11 @@ function NoteCard({ n, style }: { n: Note; style?: object }) {
         </Text>
       </View>
       <Text weight="700" numberOfLines={2}>
-        {n.title}
+        {maskAmountsInText(n.title)}
       </Text>
       {n.content ? (
         <Text variant="caption" color="textMuted" numberOfLines={3}>
-          {n.content}
+          {maskAmountsInText(n.content)}
         </Text>
       ) : null}
       {n.tags.length || n.attachmentCount ? (
@@ -147,5 +149,5 @@ function NoteCard({ n, style }: { n: Note; style?: object }) {
 }
 
 const styles = StyleSheet.create({
-  chip: { borderWidth: 1, borderRadius: radius.pill, paddingVertical: 6, paddingHorizontal: spacing.md },
+  chip: { borderWidth: 1, borderRadius: radius.pill, paddingVertical: 6, paddingHorizontal: spacing.md, minHeight: 36, justifyContent: 'center' },
 });

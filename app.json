@@ -1,26 +1,25 @@
 {
   "expo": {
-    "name": "Monex",
-    "slug": "monex",
+    "name": "Rupialog",
+    "slug": "rupialog",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "monex",
+    "scheme": "rupialog",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.monex.keuangan",
+      "bundleIdentifier": "com.rupialog.app",
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.monex.keuangan"
+      "package": "com.rupialog.app"
     },
     "web": {
       "output": "single",
@@ -31,9 +30,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#2D4BFF",
+          "backgroundColor": "#004aad",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 96
         }
       ],
       "expo-sharing",
@@ -42,8 +41,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Monex memerlukan akses galeri untuk melampirkan foto struk atau nota ke transaksi.",
-          "cameraPermission": "Monex memerlukan akses kamera untuk memotret struk atau nota transaksi.",
+          "photosPermission": "Rupialog memerlukan akses galeri untuk melampirkan foto struk atau nota ke transaksi.",
+          "cameraPermission": "Rupialog memerlukan akses kamera untuk memotret struk atau nota transaksi.",
           "microphonePermission": false
         }
       ],

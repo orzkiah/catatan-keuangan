@@ -61,7 +61,7 @@ export function AuthShell({
                 <LogoMark size={44} />
               </View>
               <Text variant="heading" style={{ color: '#fff' }}>
-                monex
+                rupialog
               </Text>
             </View>
             <View style={styles.sideArt}>

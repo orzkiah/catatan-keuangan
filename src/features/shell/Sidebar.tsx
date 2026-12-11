@@ -24,10 +24,10 @@ export function Sidebar() {
     <View style={[styles.root, { backgroundColor: colors.surface, borderRightColor: colors.border }]} accessibilityRole="menu">
       <View style={styles.brand}>
         <LogoMark size={36} />
-        <Text variant="heading">monex</Text>
+        <Text variant="heading">rupialog</Text>
       </View>
 
-      <Button title="Tambah Transaksi" icon={Plus} fullWidth onPress={() => router.push('/transaction/form')} style={{ marginBottom: spacing.xl }} testID="sidebar-add" />
+      <Button title="Tambah transaksi" icon={Plus} fullWidth onPress={() => router.push('/transaction/form')} style={{ marginBottom: spacing.xl }} testID="sidebar-add" />
 
       <View style={{ gap: 4, flex: 1 }}>
         {NAV_ITEMS.map((item) => {
@@ -36,7 +36,7 @@ export function Sidebar() {
             <Pressable
               key={item.href}
               accessibilityRole="menuitem"
-              accessibilityState={{ selected: active }}
+              aria-current={active ? 'page' : undefined}
               onPress={() => router.navigate(item.href as never)}
               style={({ pressed, hovered }) => [
                 styles.item,

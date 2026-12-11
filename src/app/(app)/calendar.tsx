@@ -178,7 +178,7 @@ export default function CalendarScreen() {
                 testID="cal-period"
               >
                 <CalendarDays size={16} color={colors.primary} />
-                <Text weight="800" numberOfLines={1} style={{ flexShrink: 1 }}>
+                <Text weight="800" numberOfLines={2} align="center" style={{ flexShrink: 1 }}>
                   {periodLabel(mode, selected)}
                 </Text>
               </Pressable>
@@ -192,7 +192,7 @@ export default function CalendarScreen() {
             <View style={{ flex: 1 }}>
               <TextField
                 icon={Search}
-                placeholder="Cari transaksi, kategori, catatan…"
+                placeholder="Cari transaksi…"
                 value={searchInput}
                 onChangeText={setSearchInput}
                 accessibilityLabel="Cari transaksi"
@@ -358,7 +358,7 @@ function SummaryCard({ icon: Icon, color, label, value, hint, onPress }: { icon:
         {value}
       </Text>
       {hint ? (
-        <Text variant="tiny" color="textFaint" numberOfLines={1}>
+        <Text variant="tiny" color="textFaint" numberOfLines={2}>
           {hint}
         </Text>
       ) : null}

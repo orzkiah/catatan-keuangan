@@ -1,4 +1,4 @@
-# Monex — Analisis Kebutuhan & Arsitektur
+# Rupialog — Analisis Kebutuhan & Arsitektur
 
 Dokumen Tahap 1. Status: **draf, menunggu persetujuan** sebelum implementasi.
 

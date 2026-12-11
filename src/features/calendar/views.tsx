@@ -85,7 +85,7 @@ export function MonthGrid({
                 key={d}
                 testID={`cal-day-${d}`}
                 accessibilityRole="button"
-                accessibilityState={{ selected: isSel }}
+                aria-selected={isSel}
                 accessibilityLabel={cellLabel(d, day, sch)}
                 disabled={!inMonth}
                 onPress={() => onSelect(d)}
@@ -229,7 +229,7 @@ export function WeekView({
             key={d.date}
             testID={`cal-day-${d.date}`}
             accessibilityRole="button"
-            accessibilityState={{ selected: isSel }}
+            aria-selected={isSel}
             accessibilityLabel={cellLabel(d.date, d, sch)}
             onPress={() => onSelect(d.date)}
             style={({ hovered }) => [

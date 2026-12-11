@@ -95,7 +95,7 @@ function DatePickerBody({ visible, value, onClose, onSelect, title = 'Pilih tang
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={formatDMY(d)}
-                accessibilityState={{ selected: isPicked, disabled: !!disabled }}
+                aria-selected={isPicked} aria-disabled={!!disabled}
                 disabled={!!disabled}
                 onPress={() => setPicked(d)}
                 style={[

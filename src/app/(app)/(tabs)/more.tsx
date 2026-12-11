@@ -74,7 +74,7 @@ export default function MoreScreen() {
       </Card>
 
       <Text variant="tiny" color="textFaint" align="center" style={{ marginTop: spacing.xl }}>
-        Monex · data tersimpan di server dan hanya dapat diakses akun Anda.
+        Rupialog · data tersimpan di server dan hanya dapat diakses akun Anda.
       </Text>
     </Screen>
   );

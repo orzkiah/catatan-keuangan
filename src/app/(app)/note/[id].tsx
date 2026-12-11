@@ -144,6 +144,7 @@ export default function NoteEditor() {
                     accessibilityRole="button"
                     accessibilityLabel={`Hapus tag ${t}`}
                     onPress={() => setTags(tags.filter((x) => x !== t))}
+                    hitSlop={10}
                     style={[styles.tag, { backgroundColor: colors.primarySoft }]}
                   >
                     <Text variant="caption" color="primary" weight="600">

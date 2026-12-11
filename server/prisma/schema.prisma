@@ -1,4 +1,4 @@
-// Skema database Monex — lihat docs/02-desain-database.md
+// Skema database Rupialog — lihat docs/02-desain-database.md
 // Nominal: BigInt rupiah utuh. Tanggal transaksi: @db.Date (tanggal lokal Asia/Jakarta).
 
 generator client {

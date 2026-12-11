@@ -1,17 +1,29 @@
-// Design token Monex. Warna semantik mengikuti spesifikasi:
+// Design token Rupialog. Warna semantik mengikuti spesifikasi:
 // hijau = pemasukan, merah = pengeluaran, biru = saldo/informasi utama & transfer,
 // oranye = peringatan anggaran / tagihan & cicilan, ungu = tabungan.
 
 export type ColorScheme = 'light' | 'dark';
 
-const brand = {
-  primary: '#2D4BFF',
-  primaryPressed: '#1F38D6',
+/** Warna aksen tema (dipilih pengguna). Hanya warna merek yang berubah; warna semantik tetap. */
+export type Accent = 'blue' | 'pink' | 'green';
+
+const accents = {
+  blue: {
+    light: { primary: '#2D4BFF', primaryPressed: '#1F38D6', primarySoft: '#E9EDFF', primaryDeep: '#1A2FC9', primaryTint: '#DDE3FF' },
+    dark: { primary: '#5B74FF', primaryPressed: '#4760F0', primarySoft: '#1C2550', primaryDeep: '#1A2FC9', primaryTint: '#2A3570' },
+  },
+  pink: {
+    light: { primary: '#D6336C', primaryPressed: '#B82A5C', primarySoft: '#FDE8EF', primaryDeep: '#A8234F', primaryTint: '#F9D3E0' },
+    dark: { primary: '#E0457B', primaryPressed: '#C93768', primarySoft: '#3A1A28', primaryDeep: '#A8234F', primaryTint: '#5A2238' },
+  },
+  green: {
+    light: { primary: '#047857', primaryPressed: '#03634A', primarySoft: '#E1F5EC', primaryDeep: '#035E45', primaryTint: '#C8EDDD' },
+    dark: { primary: '#059669', primaryPressed: '#047857', primarySoft: '#12302A', primaryDeep: '#035E45', primaryTint: '#1E4A3C' },
+  },
 };
 
 export const lightColors = {
-  ...brand,
-  primarySoft: '#E9EDFF',
+  ...accents.blue.light,
   onPrimary: '#FFFFFF',
   background: '#F4F6FB',
   surface: '#FFFFFF',
@@ -37,10 +49,7 @@ export const lightColors = {
 export type ThemeColors = typeof lightColors;
 
 export const darkColors: ThemeColors = {
-  ...brand,
-  primary: '#5B74FF',
-  primaryPressed: '#4760F0',
-  primarySoft: '#1C2550',
+  ...accents.blue.dark,
   onPrimary: '#FFFFFF',
   background: '#0A0F1F',
   surface: '#141A2E',
@@ -63,6 +72,10 @@ export const darkColors: ThemeColors = {
   shadow: '#000000',
 };
 
+export function themeColors(scheme: ColorScheme, accent: Accent): ThemeColors {
+  return { ...(scheme === 'dark' ? darkColors : lightColors), ...accents[accent][scheme] };
+}
+
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 } as const;
 export const radius = { sm: 8, md: 12, lg: 16, xl: 22, pill: 999 } as const;
 export const fontSize = { xs: 11, sm: 13, md: 15, lg: 17, xl: 20, xxl: 26, display: 34 } as const;
@@ -78,7 +91,7 @@ export const fonts = {
   semibold: 'PlusJakartaSans_600SemiBold',
   bold: 'PlusJakartaSans_700Bold',
   extrabold: 'PlusJakartaSans_800ExtraBold',
-} as const;
+};
 
 export function fontForWeight(weight?: string | number): string {
   switch (String(weight ?? '400')) {
@@ -86,12 +99,12 @@ export function fontForWeight(weight?: string | number): string {
       return fonts.medium;
     case '600':
       return fonts.semibold;
+    // Berat maksimal 600: 700–900 dipetakan ke semibold agar judul & angka tidak terlalu tebal.
     case '700':
     case 'bold':
-      return fonts.bold;
     case '800':
     case '900':
-      return fonts.extrabold;
+      return fonts.semibold;
     default:
       return fonts.regular;
   }

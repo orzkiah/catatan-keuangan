@@ -1,5 +1,5 @@
 // Ilustrasi vektor orisinal bernuansa biru (mengikuti arah visual referensi), dibuat dengan react-native-svg.
-import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -20,9 +20,9 @@ function usePalette() {
   const { colors, scheme } = useTheme();
   return {
     blue: colors.primary,
-    deep: '#1A2FC9',
-    light: scheme === 'dark' ? '#2A3570' : '#DDE3FF',
-    soft: scheme === 'dark' ? '#1C2550' : '#EEF1FF',
+    deep: colors.primaryDeep,
+    light: colors.primaryTint,
+    soft: colors.primarySoft,
     white: scheme === 'dark' ? '#E9ECFA' : '#FFFFFF',
     green: colors.income,
     red: colors.expense,
@@ -31,18 +31,14 @@ function usePalette() {
 }
 
 export function LogoMark({ size = 40 }: Props) {
-  const { colors } = useTheme();
+  const { colors, scheme, accent } = useTheme();
+  // Biru merek #004aad di tema biru terang; tema lain / mode gelap mengikuti warna tema.
+  const blue = scheme === 'light' && accent === 'blue' ? '#004aad' : colors.primary;
   return (
-    <Svg width={size} height={size} viewBox="0 0 48 48" accessibilityLabel="Logo Monex">
-      <Defs>
-        <LinearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#4D66FF" />
-          <Stop offset="1" stopColor={colors.primary} />
-        </LinearGradient>
-      </Defs>
-      <Rect x="2" y="2" width="44" height="44" rx="14" fill="url(#lg)" />
-      <Path d="M13 33V17l11 9 11-9v16" stroke="#fff" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <Circle cx="35" cy="13" r="3" fill="#FFD166" />
+    <Svg width={size} height={size} viewBox="175 44 1240 1240" accessibilityLabel="Logo Rupialog">
+      <Path fill={blue} d="M375.5 1232.7V451.7c3.9-1.3 5.6-2.3 7.3-2.3 159.4-.1 319-2.5 478.4.6 92.5 1.8 160.7 50.1 196.8 135.3 35.7 84.2 20.3 163.3-38.7 233.5-5.1 6.1-9.8 12.5-12.2 15.5 42.5 42 83.1 82.1 124.5 123-1.6.9.2.3 1.5-.9 3.4-3 6.8-6.2 9.8-9.6 112.4-125.8 143.9-270.3 80.3-426-64.5-157.7-189.6-244.1-360.2-248.3-214.3-5.3-428.9-1.4-643.3-1.5-4.5 0-9.1.4-14.1.8v960.9z" />
+      <Path fill={blue} d="M631.1 1232.7V845.8c47.8 47.4 96 95.1 144 142.6 36.7 36.3 73.3 72.6 109.8 108.6h-2.3l134.3 135.7h278.2c-176-175.2-352-350.3-528.8-526.3h156V541.5H471.3v691.2z" />
+      <Circle cx={1269.2} cy={212.6} r={116.4} fill="#ffbd59" />
     </Svg>
   );
 }

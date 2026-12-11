@@ -1,6 +1,6 @@
 // HTML laporan untuk PDF & cetak. Grafik digambar sebagai SVG statis agar ikut tercetak.
 import { formatDMY, formatLong, todayJakarta } from '@shared/dates';
-import { formatRupiah } from '@shared/money';
+import { formatRupiah, withAmountsShown } from '@shared/money';
 import type { Report, ReportChart } from '@/lib/types';
 import { changeTone, formatValue } from './format';
 
@@ -75,7 +75,12 @@ function chartSvg(c: ReportChart): string {
   return `<svg viewBox="0 -14 ${W} ${H + 14}" width="100%">${legend}${bars}${labels}</svg>`;
 }
 
-export function reportHtml(r: Report, filtersLabel: string, userName?: string) {
+/** Berkas PDF/cetak selalu berisi nominal asli, walau mode sembunyikan nominal aktif di layar. */
+export function reportHtml(r: Report, filtersLabel: string, userName?: string): string {
+  return withAmountsShown(() => buildReportHtml(r, filtersLabel, userName));
+}
+
+function buildReportHtml(r: Report, filtersLabel: string, userName?: string) {
   const summary = r.summary
     .map((s) => {
       const ch =
@@ -118,7 +123,7 @@ export function reportHtml(r: Report, filtersLabel: string, userName?: string) {
   .chart { border: 1px solid #E3E7F0; border-radius: 10px; padding: 10px; }
   .foot { margin-top: 18px; color: #8A91A8; font-size: 9px; }
 </style></head><body>
-<div class="head"><div><h1>${esc(r.title)}</h1><div class="sub">${esc(r.period.label)}${r.previousPeriod ? ` · dibandingkan ${esc(r.previousPeriod.label)}` : ''}</div>${filtersLabel ? `<div class="sub">${esc(filtersLabel)}</div>` : ''}</div><div class="brand">MONEX</div></div>
+<div class="head"><div><h1>${esc(r.title)}</h1><div class="sub">${esc(r.period.label)}${r.previousPeriod ? ` · dibandingkan ${esc(r.previousPeriod.label)}` : ''}</div>${filtersLabel ? `<div class="sub">${esc(filtersLabel)}</div>` : ''}</div><div class="brand">RUPIALOG</div></div>
 <div class="grid">${summary}</div>
 ${r.chart ? `<div class="chart">${chartSvg(r.chart)}</div>` : ''}
 ${table}

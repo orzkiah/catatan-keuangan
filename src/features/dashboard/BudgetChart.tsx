@@ -1,9 +1,9 @@
-// Grafik "Anggaran vs Realisasi" di Beranda: donat total pemakaian + batang horizontal per kategori.
+// Grafik "Anggaran vs realisasi" di Beranda: satu bilah progres total + batang horizontal per kategori.
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { formatRupiah, formatRupiahShort } from '@shared/money';
-import { Button, Text } from '@/components';
-import { DonutChart, Legend } from '@/components/Charts';
+import { Button, ProgressBar, Text } from '@/components';
+import { Legend } from '@/components/Charts';
 import { budgetColor } from '@/features/budgets/colors';
 import type { Dashboard } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -22,16 +22,16 @@ export function BudgetChart({ budget }: { budget: NonNullable<Dashboard['budget'
 
   return (
     <View style={{ gap: spacing.lg }}>
-      <View style={styles.top}>
-        <DonutChart
-          size={116}
-          data={[
-            { label: 'Terpakai', value: Math.min(budget.spent, budget.limit), color: used },
-            { label: 'Sisa', value: Math.max(0, budget.remaining), color: colors.surfaceAlt },
-          ]}
-          centerLabel="Terpakai"
-          centerValue={`${budget.percentage.toLocaleString('id-ID')}%`}
-        />
+      <View style={{ gap: spacing.md }}>
+        <View style={styles.stat}>
+          <Text variant="caption" color="textMuted">
+            Terpakai
+          </Text>
+          <Text variant="subheading" style={{ color: used }}>
+            {budget.percentage.toLocaleString('id-ID')}%
+          </Text>
+        </View>
+        <ProgressBar value={budget.percentage} color={used} height={8} />
         <View style={styles.stats}>
           <Stat label="Anggaran" value={formatRupiah(budget.limit)} />
           <Stat label="Realisasi" value={formatRupiah(budget.spent)} color={used} />
@@ -53,16 +53,16 @@ export function BudgetChart({ budget }: { budget: NonNullable<Dashboard['budget'
           {shown.map((c) => {
             const color = budgetColor(c.percentage, colors);
             return (
-              <View key={c.category.id} style={{ gap: 5 }} accessibilityLabel={`${c.category.name}: ${formatRupiah(c.spent)} dari ${formatRupiah(c.limit)}, ${c.percentage}%`}>
+              <View key={c.category.id} style={{ gap: spacing.xs }} accessibilityLabel={`${c.category.name}: ${formatRupiah(c.spent)} dari ${formatRupiah(c.limit)}, ${c.percentage}%`}>
                 <View style={styles.rowHead}>
                   <View style={[styles.dot, { backgroundColor: c.category.color }]} />
-                  <Text variant="caption" weight="600" numberOfLines={1} style={{ flex: 1 }}>
+                  <Text variant="caption" weight="500" numberOfLines={1} style={{ flex: 1 }}>
                     {c.category.name}
                   </Text>
                   <Text variant="tiny" color="textMuted">
                     {formatRupiahShort(c.spent)} / {formatRupiahShort(c.limit)}
                   </Text>
-                  <Text variant="tiny" weight="700" style={{ color, minWidth: 44, textAlign: 'right' }}>
+                  <Text variant="tiny" weight="500" style={{ color, minWidth: 44, textAlign: 'right' }}>
                     {c.percentage.toLocaleString('id-ID')}%
                   </Text>
                 </View>
@@ -93,7 +93,7 @@ function Stat({ label, value, color }: { label: string; value: string; color?: s
       <Text variant="caption" color="textMuted">
         {label}
       </Text>
-      <Text variant="label" weight="700" numberOfLines={1} style={[{ fontVariant: ['tabular-nums'] }, color ? { color } : undefined]}>
+      <Text variant="label" numberOfLines={1} style={color ? { color } : undefined}>
         {value}
       </Text>
     </View>
@@ -101,8 +101,7 @@ function Stat({ label, value, color }: { label: string; value: string; color?: s
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, flexWrap: 'wrap' },
-  stats: { flex: 1, minWidth: 150, maxWidth: 300, gap: spacing.sm },
+  stats: { gap: spacing.sm },
   stat: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.sm },
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   rowHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

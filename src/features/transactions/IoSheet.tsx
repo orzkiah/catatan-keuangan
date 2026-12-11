@@ -116,10 +116,10 @@ export function IoSheet({ visible, onClose, exportQuery, filtered }: { visible: 
 
       <Text variant="subheading">Impor dari CSV</Text>
       <Text variant="caption" color="textMuted">
-        Kolom wajib: Tanggal (DD/MM/YYYY), Jenis (Pemasukan/Pengeluaran/Transfer), Nama, Nominal, Akun. Nama akun & kategori harus sudah ada di Monex. Baris yang sama persis dengan transaksi yang sudah ada (tanggal, jenis, nominal, nama, akun) dilewati agar tidak dobel.
+        Kolom wajib: Tanggal (DD/MM/YYYY), Jenis (Pemasukan/Pengeluaran/Transfer), Nama, Nominal, Akun. Nama akun & kategori harus sudah ada di Rupialog. Baris yang sama persis dengan transaksi yang sudah ada (tanggal, jenis, nominal, nama, akun) dilewati agar tidak dobel.
       </Text>
       <View style={styles.row}>
-        <Button title="Unduh template" icon={Download} variant="ghost" style={{ flex: 1 }} loading={busy === 'tpl'} disabled={!!busy} onPress={() => download('tpl', '/transactions/import/template', 'template-impor-monex.csv')} />
+        <Button title="Unduh template" icon={Download} variant="ghost" style={{ flex: 1 }} loading={busy === 'tpl'} disabled={!!busy} onPress={() => download('tpl', '/transactions/import/template', 'template-impor-rupialog.csv')} />
         <Button title="Pilih berkas CSV" icon={FileUp} style={{ flex: 1 }} loading={busy === 'pick'} disabled={!!busy} onPress={pick} testID="import-pick" />
       </View>
 

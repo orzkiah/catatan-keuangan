@@ -5,7 +5,7 @@ import { useAuth } from '@/lib/auth';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
 
 export default function AppLayout() {
-  const { status } = useAuth();
+  const { status, hideAmounts } = useAuth();
   const { colors } = useTheme();
   const { isDesktop } = useBreakpoint();
 
@@ -15,7 +15,8 @@ export default function AppLayout() {
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.background }}>
       {isDesktop ? <Sidebar /> : null}
-      <View style={{ flex: 1 }}>
+      {/* Ganti mode sembunyikan nominal → layar dipasang ulang agar semua angka ikut berubah (posisi navigasi tetap). */}
+      <View key={hideAmounts ? 'amounts-hidden' : 'amounts-shown'} style={{ flex: 1 }}>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen

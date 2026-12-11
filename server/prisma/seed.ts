@@ -36,7 +36,7 @@ try {
     await prisma.user.delete({ where: { id: existing.id } });
   }
 
-  const reg = await call<{ accessToken: string }>('POST', '/auth/register', { name: 'Demo Monex', email: EMAIL, password: PASSWORD });
+  const reg = await call<{ accessToken: string }>('POST', '/auth/register', { name: 'Demo Rupialog', email: EMAIL, password: PASSWORD });
   auth = { authorization: `Bearer ${reg.accessToken}` };
 
   type Cat = { id: string; name: string; type: string; subcategories: { id: string; name: string }[] };
@@ -46,7 +46,7 @@ try {
     if (!c) throw new Error(`Kategori ${name} tidak ada`);
     return c;
   };
-  const sub = (c: Cat, i = 0) => c.subcategories[i]?.id;
+  const sub = (c: Cat, name: string) => c.subcategories.find((s) => s.name === name)?.id;
   const cash = (await call<{ items: { id: string }[] }>('GET', '/accounts')).items[0]!.id;
   const acc = async (name: string, type: string, openingBalance: number) => (await call<{ account: { id: string } }>('POST', '/accounts', { name, type, openingBalance })).account.id;
   const bca = await acc('BCA', 'BANK', 4_500_000);
@@ -72,15 +72,15 @@ try {
     const d3 = day(3);
     if (d3) await tx('TRANSFER', 'Isi saldo GoPay', 500_000, d3, bca, { toAccountId: gopay });
     const d5 = day(5);
-    if (d5) await tx('EXPENSE', 'Listrik & air', 620_000 + m * 15_000, d5, bca, { categoryId: bills.id, subcategoryId: sub(bills) });
+    if (d5) await tx('EXPENSE', 'Listrik & air', 620_000 + m * 15_000, d5, bca, { categoryId: bills.id, subcategoryId: sub(bills, 'Listrik') });
     for (let d = 2; d <= 28; d += 3) {
       const iso = day(d);
       if (!iso) continue;
-      await tx('EXPENSE', d % 2 ? 'Makan siang' : 'Kopi & camilan', d % 2 ? 45_000 : 28_000, iso, d % 2 ? cash : gopay, { categoryId: food.id, subcategoryId: sub(food), tags: ['harian'] });
-      if (d % 6 === 2) await tx('EXPENSE', 'Ojek online', 32_000, iso, gopay, { categoryId: transport.id, subcategoryId: sub(transport) });
+      await tx('EXPENSE', d % 2 ? 'Makan siang' : 'Kopi & camilan', d % 2 ? 45_000 : 28_000, iso, d % 2 ? cash : gopay, { categoryId: food.id, subcategoryId: sub(food, d % 2 ? 'Makan sehari-hari' : 'Kopi'), tags: ['harian'] });
+      if (d % 6 === 2) await tx('EXPENSE', 'Ojek online', 32_000, iso, gopay, { categoryId: transport.id, subcategoryId: sub(transport, 'Ojek online') });
     }
     const d15 = day(15);
-    if (d15) await tx('EXPENSE', 'Belanja bulanan', 1_150_000, d15, bca, { categoryId: shopping.id, subcategoryId: sub(shopping) });
+    if (d15) await tx('EXPENSE', 'Belanja bulanan', 1_150_000, d15, bca, { categoryId: shopping.id, subcategoryId: sub(shopping, 'Belanja bulanan') });
     const d20 = day(20);
     if (d20) await tx('TRANSFER', 'Tarik tunai', 600_000, d20, bca, { toAccountId: cash });
   }

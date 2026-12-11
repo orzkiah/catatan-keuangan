@@ -98,7 +98,7 @@ export function PeriodPicker({ value, onChange, variant = 'chips' }: { value: Pe
               <Pressable
                 key={p}
                 accessibilityRole="radio"
-                accessibilityState={{ selected: active }}
+                aria-selected={active}
                 onPress={() => choose(p)}
                 style={[
                   styles.option,
@@ -134,7 +134,7 @@ export function PeriodPicker({ value, onChange, variant = 'chips' }: { value: Pe
             <Pressable
               key={p}
               accessibilityRole="button"
-              accessibilityState={{ selected: active }}
+              aria-selected={active}
               onPress={() => choose(p)}
               style={[
                 styles.chip,

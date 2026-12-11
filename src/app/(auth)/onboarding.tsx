@@ -61,7 +61,7 @@ export default function Onboarding() {
       <View style={[styles.header, { width: pageWidth }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           <LogoMark size={32} />
-          <Text variant="subheading">monex</Text>
+          <Text variant="subheading">rupialog</Text>
         </View>
         <Button title="Lewati" variant="ghost" size="sm" onPress={() => finish('/login')} />
       </View>

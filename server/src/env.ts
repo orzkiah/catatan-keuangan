@@ -14,7 +14,7 @@ const EnvSchema = z.object({
   SMTP_PORT: z.coerce.number().int().default(587),
   SMTP_USER: z.string().optional().default(''),
   SMTP_PASS: z.string().optional().default(''),
-  SMTP_FROM: z.string().default('Monex <no-reply@monex.local>'),
+  SMTP_FROM: z.string().default('Rupialog <no-reply@rupialog.local>'),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

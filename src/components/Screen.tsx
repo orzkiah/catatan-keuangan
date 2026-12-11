@@ -63,7 +63,7 @@ export function Screen({
               </Text>
             ) : null}
             {subtitle ? (
-              <Text variant="caption" color="textMuted" numberOfLines={1}>
+              <Text variant="caption" color="textMuted" numberOfLines={2}>
                 {subtitle}
               </Text>
             ) : null}

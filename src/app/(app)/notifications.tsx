@@ -2,6 +2,7 @@ import { router, type Href } from 'expo-router';
 import { AlertTriangle, BellOff, CalendarClock, CheckCheck, PencilLine, PiggyBank, Receipt, Settings2, Trash2, TrendingUp } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { maskAmountsInText } from '@shared/money';
 import { Button, Card, EmptyState, ErrorState, IconButton, Loading, Screen, Text, useToast } from '@/components';
 import { errorMessage, useApi } from '@/lib/auth';
 import { useNotifications } from '@/features/data';
@@ -87,7 +88,7 @@ export default function NotificationsScreen() {
               <View key={n.id} style={styles.row}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`${n.read ? '' : 'Belum dibaca. '}${n.title}`}
+                  accessibilityLabel={`${n.read ? '' : 'Belum dibaca. '}${maskAmountsInText(n.title)}`}
                   onPress={() => open(n)}
                   style={({ pressed, hovered }) => [styles.main, { backgroundColor: pressed || hovered ? colors.surfaceAlt : 'transparent' }]}
                 >
@@ -98,11 +99,11 @@ export default function NotificationsScreen() {
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                       {!n.read ? <View style={[styles.dot, { backgroundColor: colors.primary }]} /> : null}
                       <Text weight={n.read ? '500' : '700'} style={{ flex: 1 }}>
-                        {n.title}
+                        {maskAmountsInText(n.title)}
                       </Text>
                     </View>
                     <Text variant="caption" color="textMuted">
-                      {n.body}
+                      {maskAmountsInText(n.body)}
                     </Text>
                     <Text variant="tiny" color="textFaint">
                       {timeAgo(n.createdAt)}

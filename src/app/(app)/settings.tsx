@@ -4,7 +4,7 @@ import { Bell, DatabaseBackup, FileSpreadsheet, KeyRound, LogOut, MonitorSmartph
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { DATE_FORMATS, formatDMY, formatLong, todayJakarta } from '@shared/dates';
-import { CURRENCIES, formatRupiah } from '@shared/money';
+import { CURRENCIES, currencySymbol, formatRupiah } from '@shared/money';
 import { Badge, Button, Card, Divider, ErrorState, Loading, Screen, SectionHeader, Segmented, Select, Text, useConfirm, useToast } from '@/components';
 import { PrefsSheet } from '@/features/notifications/PrefsSheet';
 import { ConfirmPasswordSheet, MenuRow, PasswordSheet, ProfileSheet } from '@/features/settings/parts';
@@ -20,8 +20,8 @@ type BackupSummary = { exportedAt?: string; counts?: Record<string, number> };
 type Pending = { name: string; backup: unknown; summary: BackupSummary };
 
 export default function SettingsScreen() {
-  const { user, api, fetchRaw, setUser, logout } = useAuth();
-  const { mode, setMode, colors } = useTheme();
+  const { user, api, fetchRaw, setUser, logout, hideAmounts, toggleHideAmounts } = useAuth();
+  const { mode, setMode, colors, accent, setAccent } = useTheme();
   const confirm = useConfirm();
   const toast = useToast();
   const [profileOpen, setProfileOpen] = useState(false);
@@ -77,9 +77,9 @@ export default function SettingsScreen() {
       try {
         backup = JSON.parse(text);
       } catch {
-        throw new Error('Berkas bukan backup Monex (format JSON tidak valid).');
+        throw new Error('Berkas bukan backup Rupialog (format JSON tidak valid).');
       }
-      if (backup?.format !== 'monex-backup') throw new Error('Berkas ini bukan backup Monex.');
+      if (backup?.format !== 'rupialog-backup' && backup?.format !== 'monex-backup') throw new Error('Berkas ini bukan backup Rupialog.');
       setRestore({ name: a.name, backup, summary: { exportedAt: backup.exportedAt, counts: backup.counts } });
     } catch (e) {
       toast(errorMessage(e), 'error');
@@ -183,6 +183,34 @@ export default function SettingsScreen() {
             { value: 'dark', label: 'Gelap' },
           ]}
         />
+        <Text variant="label" color="textMuted" style={{ marginTop: spacing.lg, marginBottom: spacing.sm }}>
+          Warna tema
+        </Text>
+        <Segmented
+          value={accent}
+          onChange={setAccent}
+          options={[
+            { value: 'blue', label: 'Biru' },
+            { value: 'pink', label: 'Pink' },
+            { value: 'green', label: 'Hijau' },
+          ]}
+          testID="settings-accent"
+        />
+        <Text variant="label" color="textMuted" style={{ marginTop: spacing.lg, marginBottom: spacing.sm }}>
+          Nominal di layar
+        </Text>
+        <Segmented
+          value={hideAmounts ? 'hide' : 'show'}
+          onChange={(v) => (v === 'hide') !== hideAmounts && toggleHideAmounts()}
+          options={[
+            { value: 'show', label: 'Tampilkan' },
+            { value: 'hide', label: 'Sembunyikan' },
+          ]}
+          testID="settings-hide-amounts"
+        />
+        <Text variant="tiny" color="textFaint" style={{ marginTop: spacing.sm }}>
+          Saldo dan semua nominal tampil sebagai {currencySymbol()}•••••• di perangkat ini. Bisa juga lewat ikon mata di kartu Total saldo. Berkas export & cetak tetap berisi angka asli.
+        </Text>
       </Card>
 
       <SectionHeader title="Notifikasi & kategori" />
@@ -198,7 +226,7 @@ export default function SettingsScreen() {
           icon={DatabaseBackup}
           label={busy === 'backup' ? 'Menyiapkan backup…' : 'Backup data'}
           hint="Unduh berkas .json berisi seluruh data (tanpa berkas lampiran)"
-          onPress={() => busy || download('backup', '/me/backup', `monex-backup-${today}.json`, 'Backup diunduh. Simpan berkas ini di tempat aman.')}
+          onPress={() => busy || download('backup', '/me/backup', `rupialog-backup-${today}.json`, 'Backup diunduh. Simpan berkas ini di tempat aman.')}
           testID="settings-backup"
         />
         <Divider />
@@ -208,7 +236,7 @@ export default function SettingsScreen() {
           icon={FileSpreadsheet}
           label={busy === 'export' ? 'Menyiapkan Excel…' : 'Export seluruh data'}
           hint="Excel: akun, kategori, transaksi, anggaran, tabungan, utang, tagihan, catatan"
-          onPress={() => busy || download('export', '/me/export', `monex-semua-data-${today}.xlsx`, 'Export Excel diunduh.')}
+          onPress={() => busy || download('export', '/me/export', `rupialog-semua-data-${today}.xlsx`, 'Export Excel diunduh.')}
           testID="settings-export"
         />
       </Card>

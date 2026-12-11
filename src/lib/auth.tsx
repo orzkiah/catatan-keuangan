@@ -4,12 +4,13 @@ import { clearCache } from './query';
 import { storage } from './storage';
 import type { AuthResponse, User } from './types';
 import { setDisplayDateFormat } from '@shared/dates';
-import { setDisplayCurrency } from '@shared/money';
+import { setAmountsHidden, setDisplayCurrency } from '@shared/money';
 
 // Refresh token disimpan di SecureStore (Android/iOS) / localStorage (web).
 // Access token (berlaku 15 menit) hanya di memori dan diperbarui otomatis.
 const REFRESH_KEY = 'monex.refreshToken';
 const ONBOARDED_KEY = 'monex.onboarded';
+const HIDE_AMOUNTS_KEY = 'monex.hideAmounts';
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
 
@@ -22,6 +23,9 @@ type AuthContextValue = {
   user: User | null;
   onboarded: boolean;
   completeOnboarding: () => void;
+  /** Mode privasi per perangkat: nominal disamarkan di semua layar. */
+  hideAmounts: boolean;
+  toggleHideAmounts: () => void;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -44,6 +48,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUserState(u);
   }, []);
   const [onboarded, setOnboarded] = useState(false);
+  const [hideAmounts, setHideAmountsState] = useState(false);
+  const setHideAmounts = useCallback((hidden: boolean) => {
+    setAmountsHidden(hidden);
+    setHideAmountsState(hidden);
+  }, []);
   const accessToken = useRef<string | null>(null);
   const refreshing = useRef<Promise<boolean> | null>(null);
 
@@ -86,10 +95,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     (async () => {
       setOnboarded((await storage.get(ONBOARDED_KEY)) === '1');
+      setHideAmounts((await storage.get(HIDE_AMOUNTS_KEY)) === '1');
       const ok = await refreshSession();
       if (!ok) setStatus((s) => (s === 'loading' ? 'signedOut' : s));
     })();
-  }, [refreshSession]);
+  }, [refreshSession, setHideAmounts]);
 
   const api = useCallback<Api>(
     async (path, opts = {}) => {
@@ -126,6 +136,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setOnboarded(true);
         void storage.set(ONBOARDED_KEY, '1');
       },
+      hideAmounts,
+      toggleHideAmounts: () => {
+        setHideAmounts(!hideAmounts);
+        void storage.set(HIDE_AMOUNTS_KEY, hideAmounts ? '0' : '1');
+      },
       login: async (email, password) => {
         await applySession(await request<AuthResponse>('/auth/login', { method: 'POST', body: { email, password } }));
       },
@@ -141,7 +156,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       api,
       fetchRaw,
     }),
-    [status, user, onboarded, applySession, signOutLocal, api, fetchRaw, setUser],
+    [status, user, onboarded, hideAmounts, setHideAmounts, applySession, signOutLocal, api, fetchRaw, setUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

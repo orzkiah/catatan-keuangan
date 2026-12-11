@@ -1,56 +1,104 @@
-# Welcome to your Expo app 👋
+# Rupialog — Catatan Keuangan Pribadi
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Aplikasi pencatat keuangan untuk Android, iOS, dan web, dibangun dalam satu kode dengan Expo (React Native). Datanya disimpan di server sendiri (Node.js + Fastify + PostgreSQL/Prisma).
 
-## Get started
-
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```
+catatan-keuangan/
+├─ src/        aplikasi (Expo Router; layar ada di src/app)
+├─ server/     API REST (Fastify, Prisma, Vitest)
+├─ shared/     helper tanggal & rupiah yang dipakai aplikasi dan server
+└─ docs/       analisis, desain database, rencana & status pengerjaan
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+## Instalasi
 
-### Other setup steps
+### Yang dibutuhkan
+- Node.js 22 atau lebih baru
+- Docker Desktop (untuk PostgreSQL). Kalau sudah punya PostgreSQL sendiri, Docker tidak wajib; lihat catatan di langkah 2.
+- Aplikasi **Expo Go** di HP (Play Store / App Store), versi yang mendukung Expo SDK 58
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+### 1. Pasang dependensi
+```bash
+npm install
+npm --prefix server install
+```
 
-## Learn more
+### 2. Jalankan database
+```bash
+docker compose up -d
+```
+Perintah ini membuat PostgreSQL di port 5432 dengan database `monex` dan `monex_test` (untuk pengujian).
 
-To learn more about developing your project with Expo, look at the following resources:
+> Port 5432 sudah dipakai PostgreSQL lain di komputer Anda? Jalankan container di port lain, misalnya 5433, lalu sesuaikan `DATABASE_URL` dan `TEST_DATABASE_URL` di `server/.env`.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+### 3. Buat berkas `.env`
+```bash
+cp .env.example .env
+cp server/.env.example server/.env
+```
+Di `server/.env`, ganti `JWT_SECRET` dengan string acak minimal 32 karakter:
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
 
-## Join the community
+### 4. Siapkan tabel dan akun demo
+```bash
+cd server
+npx prisma migrate deploy        # tabel database utama
+npx prisma generate
+npm run db:seed                  # akun demo berisi data 3 bulan
+```
+Akun demo: `demo@monex.test` / `demo12345` (hanya untuk lokal; seed menolak berjalan di production).
+`npm run db:seed -- --reset` membuat ulang akun demo. **Semua data di akun demo akan terhapus.**
 
-Join our community of developers creating universal apps.
+### 5. Jalankan
+Dua terminal:
+```bash
+npm --prefix server run dev      # API di http://localhost:4000
+npx expo start                   # aplikasi; tekan w untuk versi web (http://localhost:8081)
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+### Membuka di HP dengan Expo Go
+1. HP dan komputer harus tersambung ke **Wi-Fi yang sama**.
+2. Di `.env` (folder utama), ganti `localhost` dengan IP komputer, misalnya `EXPO_PUBLIC_API_URL=http://192.168.1.30:4000`. IP bisa dilihat dengan `ipconfig` (Windows) atau `ifconfig` (macOS/Linux).
+3. Jalankan ulang Metro dengan cache bersih: `npx expo start -c`.
+4. Android: buka Expo Go → **Scan QR code**. iPhone: scan dengan aplikasi Kamera.
+
+Kalau HP tidak bisa terhubung, pastikan firewall mengizinkan Node.js di port 4000 dan 8081.
+Selama `.env` berisi IP, login di versi web dari komputer bisa gagal karena aturan CORS. Kembalikan ke `localhost` bila ingin memakai versi web.
+
+## Pemeriksaan & pengujian
+```bash
+npx tsc --noEmit                 # typecheck aplikasi
+npx expo lint                    # lint aplikasi
+cd server
+npx tsc --noEmit                 # typecheck server
+DATABASE_URL=<url monex_test> npx prisma migrate deploy   # sekali, siapkan database uji
+npm test                         # 67 uji otomatis API
+```
+Uji otomatis selalu memakai `TEST_DATABASE_URL` dan mengosongkan database itu setiap kali berjalan. Jangan arahkan ke database berisi data asli.
+
+## Panduan penggunaan
+
+| Menu | Untuk apa |
+|---|---|
+| **Beranda** | Ringkasan saldo, pemasukan, pengeluaran, anggaran, dan tabungan dengan 8 pilihan periode; grafik; transaksi terbaru |
+| **Transaksi** | Catat pemasukan, pengeluaran, dan transfer antarakun. Ada pencarian, filter, tag, status (selesai/tertunda), lampiran foto struk, duplikasi, export Excel/CSV, dan impor CSV |
+| **Akun & Dompet** | Tunai, bank, e-wallet, tabungan, kartu kredit. Lihat mutasi dan saldo berjalan, lalu lakukan rekonsiliasi bila saldo berbeda dengan bank |
+| **Anggaran** | Batas belanja bulanan total dan per kategori. Notifikasi muncul saat terpakai 50/75/90/100% |
+| **Tabungan** | Target tabungan dengan tenggat; setor/tarik dari akun; estimasi kapan tercapai |
+| **Utang & Piutang** | Catat utang dan piutang, cicilan terjadwal, dan pembayarannya |
+| **Transaksi Berulang** | Gaji, tagihan, dan langganan yang tercatat otomatis atau diingatkan untuk ditandai bayar |
+| **Kalender** | Aktivitas per hari/minggu/bulan, jadwal tagihan & cicilan, dan tambah transaksi langsung di tanggal yang dipilih |
+| **Laporan** | 10 jenis laporan dengan perbandingan periode sebelumnya; unduh Excel/CSV/PDF atau cetak |
+| **Catatan** | Catatan keuangan bebas dengan tag dan lampiran |
+| **Pengaturan** | Profil, password, mata uang tampilan, format tanggal, tema terang/gelap, notifikasi, backup/restore JSON, export semua data, perangkat yang sedang masuk, hapus akun |
+
+Hal yang perlu diketahui:
+- **Transfer** antarakun tidak dihitung sebagai pemasukan atau pengeluaran.
+- Transaksi **Tertunda** tampil di daftar dan kalender, tetapi baru memengaruhi saldo dan laporan setelah ditandai selesai.
+- **Backup JSON tidak menyertakan lampiran** (foto struk), dan restore menghapus lampiran yang ada.
+- Notifikasi saat ini hanya muncul di dalam aplikasi; belum ada push notification ke HP.
+- Mata uang di Pengaturan hanya mengganti simbol, tanpa konversi kurs.
+
+Detail rancangan dan status tiap tahap ada di [docs/](docs/).

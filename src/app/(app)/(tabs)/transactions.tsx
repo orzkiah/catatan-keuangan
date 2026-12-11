@@ -92,7 +92,7 @@ export default function TransactionsScreen() {
           <TextInput
             value={searchInput}
             onChangeText={setSearchInput}
-            placeholder="Cari nama, catatan, kategori, tag..."
+            placeholder="Cari transaksi"
             placeholderTextColor={colors.textFaint}
             accessibilityLabel="Cari transaksi"
             style={[{ flex: 1, color: colors.text, fontFamily: fonts.regular, fontSize: fontSize.md, minHeight: 44 }, { outlineStyle: 'none' } as object]}
@@ -145,7 +145,7 @@ export default function TransactionsScreen() {
         <View style={[styles.summary, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <SummaryCell label="Pemasukan" value={data.summary.income} color={colors.income} />
           <SummaryCell label="Pengeluaran" value={data.summary.expense} color={colors.expense} />
-          <SummaryCell label="Selisih" value={data.summary.net} color={data.summary.net >= 0 ? colors.primary : colors.expense} />
+          <SummaryCell label="Selisih" value={data.summary.net} color={data.summary.net >= 0 ? colors.text : colors.expense} />
         </View>
       ) : null}
 
@@ -172,9 +172,14 @@ export default function TransactionsScreen() {
       {groups.map((g) => (
         <View key={g.date ?? 'all'} style={{ marginTop: spacing.lg }}>
           {g.date ? (
-            <Text variant="label" color="textMuted" style={{ marginBottom: spacing.sm, marginLeft: spacing.xs }}>
-              {formatWithDay(g.date)}
-            </Text>
+            <View style={styles.dayHead}>
+              <Text variant="label" color="textMuted" style={{ flex: 1 }}>
+                {formatWithDay(g.date)}
+              </Text>
+              <Text variant="caption" color="textMuted">
+                {formatRupiah(dayNet(g.items), { sign: true })}
+              </Text>
+            </View>
           ) : null}
           <Card padded={false} style={{ padding: spacing.xs }}>
             {g.items.map((t) => (
@@ -262,13 +267,18 @@ export default function TransactionsScreen() {
   );
 }
 
+/** Pemasukan − pengeluaran dalam satu hari (transfer & penyesuaian tidak dihitung). */
+function dayNet(items: { type: string; amount: number }[]) {
+  return items.reduce((s, t) => s + (t.type === 'INCOME' ? t.amount : t.type === 'EXPENSE' ? -t.amount : 0), 0);
+}
+
 function SummaryCell({ label, value, color }: { label: string; value: number; color: string }) {
   return (
-    <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
+    <View style={{ flex: 1, alignItems: 'center', gap: spacing.xs }}>
       <Text variant="tiny" color="textMuted">
         {label}
       </Text>
-      <Text variant="label" weight="800" style={{ color }} numberOfLines={1} fitChars={11}>
+      <Text variant="label" weight="600" style={{ color }} numberOfLines={1} fitChars={11}>
         {formatRupiah(value)}
       </Text>
     </View>
@@ -280,5 +290,6 @@ const styles = StyleSheet.create({
   search: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.md },
   count: { position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   summary: { flexDirection: 'row', marginTop: spacing.md, paddingVertical: spacing.md, borderRadius: radius.md, borderWidth: 1 },
+  dayHead: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, marginBottom: spacing.sm, paddingHorizontal: spacing.sm },
   pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.lg, marginTop: spacing.xl },
 });

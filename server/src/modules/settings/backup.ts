@@ -8,7 +8,9 @@ import { prisma } from '../../db.ts';
 import { badRequest } from '../../lib/errors.ts';
 import { removeFiles } from '../attachments/routes.ts';
 
-export const BACKUP_FORMAT = 'monex-backup';
+export const BACKUP_FORMAT = 'rupialog-backup';
+/** Backup dari sebelum aplikasi berganti nama (Monex) tetap bisa dipulihkan. */
+export const LEGACY_BACKUP_FORMATS = ['monex-backup'] as const;
 export const BACKUP_VERSION = 1;
 
 /** Kolom uang (BigInt) disimpan sebagai string di JSON agar tidak kehilangan presisi. */
@@ -75,7 +77,7 @@ export async function buildBackup(userId: string) {
 
 const Rows = z.array(z.record(z.string(), z.unknown())).max(200_000);
 export const BackupFile = z.object({
-  format: z.literal(BACKUP_FORMAT, { error: 'Berkas ini bukan backup Monex.' }),
+  format: z.enum([BACKUP_FORMAT, ...LEGACY_BACKUP_FORMATS], { error: 'Berkas ini bukan backup Rupialog.' }),
   version: z.number().int().max(BACKUP_VERSION, 'Versi backup lebih baru dari aplikasi ini.'),
   profile: z
     .object({

@@ -19,7 +19,7 @@ export function deviceLabel(ua: string | null) {
   if (!ua) return 'Perangkat tidak dikenal';
   const os = /Android/i.test(ua) ? 'Android' : /iPhone|iPad|iOS/i.test(ua) ? 'iOS' : /Windows/i.test(ua) ? 'Windows' : /Mac OS X|Macintosh/i.test(ua) ? 'macOS' : /Linux/i.test(ua) ? 'Linux' : null;
   const app = /okhttp|Expo|CFNetwork|Dalvik/i.test(ua)
-    ? 'Aplikasi Monex'
+    ? 'Aplikasi Rupialog'
     : /Edg\//.test(ua)
       ? 'Edge'
       : /OPR\//.test(ua)
@@ -66,7 +66,7 @@ export async function settingsRoutes(app: FastifyInstance) {
   // ---- Backup & restore ----
   app.get('/me/backup', async (req, reply) => {
     const backup = await buildBackup(req.userId);
-    return sendFile(reply, JSON.stringify(backup), `monex-backup-${todayJakarta()}.json`, 'application/json; charset=utf-8');
+    return sendFile(reply, JSON.stringify(backup), `rupialog-backup-${todayJakarta()}.json`, 'application/json; charset=utf-8');
   });
 
   app.post('/me/restore', { bodyLimit: 30 * 1024 * 1024, config: { rateLimit: { max: env.NODE_ENV === 'test' ? 10_000 : 5, timeWindow: '1 minute' } } }, async (req) => {
@@ -195,7 +195,7 @@ export async function settingsRoutes(app: FastifyInstance) {
         rows: notes.map((n) => ({ date: formatDMY(isoDate(n.noteDate)), title: n.title, content: n.content, tags: n.tags.map((t) => t.tag.name).join(', ') })),
       },
     ]);
-    return sendFile(reply, buf, `monex-semua-data-${today}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    return sendFile(reply, buf, `rupialog-semua-data-${today}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   });
 
   // ---- Hapus akun permanen ----

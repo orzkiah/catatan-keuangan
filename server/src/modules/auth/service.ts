@@ -156,9 +156,9 @@ export async function forgotPassword(email: string, log: { info: (m: string) => 
   await sendMail(
     {
       to: user.email,
-      subject: 'Reset password Monex',
+      subject: 'Reset password Rupialog',
       text:
-        `Halo ${user.name},\n\nKami menerima permintaan untuk mengatur ulang password akun Monex Anda.\n` +
+        `Halo ${user.name},\n\nKami menerima permintaan untuk mengatur ulang password akun Rupialog Anda.\n` +
         `Buka tautan berikut dalam ${RESET_TTL_MINUTES} menit:\n${link}\n\n` +
         `Kode reset (jika diminta di aplikasi): ${token}\n\n` +
         `Abaikan email ini jika Anda tidak memintanya.`,

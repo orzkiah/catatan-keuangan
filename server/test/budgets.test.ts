@@ -26,7 +26,12 @@ async function setup() {
   return { u, food, transport, spend };
 }
 
-const notes = async (u: Awaited<ReturnType<typeof registerUser>>) => (await u.call('GET', '/notifications')).json();
+// Hanya notifikasi anggaran: pengingat harian (bawaan 20:00 WIB) ikut muncul bila uji berjalan malam hari.
+const notes = async (u: Awaited<ReturnType<typeof registerUser>>) => {
+  const all = (await u.call('GET', '/notifications')).json() as { items: { id: string; type: string; title: string; body: string; read: boolean }[]; unreadCount: number };
+  const items = all.items.filter((n) => n.type.startsWith('BUDGET_'));
+  return { ...all, items, unreadCount: items.filter((n) => !n.read).length };
+};
 
 describe('Anggaran', () => {
   it('menyimpan anggaran total + per kategori dan menghitung realisasi, sisa, dan jatah harian', async () => {
@@ -142,8 +147,8 @@ describe('Anggaran', () => {
     await spend(90_000);
     const other = await registerUser(app, 'lain@monex.test');
     expect((await other.call('GET', `/budgets/${month}`)).json().budget).toBeNull();
-    expect((await other.call('GET', '/notifications')).json().items).toHaveLength(0);
-    const id = (await notes(u)).items[0].id;
+    expect((await notes(other)).items).toHaveLength(0);
+    const id = (await notes(u)).items[0]!.id;
     expect((await other.call('POST', `/notifications/${id}/read`)).statusCode).toBe(404);
     expect((await other.call('DELETE', `/notifications/${id}`)).statusCode).toBe(404);
   });

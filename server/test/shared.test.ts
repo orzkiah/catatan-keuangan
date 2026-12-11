@@ -11,7 +11,7 @@ import {
   startOfWeek,
   todayJakarta,
 } from '../../shared/dates.ts';
-import { formatRupiah, formatRupiahShort, parseRupiahInput, percent } from '../../shared/money.ts';
+import { formatRupiah, formatRupiahShort, formatThousands, maskAmountsInText, parseRupiahInput, percent, setAmountsHidden, withAmountsShown } from '../../shared/money.ts';
 
 describe('tanggal Asia/Jakarta', () => {
   it('pukul 18:30 UTC sudah berganti hari di Jakarta (01:30 WIB)', () => {
@@ -57,5 +57,21 @@ describe('Rupiah', () => {
   it('persentase aman terhadap pembagian nol', () => {
     expect(percent(900000, 1500000)).toBe(60);
     expect(percent(10, 0)).toBe(0);
+  });
+  it('mode sembunyikan nominal menyamarkan tampilan, tidak untuk input & export', () => {
+    setAmountsHidden(true);
+    try {
+      expect(formatRupiah(1500000)).toBe('Rp••••••');
+      expect(formatRupiah(-25000, { sign: true })).toBe('Rp••••••'); // tanda +/- juga disembunyikan
+      expect(formatRupiahShort(1500000)).toBe('•••');
+      expect(formatThousands(1500000)).toBe('1.500.000'); // kolom input tetap angka asli
+      expect(withAmountsShown(() => formatRupiah(1500000))).toBe('Rp1.500.000');
+      expect(formatRupiah(1)).toBe('Rp••••••'); // kembali tersamar setelah export
+      expect(maskAmountsInText('Setoran Rp1.181.819 dan Rp 500.000 tercatat')).toBe('Setoran Rp•••••• dan Rp•••••• tercatat');
+    } finally {
+      setAmountsHidden(false);
+    }
+    expect(formatRupiah(1500000)).toBe('Rp1.500.000');
+    expect(maskAmountsInText('Rp500.000')).toBe('Rp500.000');
   });
 });

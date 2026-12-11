@@ -66,7 +66,7 @@ function SummaryTile({ s, width }: { s: ReportSummaryItem; width: number }) {
                 {formatValue(s.changePct, 'change')}
               </Text>
             </View>
-            <Text variant="tiny" color="textFaint" numberOfLines={1} style={{ flexShrink: 1 }}>
+            <Text variant="tiny" color="textFaint">
               vs {formatValue(s.previous ?? 0, 'money')}
             </Text>
           </View>
@@ -281,7 +281,7 @@ export function ReportTypeChip({ label, icon: Icon, active, onPress }: { label: 
   return (
     <Pressable
       accessibilityRole="tab"
-      accessibilityState={{ selected: active }}
+      aria-selected={active}
       onPress={onPress}
       style={({ pressed }) => [
         styles.chip,
@@ -305,7 +305,7 @@ const styles = StyleSheet.create({
   tile: { padding: spacing.lg, gap: spacing.xs },
   tileLabel: { minHeight: 18 },
   tileFoot: { marginTop: 'auto', gap: 4, paddingTop: spacing.xs },
-  change: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  change: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4, columnGap: 6 },
   changePill: {
     flexDirection: 'row',
     alignItems: 'center',

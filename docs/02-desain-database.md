@@ -1,4 +1,4 @@
-# Monex — Desain Database (PostgreSQL + Prisma)
+# Rupialog — Desain Database (PostgreSQL + Prisma)
 
 Status: **draf, menunggu persetujuan**. Setelah disetujui, skema ini menjadi `server/prisma/schema.prisma`.
 

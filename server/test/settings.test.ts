@@ -92,9 +92,9 @@ describe('Backup, restore, export', () => {
     const before = await snapshot(a);
     const dl = await a.call('GET', '/me/backup');
     expect(dl.statusCode).toBe(200);
-    expect(dl.headers['content-disposition']).toContain('monex-backup-');
+    expect(dl.headers['content-disposition']).toContain('rupialog-backup-');
     const backup = dl.json();
-    expect(backup).toMatchObject({ format: 'monex-backup', version: 1 });
+    expect(backup).toMatchObject({ format: 'rupialog-backup', version: 1 });
     expect(JSON.stringify(backup)).not.toContain(a.user.id);
 
     const b = await registerUser(app);
@@ -110,6 +110,11 @@ describe('Backup, restore, export', () => {
     expect(await snapshot(a)).toEqual(before);
     await b.call('POST', '/me/restore', { password: 'rahasia123', backup });
     expect(await snapshot(b)).toEqual(before);
+
+    // Backup dari sebelum ganti nama (format 'monex-backup') tetap bisa dipulihkan
+    const legacy = await b.call('POST', '/me/restore', { password: 'rahasia123', backup: { ...backup, format: 'monex-backup' } });
+    expect(legacy.statusCode).toBe(200);
+    expect(await snapshot(b)).toEqual(before);
   });
 
   it('berkas rusak / referensi asing ditolak dan data lama tetap utuh', async () => {
@@ -118,7 +123,7 @@ describe('Backup, restore, export', () => {
     const before = await snapshot(a);
     const backup = (await a.call('GET', '/me/backup')).json();
 
-    expect((await a.call('POST', '/me/restore', { password: 'rahasia123', backup: { hello: 1 } })).json().error.message).toBe('Berkas ini bukan backup Monex.');
+    expect((await a.call('POST', '/me/restore', { password: 'rahasia123', backup: { hello: 1 } })).json().error.message).toBe('Berkas ini bukan backup Rupialog.');
     const foreign = structuredClone(backup);
     foreign.data.transactions[0].accountId = '11111111-1111-4111-8111-111111111111';
     const r1 = await a.call('POST', '/me/restore', { password: 'rahasia123', backup: foreign });

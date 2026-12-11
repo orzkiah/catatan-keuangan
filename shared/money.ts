@@ -22,10 +22,34 @@ export function currencySymbol() {
   return currencySymbolValue;
 }
 
+/** Mode privasi (pengaturan perangkat): semua nominal tampil sebagai "Rp••••••". Input form tidak terpengaruh. */
+const MASK = '••••••';
+let amountsHidden = false;
+export function setAmountsHidden(hidden: boolean) {
+  amountsHidden = hidden;
+}
+/** Untuk export/cetak: berkas selalu berisi nominal asli walau mode privasi aktif. */
+export function withAmountsShown<T>(fn: () => T): T {
+  const prev = amountsHidden;
+  amountsHidden = false;
+  try {
+    return fn();
+  } finally {
+    amountsHidden = prev;
+  }
+}
+
+/** Teks bebas dari server (mis. isi notifikasi) yang memuat nominal: samarkan angkanya bila mode privasi aktif. */
+export function maskAmountsInText(text: string): string {
+  if (!amountsHidden) return text;
+  return text.replace(/(Rp|US\$|S\$|RM|€|¥) ?\d[\d.,]*/g, `${currencySymbolValue}${MASK}`);
+}
+
 /** 1500000 → "Rp1.500.000"; -25000 → "-Rp25.000" */
 export function formatRupiah(value: number, opts: { sign?: boolean } = {}): string {
-  const abs = rupiahFormatter.format(Math.abs(Math.round(value)));
   const c = currencySymbolValue;
+  if (amountsHidden) return `${c}${MASK}`;
+  const abs = rupiahFormatter.format(Math.abs(Math.round(value)));
   if (value < 0) return `-${c}${abs}`;
   if (opts.sign && value > 0) return `+${c}${abs}`;
   return `${c}${abs}`;
@@ -33,6 +57,7 @@ export function formatRupiah(value: number, opts: { sign?: boolean } = {}): stri
 
 /** Versi ringkas untuk sel kalender & sumbu grafik: 1.500.000 → "1,5 jt" */
 export function formatRupiahShort(value: number): string {
+  if (amountsHidden) return '•••';
   const abs = Math.abs(value);
   const sign = value < 0 ? '-' : '';
   const fmt = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 1 });

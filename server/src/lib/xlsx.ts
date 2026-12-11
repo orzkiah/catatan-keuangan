@@ -10,7 +10,7 @@ export type SheetSpec = {
 /** Workbook Excel rapi: judul, header tebal berwarna, format Rupiah, kolom beku. */
 export async function buildWorkbook(sheets: SheetSpec[]): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Monex';
+  wb.creator = 'Rupialog';
   wb.created = new Date();
   for (const s of sheets) {
     const ws = wb.addWorksheet(s.name.slice(0, 31));

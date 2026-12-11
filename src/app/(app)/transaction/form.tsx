@@ -179,7 +179,7 @@ export default function TransactionForm() {
 
   return (
     <Screen
-      title={editId ? 'Edit Transaksi' : 'Tambah Transaksi'}
+      title={editId ? 'Edit transaksi' : 'Tambah transaksi'}
       back={close}
       maxWidth={640}
       bottomInset={false}
@@ -348,7 +348,7 @@ export default function TransactionForm() {
       {form.tags.length ? (
         <View style={styles.tags}>
           {form.tags.map((t) => (
-            <Pressable key={t} accessibilityRole="button" accessibilityLabel={`Hapus tag ${t}`} onPress={() => set('tags', form.tags.filter((x) => x !== t))} style={[styles.tag, { backgroundColor: colors.primarySoft }]}>
+            <Pressable key={t} accessibilityRole="button" accessibilityLabel={`Hapus tag ${t}`} hitSlop={10} onPress={() => set('tags', form.tags.filter((x) => x !== t))} style={[styles.tag, { backgroundColor: colors.primarySoft }]}>
               <Text variant="label" color="primary">
                 #{t}
               </Text>

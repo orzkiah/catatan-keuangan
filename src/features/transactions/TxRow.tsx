@@ -47,11 +47,13 @@ export function TxRow({ t, showDate = true, onPress }: { t: Transaction; showDat
       onPress={onPress ?? (() => router.push({ pathname: '/transaction/[id]', params: { id: t.id } }))}
       style={({ pressed, hovered }) => [styles.row, { backgroundColor: pressed || hovered ? colors.surfaceAlt : 'transparent' }]}
     >
-      <View style={[styles.icon, { backgroundColor: v.iconColor + '1F' }]}>
-        <v.Icon size={20} color={v.iconColor} strokeWidth={2.2} />
+      {/* Ikon netral; warna kategori hanya sebagai titik kecil (data, bukan hiasan). */}
+      <View style={[styles.icon, { backgroundColor: colors.surfaceAlt }]}>
+        <v.Icon size={18} color={colors.textMuted} strokeWidth={1.75} />
+        <View style={[styles.dot, { backgroundColor: v.iconColor, borderColor: colors.surface }]} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text weight="600" numberOfLines={1}>
+        <Text weight="500" numberOfLines={1}>
           {t.name}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -63,7 +65,7 @@ export function TxRow({ t, showDate = true, onPress }: { t: Transaction; showDat
         </View>
       </View>
       <View style={{ alignItems: 'flex-end', maxWidth: '45%' }}>
-        <Text weight="700" style={{ color: v.color }} numberOfLines={1}>
+        <Text weight="600" style={{ color: t.type === 'INCOME' ? colors.income : t.type === 'EXPENSE' ? colors.text : colors.textMuted }} numberOfLines={1}>
           {formatTxAmount(t)}
         </Text>
         <Text variant="tiny" color="textFaint" numberOfLines={1}>
@@ -76,5 +78,6 @@ export function TxRow({ t, showDate = true, onPress }: { t: Transaction; showDat
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: spacing.sm, borderRadius: radius.md, minHeight: 60 },
-  icon: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  dot: { position: 'absolute', right: -2, bottom: -2, width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
 });

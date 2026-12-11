@@ -11,7 +11,6 @@ import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 
 export function Shortcuts({ d }: { d?: Dashboard }) {
-  const { colors } = useTheme();
   const savings = useSavings();
   const debts = useDebts();
 
@@ -31,14 +30,14 @@ export function Shortcuts({ d }: { d?: Dashboard }) {
 
   return (
     <View style={styles.row}>
-      <Shortcut icon={PieChart} tone={colors.primary} label="Anggaran" sub={budgetSub} warn={!!d?.budget && d.budget.percentage >= 100} onPress={() => router.push('/budget')} />
-      <Shortcut icon={PiggyBank} tone={colors.saving} label="Tabungan" sub={savingsSub} onPress={() => router.push('/savings')} />
-      <Shortcut icon={HandCoins} tone={colors.warning} label="Utang & Piutang" sub={debtSub} warn={(debts.data?.summary.overdueCount ?? 0) > 0} onPress={() => router.push('/debts')} />
+      <Shortcut icon={PieChart} label="Anggaran" sub={budgetSub} warn={!!d?.budget && d.budget.percentage >= 100} onPress={() => router.push('/budget')} />
+      <Shortcut icon={PiggyBank} label="Tabungan" sub={savingsSub} onPress={() => router.push('/savings')} />
+      <Shortcut icon={HandCoins} label="Utang & Piutang" sub={debtSub} warn={(debts.data?.summary.overdueCount ?? 0) > 0} onPress={() => router.push('/debts')} />
     </View>
   );
 }
 
-function Shortcut({ icon: Icon, tone, label, sub, warn, onPress }: { icon: LucideIcon; tone: string; label: string; sub: string; warn?: boolean; onPress: () => void }) {
+function Shortcut({ icon: Icon, label, sub, warn, onPress }: { icon: LucideIcon; label: string; sub: string; warn?: boolean; onPress: () => void }) {
   const { colors } = useTheme();
   const { isDesktop } = useBreakpoint();
   return (
@@ -52,11 +51,11 @@ function Shortcut({ icon: Icon, tone, label, sub, warn, onPress }: { icon: Lucid
         { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
       ]}
     >
-      <View style={[styles.icon, { backgroundColor: tone + '1A' }]}>
-        <Icon size={20} color={tone} />
+      <View style={[styles.icon, { backgroundColor: colors.surfaceAlt }]}>
+        <Icon size={18} strokeWidth={1.75} color={colors.textMuted} />
       </View>
       <View style={{ flex: isDesktop ? 1 : undefined, alignItems: isDesktop ? 'flex-start' : 'center', minWidth: 0 }}>
-        <Text weight="700" variant={isDesktop ? 'body' : 'label'} numberOfLines={1} align={isDesktop ? undefined : 'center'}>
+        <Text weight="500" variant={isDesktop ? 'body' : 'label'} numberOfLines={1} align={isDesktop ? undefined : 'center'}>
           {label}
         </Text>
         <Text variant="tiny" numberOfLines={1} align={isDesktop ? undefined : 'center'} style={{ color: warn ? colors.expense : colors.textMuted }}>
@@ -69,8 +68,8 @@ function Shortcut({ icon: Icon, tone, label, sub, warn, onPress }: { icon: Lucid
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: spacing.sm + 2, marginBottom: spacing.lg },
+  row: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.lg },
   tile: { flex: 1, minWidth: 0, alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md, paddingHorizontal: spacing.sm, borderRadius: radius.lg, borderWidth: 1 },
   tileWide: { flexDirection: 'row', paddingHorizontal: spacing.lg, gap: spacing.md },
-  icon: { width: 44, height: 44, borderRadius: radius.md + 2, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
 });

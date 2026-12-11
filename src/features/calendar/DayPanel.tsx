@@ -97,7 +97,7 @@ function Total({ label, value, color }: { label: string; value: number; color: s
       <Text variant="tiny" color="textMuted">
         {label}
       </Text>
-      <Text weight="800" numberOfLines={1} fitChars={12} style={{ color }}>
+      <Text weight="800" numberOfLines={1} fitChars={10} style={{ color }}>
         {formatRupiah(value)}
       </Text>
     </View>
