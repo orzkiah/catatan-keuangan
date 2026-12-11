@@ -83,7 +83,7 @@ describe('lupa & reset password', () => {
     const res = await post('/auth/forgot-password', { email: u.email });
     expect(res.statusCode).toBe(200);
     expect(testOutbox).toHaveLength(1);
-    const token = /Kode reset \(jika diminta di aplikasi\): (\S+)/.exec(testOutbox[0]!.text)![1]!;
+    const token = /Kode reset \(berlaku \d+ menit\):\n(\S+)/.exec(testOutbox[0]!.text)![1]!;
 
     expect((await post('/auth/reset-password', { token, password: 'baru12345' })).statusCode).toBe(200);
     expect((await post('/auth/reset-password', { token, password: 'lagi12345' })).statusCode).toBe(400);

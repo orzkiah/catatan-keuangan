@@ -10,6 +10,8 @@ const EnvSchema = z.object({
   CORS_ORIGINS: z.string().default('http://localhost:8081'),
   APP_URL: z.string().default('http://localhost:8081'),
   UPLOAD_DIR: z.string().default('./uploads'),
+  // Render gratis memblokir port SMTP: isi BREVO_API_KEY agar email dikirim lewat API HTTPS Brevo.
+  BREVO_API_KEY: z.string().optional().default(''),
   SMTP_HOST: z.string().optional().default(''),
   SMTP_PORT: z.coerce.number().int().default(587),
   SMTP_USER: z.string().optional().default(''),

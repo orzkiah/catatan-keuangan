@@ -158,10 +158,12 @@ export async function forgotPassword(email: string, log: { info: (m: string) => 
       to: user.email,
       subject: 'Reset password Rupialog',
       text:
-        `Halo ${user.name},\n\nKami menerima permintaan untuk mengatur ulang password akun Rupialog Anda.\n` +
-        `Buka tautan berikut dalam ${RESET_TTL_MINUTES} menit:\n${link}\n\n` +
-        `Kode reset (jika diminta di aplikasi): ${token}\n\n` +
-        `Abaikan email ini jika Anda tidak memintanya.`,
+        `Halo ${user.name},\n\nKami menerima permintaan untuk mengatur ulang password akun Rupialog Anda.\n\n` +
+        `Kode reset (berlaku ${RESET_TTL_MINUTES} menit):\n${token}\n\n` +
+        `Di aplikasi, buka Lupa password → Masukkan kode reset, lalu tempel kode di atas.\n` +
+        // Tautan hanya untuk versi web; di HP cukup pakai kode.
+        (/^https:\/\//.test(env.APP_URL) ? `Atau buka tautan ini di browser: ${link}\n` : '') +
+        `\nAbaikan email ini jika Anda tidak memintanya.`,
     },
     log,
   );
