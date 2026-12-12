@@ -20,6 +20,7 @@ Semua logo adalah merek dagang milik masing-masing perusahaan dan hanya dipakai 
 | gopay.png | Gopay logo (2019).svg | Public domain |
 | ovo.png | Logo ovo purple.svg | Public domain |
 | dana.png | Logo dana blue.svg | Public domain |
+| shopeepay.png | Shopee.svg (hanya ikon tas; logo khusus ShopeePay belum ada di Commons) | Public domain |
 | linkaja.png | LinkAja.svg | Public domain |
 
-Belum tersedia di Commons: Jenius, Bank Neo Commerce, ShopeePay.
+Belum tersedia di Commons: Jenius, Bank Neo Commerce, logo khusus ShopeePay.

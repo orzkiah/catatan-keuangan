@@ -131,6 +131,23 @@ describe('perhitungan saldo & transfer', () => {
   });
 });
 
+describe('urutan akun', () => {
+  it('akun baru di paling bawah, dan urutan bisa diubah', async () => {
+    const u = await registerUser(app);
+    const make = async (name: string) => (await u.call('POST', '/accounts', { name, type: 'BANK' })).json().account.id as string;
+    const a = await make('Bank A');
+    const b = await make('Bank B');
+    const names = async () => (await u.call('GET', '/accounts')).json().items.map((x: { name: string }) => x.name);
+    expect(await names()).toEqual(['Uang Tunai', 'Bank A', 'Bank B']);
+    expect((await u.call('PUT', '/accounts/order', { ids: [b, u.cash.id, a] })).statusCode).toBe(200);
+    expect(await names()).toEqual(['Bank B', 'Uang Tunai', 'Bank A']);
+    // akun orang lain tidak ikut berubah
+    const other = await registerUser(app);
+    await other.call('PUT', '/accounts/order', { ids: [b, a] });
+    expect(await names()).toEqual(['Bank B', 'Uang Tunai', 'Bank A']);
+  });
+});
+
 describe('filter, pencarian, urutan, paginasi', () => {
   it('bekerja sesuai parameter', async () => {
     const { u, bank, tx } = await setup();

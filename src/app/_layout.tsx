@@ -5,15 +5,16 @@ import {
   PlusJakartaSans_700Bold,
   PlusJakartaSans_800ExtraBold,
   useFonts,
-} from '@expo-google-fonts/plus-jakarta-sans';
-import { Stack } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { FeedbackProvider } from '@/components';
-import { AuthProvider, useAuth } from '@/lib/auth';
-import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
+} from "@expo-google-fonts/plus-jakarta-sans";
+import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { FeedbackProvider } from "@/components";
+import { AuthProvider, useAuth } from "@/lib/auth";
+import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -27,7 +28,7 @@ function RootNavigator() {
     PlusJakartaSans_700Bold,
     PlusJakartaSans_800ExtraBold,
   });
-  const ready = fontsLoaded && status !== 'loading';
+  const ready = fontsLoaded && status !== "loading";
 
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
@@ -35,11 +36,16 @@ function RootNavigator() {
 
   if (!ready) return null;
 
-  const signedIn = status === 'signedIn';
+  const signedIn = status === "signedIn";
   return (
     <>
-      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      >
         {/* Halaman keuangan hanya bisa dibuka setelah masuk. */}
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(app)" />
@@ -54,14 +60,16 @@ function RootNavigator() {
 
 export default function RootLayout() {
   return (
-    <SafeAreaProvider>
-      <ThemeProvider>
-        <FeedbackProvider>
-          <AuthProvider>
-            <RootNavigator />
-          </AuthProvider>
-        </FeedbackProvider>
-      </ThemeProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <ThemeProvider>
+          <FeedbackProvider>
+            <AuthProvider>
+              <RootNavigator />
+            </AuthProvider>
+          </FeedbackProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

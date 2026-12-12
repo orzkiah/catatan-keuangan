@@ -1,11 +1,14 @@
 import { router } from 'expo-router';
-import { ArrowLeftRight, ChevronRight, Plus, Wallet } from 'lucide-react-native';
+import { ArrowLeftRight, ArrowUpDown, ChevronRight, GripVertical, Plus, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
+import { useSharedValue } from 'react-native-reanimated';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { formatRupiah } from '@shared/money';
-import { Badge, Button, Card, EmptyState, ErrorState, HideAmountsButton, Loading, Screen, SectionHeader, Text } from '@/components';
+import { SortableList, type Positions } from '@/components/SortableList';
+import { Badge, Button, Card, EmptyState, ErrorState, HideAmountsButton, Loading, Screen, SectionHeader, Text, useToast } from '@/components';
 import { AccountForm } from '@/features/accounts/AccountForm';
-import { useAccounts } from '@/features/data';
+import { refreshFinance, useAccounts } from '@/features/data';
+import { errorMessage, useApi } from '@/lib/auth';
 import { accountIcon, brandForAccount } from '@/features/accounts/brands';
 import { ACCOUNT_TYPE_LABEL, type Account } from '@/lib/types';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
@@ -17,6 +20,7 @@ export default function AccountsScreen() {
   const [formOpen, setFormOpen] = useState(false);
   const active = data?.items.filter((a) => !a.isArchived) ?? [];
   const archived = data?.items.filter((a) => a.isArchived) ?? [];
+  const [sorting, setSorting] = useState(false);
 
   return (
     <Screen
@@ -47,7 +51,15 @@ export default function AccountsScreen() {
             <Button title="Transfer" icon={ArrowLeftRight} variant="secondary" size="sm" style={{ alignSelf: 'flex-start' }} onPress={() => router.push({ pathname: '/transaction/form', params: { type: 'TRANSFER' } })} />
           </Card>
 
-          {active.length === 0 ? (
+          {active.length > 1 && !sorting ? (
+            <View style={styles.listHead}>
+              <Button title="Atur urutan" icon={ArrowUpDown} variant="ghost" size="sm" onPress={() => setSorting(true)} testID="account-sort" />
+            </View>
+          ) : null}
+
+          {sorting ? (
+            <SortAccounts accounts={active} archived={archived} onDone={() => setSorting(false)} />
+          ) : active.length === 0 ? (
             <Card>
               <EmptyState icon={Wallet} title="Belum ada akun" message="Tambahkan rekening bank, e-wallet, atau uang tunai." actionLabel="Tambah akun" onAction={() => setFormOpen(true)} />
             </Card>
@@ -76,6 +88,66 @@ export default function AccountsScreen() {
       ) : null}
       <AccountForm visible={formOpen} onClose={() => setFormOpen(false)} />
     </Screen>
+  );
+}
+
+const SORT_ROW = 64;
+
+/** Mode atur urutan: tekan lama lalu geser; Simpan mengirim urutan baru ke server. */
+function SortAccounts({ accounts, archived, onDone }: { accounts: Account[]; archived: Account[]; onDone: () => void }) {
+  const { colors } = useTheme();
+  const api = useApi();
+  const toast = useToast();
+  const [saving, setSaving] = useState(false);
+  const positions = useSharedValue<Positions>(Object.fromEntries(accounts.map((a, i) => [a.id, i])));
+  const byId = new Map(accounts.map((a) => [a.id, a]));
+
+  const save = async () => {
+    const pos = positions.get();
+    const ids = [...accounts.map((a) => a.id)].sort((x, y) => pos[x]! - pos[y]!);
+    setSaving(true);
+    try {
+      await api('/accounts/order', { method: 'PUT', body: { ids: [...ids, ...archived.map((a) => a.id)] } });
+      refreshFinance();
+      toast('Urutan akun disimpan');
+      onDone();
+    } catch (e) {
+      toast(errorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <View style={{ gap: spacing.md }}>
+      <Text variant="caption" color="textMuted">
+        Tekan lama sebuah akun, lalu geser ke atas atau ke bawah.
+      </Text>
+      <SortableList
+        ids={accounts.map((a) => a.id)}
+        positions={positions}
+        rowHeight={SORT_ROW}
+        renderRow={(id) => {
+          const a = byId.get(id)!;
+          const Icon = accountIcon(a);
+          return (
+            <View style={[styles.sortRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={[styles.sortIcon, { backgroundColor: brandForAccount(a) ? 'transparent' : a.color + '1F' }]}>
+                <Icon size={18} color={a.color} />
+              </View>
+              <Text weight="600" numberOfLines={1} style={{ flex: 1 }}>
+                {a.name}
+              </Text>
+              <GripVertical size={20} color={colors.textFaint} />
+            </View>
+          );
+        }}
+      />
+      <View style={{ flexDirection: 'row', gap: spacing.md }}>
+        <Button title="Batal" variant="outline" style={{ flex: 1 }} onPress={onDone} />
+        <Button title="Simpan urutan" style={{ flex: 1 }} loading={saving} onPress={save} testID="account-sort-save" />
+      </View>
+    </View>
   );
 }
 
@@ -127,4 +199,7 @@ const styles = StyleSheet.create({
   grid: { gap: spacing.md },
   card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, flexGrow: 1 },
   icon: { width: 48, height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  listHead: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: spacing.sm },
+  sortRow: { height: SORT_ROW, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, borderRadius: radius.lg, borderWidth: 1 },
+  sortIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
 });

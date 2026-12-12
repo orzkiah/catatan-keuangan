@@ -54,7 +54,7 @@ export async function accountRoutes(app: FastifyInstance) {
     const q = z.object({ includeArchived: z.coerce.boolean().optional() }).parse(req.query);
     const accounts = await prisma.account.findMany({
       where: { userId: req.userId, ...(q.includeArchived ? {} : { isArchived: false }) },
-      orderBy: [{ isArchived: 'asc' }, { createdAt: 'asc' }],
+      orderBy: [{ isArchived: 'asc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }],
     });
     const balances = await accountBalances(req.userId, todayJakarta());
     const items = accounts.map((a) => serialize(a, balances.get(a.id) ?? 0));
@@ -64,10 +64,18 @@ export async function accountRoutes(app: FastifyInstance) {
 
   app.post('/accounts', async (req, reply) => {
     const body = AccountBody.parse(req.body);
+    const max = await prisma.account.aggregate({ where: { userId: req.userId }, _max: { sortOrder: true } });
     const a = await prisma.account.create({
-      data: { ...body, initialBalance: BigInt(body.initialBalance), userId: req.userId },
+      data: { ...body, initialBalance: BigInt(body.initialBalance), userId: req.userId, sortOrder: (max._max.sortOrder ?? -1) + 1 },
     });
     return reply.status(201).send({ account: serialize(a, body.initialBalance) });
+  });
+
+  // Simpan urutan akun: ids dari atas ke bawah. Akun milik pengguna lain diabaikan.
+  app.put('/accounts/order', async (req) => {
+    const { ids } = z.object({ ids: z.array(z.uuid()).min(1).max(200) }).parse(req.body);
+    await prisma.$transaction(ids.map((id, i) => prisma.account.updateMany({ where: { id, userId: req.userId }, data: { sortOrder: i } })));
+    return { ok: true };
   });
 
   app.get('/accounts/:id', async (req) => {

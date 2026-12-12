@@ -263,7 +263,7 @@ export default function TransactionForm() {
       <View style={styles.two}>
         <View style={{ flex: 1 }}>
           <Select
-            label={form.type === 'TRANSFER' ? 'Dari akun' : 'Akun / sumber dana'}
+            label={form.type === 'TRANSFER' ? 'Dari akun' : form.type === 'INCOME' ? 'Masuk ke akun' : 'Dibayar dari akun'}
             required
             value={accountId}
             onChange={(v) => set('accountId', v)}

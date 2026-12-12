@@ -25,6 +25,7 @@ export const BRANDS: Brand[] = [
   { key: 'gopay', name: 'GoPay', type: 'EWALLET', color: '#00A0D0', logo: require('../../../assets/images/banks/gopay.png'), logoDark: require('../../../assets/images/banks/gopay-dark.png') },
   { key: 'ovo', name: 'OVO', type: 'EWALLET', color: '#402080', logo: require('../../../assets/images/banks/ovo.png'), logoDark: require('../../../assets/images/banks/ovo-dark.png') },
   { key: 'dana', name: 'DANA', type: 'EWALLET', color: '#0080E0', logo: require('../../../assets/images/banks/dana.png') },
+  { key: 'shopeepay', name: 'ShopeePay', type: 'EWALLET', color: '#EE4D2D', logo: require('../../../assets/images/banks/shopeepay.png') },
   { key: 'linkaja', name: 'LinkAja', type: 'EWALLET', color: '#E02020', logo: require('../../../assets/images/banks/linkaja.png') },
 ];
 

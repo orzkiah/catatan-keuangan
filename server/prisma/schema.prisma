@@ -185,6 +185,8 @@ model Account {
   color          String      @default("#2D4BFF") @db.VarChar(9)
   icon           String      @default("wallet") @db.VarChar(40)
   isArchived     Boolean     @default(false) @map("is_archived")
+  /// Urutan tampil yang diatur pengguna (kecil = atas)
+  sortOrder      Int         @default(0) @map("sort_order")
   createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
