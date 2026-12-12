@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../../db.ts';
 import { notFound } from '../../lib/errors.ts';
-import { checkReminders, prefsOf } from '../../services/reminders.ts';
+import { checkReminders, prefsOf, upcomingSchedule } from '../../services/reminders.ts';
 
 const PrefsBody = z.object({
   budget: z.boolean(),
@@ -28,6 +28,9 @@ export async function notificationRoutes(app: FastifyInstance) {
       items: items.map((n) => ({ id: n.id, type: n.type, title: n.title, body: n.body, link: n.link, read: !!n.readAt, createdAt: n.createdAt.toISOString() })),
     };
   });
+
+  // Jadwal notifikasi lokal untuk HP (lihat upcomingSchedule).
+  app.get('/notifications/schedule', async (req) => ({ items: await upcomingSchedule(req.userId) }));
 
   app.get('/notifications/prefs', async (req) => {
     const u = await prisma.user.findUniqueOrThrow({ where: { id: req.userId }, select: { notificationPrefs: true } });

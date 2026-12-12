@@ -1,15 +1,16 @@
 import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { Bell, DatabaseBackup, FileSpreadsheet, KeyRound, LogOut, MonitorSmartphone, Shapes, Smartphone, Trash2, Upload, UserPen } from 'lucide-react-native';
+import { Bell, Camera, DatabaseBackup, FileSpreadsheet, KeyRound, LogOut, MonitorSmartphone, RotateCcw, Shapes, Smartphone, Trash2, Upload, UserPen } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { DATE_FORMATS, formatDMY, formatLong, todayJakarta } from '@shared/dates';
 import { CURRENCIES, currencySymbol, formatRupiah } from '@shared/money';
-import { Badge, Button, Card, Divider, ErrorState, Loading, Screen, SectionHeader, Segmented, Select, Text, useConfirm, useToast } from '@/components';
+import { Badge, Button, Card, Divider, ErrorState, Loading, Screen, SectionHeader, Segmented, Select, Text, useConfirm, UserAvatar, useToast } from '@/components';
 import { PrefsSheet } from '@/features/notifications/PrefsSheet';
 import { ConfirmPasswordSheet, MenuRow, PasswordSheet, ProfileSheet } from '@/features/settings/parts';
 import { errorMessage, useAuth } from '@/lib/auth';
-import { downloadFromApi, readPickedText } from '@/lib/files';
+import { downloadFromApi, readPickedText, uploadFile } from '@/lib/files';
 import { clearCache, invalidateAll, useQuery } from '@/lib/query';
 import type { User } from '@/lib/types';
 import { useTheme, type ThemeMode } from '@/theme/ThemeProvider';
@@ -30,6 +31,7 @@ export default function SettingsScreen() {
   const [busy, setBusy] = useState<string | null>(null);
   const [restore, setRestore] = useState<Pending | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const sessions = useQuery('sessions', () => api<{ items: SessionItem[] }>('/me/sessions'));
 
   const savePref = async (body: Partial<Pick<User, 'currency' | 'dateFormat' | 'theme'>>) => {
@@ -119,6 +121,41 @@ export default function SettingsScreen() {
     await logout();
   };
 
+  // Foto profil: pilih dari galeri, dipotong persegi, lalu diunggah.
+  const changePhoto = async () => {
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.6 });
+    const a = r.canceled ? null : r.assets[0];
+    if (!a || !user) return;
+    setBusy('photo');
+    try {
+      const res = await uploadFile(fetchRaw, '/me/avatar', { uri: a.uri, name: a.fileName ?? 'foto.jpg', mimeType: a.mimeType ?? 'image/jpeg', file: a.file });
+      setUser({ ...user, avatarUrl: res.avatarUrl });
+      toast('Foto profil diperbarui', 'success');
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const removePhoto = async () => {
+    if (!user || !(await confirm({ title: 'Hapus foto profil?', message: 'Foto diganti dengan huruf awal nama Anda.', confirmLabel: 'Hapus foto', destructive: true }))) return;
+    try {
+      await api('/me/avatar', { method: 'DELETE' });
+      setUser({ ...user, avatarUrl: null });
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    }
+  };
+
+  const resetData = async (password: string) => {
+    await api('/me/reset', { method: 'POST', body: { password } });
+    setResetting(false);
+    clearCache();
+    invalidateAll();
+    toast('Data direset seperti akun baru', 'success');
+  };
+
   const deleteAccount = async (password: string) => {
     await api('/me', { method: 'DELETE', body: { password } });
     setDeleting(false);
@@ -135,11 +172,7 @@ export default function SettingsScreen() {
       <SectionHeader title="Profil pengguna" />
       <Card padded={false}>
         <View style={styles.profile}>
-          <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-            <Text variant="subheading" style={{ color: colors.onPrimary }}>
-              {(user?.name ?? '?').slice(0, 1).toUpperCase()}
-            </Text>
-          </View>
+          <UserAvatar size={56} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text weight="700" numberOfLines={1}>
               {user?.name}
@@ -149,6 +182,14 @@ export default function SettingsScreen() {
             </Text>
           </View>
         </View>
+        <Divider />
+        <MenuRow icon={Camera} label={busy === 'photo' ? 'Mengunggah foto…' : user?.avatarUrl ? 'Ganti foto profil' : 'Pasang foto profil'} hint="JPG, PNG, atau WEBP, maks. 2 MB" onPress={() => busy || changePhoto()} testID="settings-photo" />
+        {user?.avatarUrl ? (
+          <>
+            <Divider />
+            <MenuRow icon={Trash2} label="Hapus foto profil" onPress={removePhoto} />
+          </>
+        ) : null}
         <Divider />
         <MenuRow icon={UserPen} label="Nama pengguna & email" onPress={() => setProfileOpen(true)} testID="settings-profile" />
         <Divider />
@@ -239,6 +280,8 @@ export default function SettingsScreen() {
           onPress={() => busy || download('export', '/me/export', `rupialog-semua-data-${today}.xlsx`, 'Export Excel diunduh.')}
           testID="settings-export"
         />
+        <Divider />
+        <MenuRow icon={RotateCcw} label="Reset data" hint="Hapus semua transaksi & akun, kembali seperti akun baru" danger onPress={() => setResetting(true)} testID="settings-reset" />
       </Card>
 
       <SectionHeader title="Keamanan" />
@@ -303,6 +346,17 @@ export default function SettingsScreen() {
         onConfirm={doRestore}
       />
       <ConfirmPasswordSheet
+        visible={resetting}
+        onClose={() => setResetting(false)}
+        title="Reset semua data?"
+        message={`Semua transaksi, akun dompet, kategori buatan sendiri, anggaran, tabungan, utang, tagihan, catatan, dan lampiran akan dihapus. Setelah itu data kembali seperti akun baru: akun Uang Tunai dan kategori bawaan.
+
+Profil, email, password, dan pengaturan tetap. Tindakan ini tidak dapat dibatalkan, jadi unduh backup terlebih dahulu bila perlu.`}
+        confirmLabel="Reset data"
+        danger
+        onConfirm={resetData}
+      />
+      <ConfirmPasswordSheet
         visible={deleting}
         onClose={() => setDeleting(false)}
         title="Hapus akun permanen?"
@@ -317,7 +371,6 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   profile: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg },
-  avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   groupLabel: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xs },
   session: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, minHeight: 56 },
   sessionIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

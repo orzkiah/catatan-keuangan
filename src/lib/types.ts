@@ -13,6 +13,8 @@ export type User = {
   currency: string;
   dateFormat: string;
   theme: 'SYSTEM' | 'LIGHT' | 'DARK';
+  /** Jalur relatif ke API, atau null bila belum ada foto */
+  avatarUrl: string | null;
   createdAt: string;
 };
 

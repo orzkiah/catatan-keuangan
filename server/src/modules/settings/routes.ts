@@ -12,7 +12,8 @@ import { accountBalances } from '../../services/ledger.ts';
 import { removeFiles } from '../attachments/routes.ts';
 import { sendFile, TX_EXPORT_COLUMNS, txRow } from '../reports/routes.ts';
 import { serializeTx, txInclude } from '../transactions/service.ts';
-import { BackupFile, buildBackup, restoreBackup } from './backup.ts';
+import { createDefaults } from '../auth/service.ts';
+import { BackupFile, buildBackup, restoreBackup, wipe } from './backup.ts';
 
 /** "Chrome · Windows" dari user-agent; cukup untuk mengenali perangkat, tanpa pustaka tambahan. */
 export function deviceLabel(ua: string | null) {
@@ -196,6 +197,20 @@ export async function settingsRoutes(app: FastifyInstance) {
       },
     ]);
     return sendFile(reply, buf, `rupialog-semua-data-${today}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  });
+
+  // ---- Reset data: hapus semua data keuangan, lalu kembali ke isi awal seperti akun baru ----
+  // Profil, email, password, dan pengaturan tetap. Butuh konfirmasi password.
+  app.post('/me/reset', { config: { rateLimit: { max: env.NODE_ENV === 'test' ? 10_000 : 5, timeWindow: '1 minute' } } }, async (req) => {
+    const { password } = Password.parse(req.body ?? {});
+    await checkPassword(req.userId, password);
+    const keys = await prisma.$transaction(async (tx) => {
+      const k = await wipe(tx, req.userId);
+      await createDefaults(tx, req.userId);
+      return k;
+    }, { timeout: 60_000 });
+    await removeFiles(keys);
+    return { ok: true };
   });
 
   // ---- Hapus akun permanen ----

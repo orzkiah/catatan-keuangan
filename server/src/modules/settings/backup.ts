@@ -149,7 +149,7 @@ function pick(r: Row, keys: string[]) {
 }
 
 /** Hapus semua data keuangan pengguna (dipakai restore). Mengembalikan kunci berkas lampiran untuk dihapus setelah commit. */
-async function wipe(tx: Prisma.TransactionClient, userId: string) {
+export async function wipe(tx: Prisma.TransactionClient, userId: string) {
   const keys = await tx.attachment.findMany({ where: { userId }, select: { storageKey: true } });
   await tx.attachment.deleteMany({ where: { userId } });
   await tx.notification.deleteMany({ where: { userId } });

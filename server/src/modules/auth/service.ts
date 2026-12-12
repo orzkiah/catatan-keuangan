@@ -5,6 +5,7 @@ import { hashPassword, randomToken, sha256, verifyPassword } from '../../lib/cry
 import { badRequest, conflict, unauthorized } from '../../lib/errors.ts';
 import { sendMail } from '../../lib/mailer.ts';
 import type { Prisma } from '../../../generated/prisma/client.ts';
+import { avatarUrl } from '../attachments/routes.ts';
 import { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES } from '../categories/defaults.ts';
 
 const REFRESH_TTL_DAYS = 30;
@@ -18,6 +19,7 @@ export type PublicUser = {
   dateFormat: string;
   theme: 'SYSTEM' | 'LIGHT' | 'DARK';
   notificationPrefs: unknown;
+  avatarUrl: string | null;
   createdAt: string;
 };
 
@@ -29,6 +31,7 @@ export function publicUser(u: {
   dateFormat: string;
   theme: 'SYSTEM' | 'LIGHT' | 'DARK';
   notificationPrefs: unknown;
+  avatarUpdatedAt?: Date | null;
   createdAt: Date;
 }): PublicUser {
   return {
@@ -39,6 +42,7 @@ export function publicUser(u: {
     dateFormat: u.dateFormat,
     theme: u.theme,
     notificationPrefs: u.notificationPrefs,
+    avatarUrl: avatarUrl(u.id, u.avatarUpdatedAt ?? null),
     createdAt: u.createdAt.toISOString(),
   };
 }
@@ -52,7 +56,8 @@ export const DEFAULT_NOTIFICATION_PREFS = {
   dailyReminderTime: '20:00',
 };
 
-async function createDefaults(tx: Prisma.TransactionClient, userId: string) {
+/** Akun Tunai + kategori bawaan (dipakai saat daftar dan saat reset data). */
+export async function createDefaults(tx: Prisma.TransactionClient, userId: string) {
   await tx.account.create({ data: { userId, name: 'Uang Tunai', type: 'CASH', icon: 'wallet', color: '#139A4B' } });
   let order = 0;
   const all = [

@@ -23,8 +23,8 @@ export function SortableList({
   const step = rowHeight + gap;
   return (
     <View style={{ height: ids.length * step - gap }}>
-      {ids.map((id) => (
-        <SortableRow key={id} id={id} count={ids.length} positions={positions} step={step} height={rowHeight}>
+      {ids.map((id, i) => (
+        <SortableRow key={id} id={id} index={i} count={ids.length} positions={positions} step={step} height={rowHeight}>
           {renderRow(id)}
         </SortableRow>
       ))}
@@ -34,6 +34,7 @@ export function SortableList({
 
 function SortableRow({
   id,
+  index,
   count,
   positions,
   step,
@@ -41,13 +42,15 @@ function SortableRow({
   children,
 }: {
   id: string;
+  /** Posisi awal (urutan ids saat daftar dibuka) */
+  index: number;
   count: number;
   positions: SharedValue<Positions>;
   step: number;
   height: number;
   children: ReactNode;
 }) {
-  const top = useSharedValue((positions.get()[id] ?? 0) * step);
+  const top = useSharedValue(index * step);
   const startTop = useSharedValue(0);
   const dragging = useSharedValue(false);
 

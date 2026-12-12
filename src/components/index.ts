@@ -6,6 +6,7 @@ export { FieldError, FieldFrame, FieldLabel, MoneyField, PasswordField, TextFiel
 export { Badge, Divider, EmptyState, ErrorState, IconCircle, Loading, ProgressBar, Row, SectionHeader, toneColors } from './Misc';
 export { HideAmountsButton } from './HideAmountsButton';
 export { Screen } from './Screen';
+export { UserAvatar } from './UserAvatar';
 export { Segmented, Select, type SelectOption } from './Select';
 export { Sheet } from './Sheet';
 export { Text } from './Text';

@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { formatShort, formatWithDay, MONTHS_SHORT_ID, todayJakarta } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
 import { periodRange, type Period } from '@shared/periods';
-import { Button, Card, HideAmountsButton, EmptyState, ErrorState, Loading, Screen, SectionHeader, Text } from '@/components';
+import { Button, Card, HideAmountsButton, EmptyState, ErrorState, Loading, Screen, SectionHeader, Text, UserAvatar } from '@/components';
 import { AreaLineChart, GroupedBarChart, Legend } from '@/components/Charts';
 import { budgetColor } from '@/features/budgets/colors';
 import { BudgetChart } from '@/features/dashboard/BudgetChart';
@@ -14,7 +14,7 @@ import { Shortcuts } from '@/features/dashboard/Shortcuts';
 import { useNotifications } from '@/features/data';
 import { PeriodPicker } from '@/features/shared/PeriodPicker';
 import { TxRow } from '@/features/transactions/TxRow';
-import { useApi, useAuth } from '@/lib/auth';
+import { useApi } from '@/lib/auth';
 import { qs, useQuery } from '@/lib/query';
 import type { Dashboard } from '@/lib/types';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
@@ -22,8 +22,6 @@ import { spacing } from '@/theme/tokens';
 
 export default function DashboardScreen() {
   const api = useApi();
-  const { user } = useAuth();
-  const { colors } = useTheme();
   const { isDesktop, isPhone } = useBreakpoint();
   const [period, setPeriod] = useState<Period>(() => periodRange('month', todayJakarta()));
   const key = `dashboard${qs({ from: period.from, to: period.to })}`;
@@ -42,10 +40,8 @@ export default function DashboardScreen() {
       <HideAmountsButton />
       <NotificationBell />
       {!isDesktop ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Profil" onPress={() => router.navigate('/more')} style={[styles.avatar, { backgroundColor: colors.primary }]}>
-          <Text weight="600" style={{ color: colors.onPrimary }}>
-            {(user?.name ?? '?').slice(0, 1).toUpperCase()}
-          </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Profil" onPress={() => router.navigate('/more')}>
+          <UserAvatar size={46} />
         </Pressable>
       ) : (
         <Button title="Tambah transaksi" icon={Plus} onPress={() => router.push('/transaction/form')} />
@@ -273,7 +269,6 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingTop: spacing.sm, marginBottom: spacing.lg },
   bell: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
-  avatar: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', gap: spacing.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   tile: { flexGrow: 1, gap: spacing.xs },

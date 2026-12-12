@@ -2,25 +2,19 @@ import { router } from 'expo-router';
 import { BarChart3, Bell, CalendarDays, HandCoins, LogOut, NotebookPen, PieChart, PiggyBank, Repeat, Settings, Shapes, Wallet } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { formatLong } from '@shared/dates';
-import { Card, Divider, Screen, SectionHeader, Text, useConfirm } from '@/components';
+import { Card, Divider, Screen, SectionHeader, Text, useConfirm, UserAvatar } from '@/components';
 import { MenuRow } from '@/features/settings/parts';
 import { useAuth } from '@/lib/auth';
-import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 
 export default function MoreScreen() {
   const { user, logout } = useAuth();
-  const { colors } = useTheme();
   const confirm = useConfirm();
 
   return (
     <Screen title="Profil & Lainnya" maxWidth={720}>
       <Card style={styles.profile}>
-        <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-          <Text variant="heading" style={{ color: colors.onPrimary }}>
-            {(user?.name ?? '?').slice(0, 1).toUpperCase()}
-          </Text>
-        </View>
+        <UserAvatar size={56} />
         <View style={{ flex: 1 }}>
           <Text variant="subheading" numberOfLines={1}>
             {user?.name}
@@ -82,5 +76,4 @@ export default function MoreScreen() {
 
 const styles = StyleSheet.create({
   profile: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, borderRadius: radius.xl },
-  avatar: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
 });

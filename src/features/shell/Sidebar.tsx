@@ -1,7 +1,7 @@
 import { router, usePathname } from 'expo-router';
 import { LogOut, Moon, Plus, Sun } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Button, Text, useConfirm } from '@/components';
+import { Button, Text, useConfirm, UserAvatar } from '@/components';
 import { LogoMark } from '@/components/Illustrations';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -53,11 +53,7 @@ export function Sidebar() {
       </View>
 
       <View style={[styles.profile, { borderTopColor: colors.border }]}>
-        <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-          <Text variant="label" style={{ color: '#fff' }}>
-            {(user?.name ?? '?').slice(0, 1).toUpperCase()}
-          </Text>
-        </View>
+        <UserAvatar size={36} />
         <View style={{ flex: 1 }}>
           <Text variant="label" numberOfLines={1}>
             {user?.name}
@@ -96,6 +92,5 @@ const styles = StyleSheet.create({
   brand: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.xxl },
   item: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md, height: 46, borderRadius: radius.md },
   profile: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.lg },
-  avatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   iconBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
 });

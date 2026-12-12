@@ -116,6 +116,64 @@ export async function checkReminders(userId: string, opts: { today?: string; now
   return notes.map((n) => n.dedupeKey);
 }
 
+export type ScheduledNote = { id: string; at: string; title: string; body: string; link: string };
+
+/**
+ * Jadwal notifikasi lokal untuk HP (tanpa push server): tagihan & cicilan yang jatuh tempo dalam `days` hari
+ * (diingatkan H-3 dan hari-H jam 08:00 WIB) serta pengingat harian. HP menjadwalkan ulang setiap aplikasi dibuka.
+ */
+export async function upcomingSchedule(userId: string, opts: { today?: string; now?: string; days?: number } = {}) {
+  const today = opts.today ?? todayJakarta();
+  const now = opts.now ?? nowTimeJakarta();
+  const end = addDays(today, opts.days ?? 30);
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { notificationPrefs: true } });
+  if (!user) return [];
+  const prefs = prefsOf(user.notificationPrefs);
+  const out: ScheduledNote[] = [];
+  const at = (date: string, time: string) => `${date}T${time}:00+07:00`;
+  const future = (date: string, time: string) => date > today || (date === today && time > now);
+  // Satu kejadian jatuh tempo → pengingat H-3 (bila masih di depan) dan hari-H.
+  const dueNotes = (key: string, due: string, title: string, body: string, link: string) => {
+    const early = addDays(due, -BILL_LEAD_DAYS);
+    if (future(early, '08:00')) out.push({ id: `${key}:early`, at: at(early, '08:00'), title: `${title} ${formatDMY(due)}`, body, link });
+    if (future(due, '08:00')) out.push({ id: `${key}:due`, at: at(due, '08:00'), title: `${title} hari ini`, body, link });
+  };
+
+  if (prefs.bills) {
+    const recs = await prisma.recurringTransaction.findMany({ where: { userId, isActive: true, mode: 'REMINDER', type: { not: 'INCOME' } } });
+    for (const r of recs) {
+      const dates = occurrencesBetween(r, today, addDays(end, BILL_LEAD_DAYS));
+      if (!dates.length) continue;
+      const paid = await prisma.transaction.findMany({ where: { recurringId: r.id, occurrenceDate: { in: dates.map(toDbDate) } }, select: { occurrenceDate: true } });
+      const paidSet = new Set(paid.map((p) => isoDate(p.occurrenceDate!)));
+      for (const d of dates.filter((x) => !paidSet.has(x))) dueNotes(`bill:${r.id}:${d}`, d, `${r.name} jatuh tempo`, `${formatRupiah(Number(r.amount))} perlu dibayar.`, `/recurring/${r.id}`);
+    }
+  }
+
+  if (prefs.installments) {
+    const due = await prisma.debtPayment.findMany({
+      where: { status: { not: 'PAID' }, dueDate: { gte: toDbDate(today), lte: toDbDate(addDays(end, BILL_LEAD_DAYS)) }, debt: { userId, status: { not: 'PAID' } } },
+      include: { debt: { select: { id: true, kind: true, counterparty: true } } },
+    });
+    for (const p of due) {
+      const payable = p.debt.kind === 'PAYABLE';
+      dueNotes(`inst:${p.id}`, isoDate(p.dueDate), payable ? `Cicilan ke ${p.debt.counterparty}` : `Cicilan dari ${p.debt.counterparty}`, `${formatRupiah(Number(p.amount))} jatuh tempo.`, `/debt/${p.debt.id}`);
+    }
+  }
+
+  if (prefs.dailyReminder) {
+    const t = prefs.dailyReminderTime;
+    const loggedToday = (await prisma.transaction.count({ where: { userId, date: toDbDate(today) } })) > 0;
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(today, i);
+      if (i === 0 && loggedToday) continue;
+      if (future(d, t)) out.push({ id: `daily:${d}`, at: at(d, t), title: 'Sudah catat transaksi hari ini?', body: 'Catat pemasukan dan pengeluaran hari ini agar laporanmu tetap akurat.', link: '/transaction/form' });
+    }
+  }
+
+  return out.filter((n) => n.at.slice(0, 10) <= end).sort((a, b) => a.at.localeCompare(b.at)).slice(0, 60);
+}
+
 /** Satu putaran penjadwal untuk semua pengguna: transaksi berulang otomatis lalu pengingat. */
 export async function runScheduledJobs(log?: Log) {
   await runRecurring({ log }).catch((e) => log?.error(e, 'Gagal menjalankan transaksi berulang'));

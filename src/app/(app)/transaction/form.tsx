@@ -8,6 +8,7 @@ import { currencySymbol, formatRupiah, MAX_AMOUNT, parseRupiahInput, formatThous
 import { Button, Card, DateField, ErrorState, Loading, Screen, Segmented, Select, Text, TextField, useConfirm, useToast } from '@/components';
 import { accountOptions, categoryPick, categoryPickerOptions, refreshFinance, splitCategoryPick, useAccounts, useCategories } from '@/features/data';
 import { errorMessage, fieldErrors, useApi } from '@/lib/auth';
+import { syncLocalNotifications } from '@/lib/localNotifications';
 import { PAYMENT_METHOD_LABEL, type PaymentMethod, type Transaction, type TxStatus } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, radius, spacing } from '@/theme/tokens';
@@ -133,6 +134,8 @@ export default function TransactionForm() {
       if (editId) await api(`/transactions/${editId}`, { method: 'PUT', body });
       else await api('/transactions', { method: 'POST', body });
       refreshFinance();
+      // Pengingat harian hari ini tidak perlu muncul lagi setelah ada transaksi.
+      void syncLocalNotifications(api).catch(() => undefined);
       toast(editId ? 'Transaksi diperbarui' : 'Transaksi tersimpan');
       if (addAnother) {
         requestId.current = Crypto.randomUUID();

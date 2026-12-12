@@ -1,7 +1,8 @@
 import { Redirect, Stack } from 'expo-router';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Sidebar } from '@/features/shell/Sidebar';
 import { useAuth } from '@/lib/auth';
+import { LocalNotifications } from '@/lib/localNotifications';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
 
 export default function AppLayout() {
@@ -14,6 +15,7 @@ export default function AppLayout() {
 
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.background }}>
+      {Platform.OS !== 'web' ? <LocalNotifications /> : null}
       {isDesktop ? <Sidebar /> : null}
       {/* Ganti mode sembunyikan nominal → layar dipasang ulang agar semua angka ikut berubah (posisi navigasi tetap). */}
       <View key={hideAmounts ? 'amounts-hidden' : 'amounts-shown'} style={{ flex: 1 }}>

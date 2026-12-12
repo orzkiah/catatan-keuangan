@@ -59,6 +59,12 @@ export function signedUrl(id: string) {
   return `/files/${id}?exp=${exp}&sig=${sign(id, exp)}`;
 }
 
+// Foto profil: tautan bertanda tangan per versi (berubah hanya saat foto diganti), sehingga bisa di-cache.
+const avatarSig = (userId: string, v: number) => createHmac('sha256', env.JWT_SECRET).update(`avatar:${userId}:${v}`).digest('base64url');
+export const avatarUrl = (userId: string, updatedAt: Date | null) =>
+  updatedAt ? `/avatars/${userId}?v=${updatedAt.getTime()}&sig=${avatarSig(userId, updatedAt.getTime())}` : null;
+const AVATAR_MAX = 2 * 1024 * 1024;
+
 /** Kolom `data` (isi berkas) tidak ikut dimuat saat daftar/hapus agar ringan. */
 const NO_DATA = { data: true } as const;
 type Row = Omit<Awaited<ReturnType<typeof prisma.attachment.findFirstOrThrow>>, 'data'>;
@@ -74,6 +80,22 @@ const serialize = (a: Row) => ({
 
 /** Rute publik (tanpa login) untuk tautan bertanda tangan. */
 export async function fileRoutes(app: FastifyInstance) {
+  app.get('/avatars/:id', async (req, reply) => {
+    const { id } = z.object({ id: z.uuid() }).parse(req.params);
+    const q = z.object({ v: z.coerce.number().int(), sig: z.string().min(10) }).safeParse(req.query);
+    const expected = q.success ? avatarSig(id, q.data.v) : '';
+    const valid = q.success && expected.length === q.data.sig.length && timingSafeEqual(Buffer.from(expected), Buffer.from(q.data.sig));
+    if (!valid) throw notFound('Foto tidak ditemukan.');
+    const u = await prisma.user.findUnique({ where: { id }, select: { avatar: true, avatarMime: true, avatarUpdatedAt: true } });
+    if (!u?.avatar || u.avatarUpdatedAt?.getTime() !== q.data!.v) throw notFound('Foto tidak ditemukan.');
+    return reply
+      .header('Content-Type', u.avatarMime ?? 'image/jpeg')
+      .header('Cache-Control', 'private, max-age=31536000, immutable')
+      .header('Cross-Origin-Resource-Policy', 'cross-origin')
+      .header('X-Content-Type-Options', 'nosniff')
+      .send(Buffer.from(u.avatar));
+  });
+
   app.get('/files/:id', async (req, reply) => {
     const { id } = z.object({ id: z.uuid() }).parse(req.params);
     const q = z.object({ exp: z.coerce.number().int(), sig: z.string().min(10), download: z.coerce.boolean().optional() }).safeParse(req.query);
@@ -101,6 +123,28 @@ export async function fileRoutes(app: FastifyInstance) {
 
 export async function attachmentRoutes(app: FastifyInstance) {
   await app.register(multipart, { limits: { fileSize: MAX_SIZE, files: 1, fields: 5 } });
+
+  // ---- Foto profil ----
+  app.post('/me/avatar', async (req) => {
+    const file = await req.file({ limits: { fileSize: AVATAR_MAX } });
+    if (!file) throw badRequest('Pilih foto terlebih dahulu.');
+    const buf = await file.toBuffer().catch(() => {
+      throw badRequest('Ukuran foto maksimal 2 MB.');
+    });
+    const kind = sniff(buf);
+    if (!kind || !['image/jpeg', 'image/png', 'image/webp'].includes(kind.mime)) throw badRequest('Foto harus berformat JPG, PNG, atau WEBP.');
+    const u = await prisma.user.update({
+      where: { id: req.userId },
+      data: { avatar: new Uint8Array(buf), avatarMime: kind.mime, avatarUpdatedAt: new Date() },
+      select: { id: true, avatarUpdatedAt: true },
+    });
+    return { avatarUrl: avatarUrl(u.id, u.avatarUpdatedAt) };
+  });
+
+  app.delete('/me/avatar', async (req, reply) => {
+    await prisma.user.update({ where: { id: req.userId }, data: { avatar: null, avatarMime: null, avatarUpdatedAt: null } });
+    return reply.status(204).send();
+  });
 
   // Lampiran dapat dimiliki transaksi atau catatan; pemiliknya selalu diperiksa terhadap pengguna yang login.
   const owners = {
