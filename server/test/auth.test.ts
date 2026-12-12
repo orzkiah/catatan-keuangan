@@ -22,7 +22,9 @@ describe('register', () => {
     expect(u.user).not.toHaveProperty('passwordHash');
     const cats = (await u.call('GET', '/categories')).json().items;
     expect(cats.filter((c: { type: string }) => c.type === 'INCOME')).toHaveLength(8);
-    expect(cats.filter((c: { type: string }) => c.type === 'EXPENSE')).toHaveLength(10);
+    expect(cats.filter((c: { type: string }) => c.type === 'EXPENSE')).toHaveLength(13);
+    expect(u.category('Tagihan dan Utilitas').subcategories.map((s) => s.name)).toContain('Internet / WiFi');
+    expect(u.category('Usaha dan Karyawan').subcategories.map((s) => s.name)).toContain('Gaji karyawan');
     expect(u.category('Transportasi').subcategories.map((s) => s.name)).toContain('Ojek online');
     expect(u.cash.name).toBe('Uang Tunai');
   });

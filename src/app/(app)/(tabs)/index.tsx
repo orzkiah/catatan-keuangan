@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { formatShort, formatWithDay, MONTHS_SHORT_ID, todayJakarta } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
 import { periodRange, type Period } from '@shared/periods';
-import { Button, Card, EmptyState, ErrorState, Loading, Screen, SectionHeader, Text } from '@/components';
+import { Button, Card, HideAmountsButton, EmptyState, ErrorState, Loading, Screen, SectionHeader, Text } from '@/components';
 import { AreaLineChart, GroupedBarChart, Legend } from '@/components/Charts';
 import { budgetColor } from '@/features/budgets/colors';
 import { BudgetChart } from '@/features/dashboard/BudgetChart';
@@ -39,6 +39,7 @@ export default function DashboardScreen() {
           {formatWithDay(todayJakarta())}
         </Text>
       </View>
+      <HideAmountsButton />
       <NotificationBell />
       {!isDesktop ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Profil" onPress={() => router.navigate('/more')} style={[styles.avatar, { backgroundColor: colors.primary }]}>

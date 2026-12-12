@@ -1,6 +1,8 @@
 import {
   ArrowLeftRight,
   Award,
+  Baby,
+  HandHeart,
   Banknote,
   Briefcase,
   Building2,
@@ -69,6 +71,8 @@ export const ICONS: Record<string, LucideIcon> = {
   'piggy-bank': PiggyBank,
   plane: Plane,
   'shield-check': ShieldCheck,
+  baby: Baby,
+  'hand-heart': HandHeart,
 };
 
 export function iconByName(name?: string | null): LucideIcon {

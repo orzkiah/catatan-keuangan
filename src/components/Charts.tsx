@@ -1,6 +1,6 @@
 // Grafik ringan berbasis SVG (jalan di Android, iOS, web). Setiap grafik punya legenda & label teks,
 // dan titik/batang bisa disentuh untuk melihat nilai (tooltip sederhana).
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Pressable, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { formatRupiah, formatRupiahShort } from '@shared/money';
@@ -76,10 +76,21 @@ export function GroupedBarChart({
   const group = chartW / Math.max(1, data.length);
   const barW = Math.min(16, (group * 0.6) / series.length);
   const ticks = [0, 0.5, 1];
+  // id unik per grafik: di web, id gradien SVG berlaku untuk seluruh halaman.
+  const gid = useId().replace(/[^a-zA-Z0-9]/g, '');
 
   return (
     <View onLayout={onLayout}>
       <Svg width={width} height={height}>
+        <Defs>
+          {/* Batang memudar sedikit ke bawah: memberi kedalaman tanpa mengubah warna seri. */}
+          {series.map((s, k) => (
+            <LinearGradient key={k} id={`${gid}b${k}`} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={s.color} stopOpacity={1} />
+              <Stop offset="1" stopColor={s.color} stopOpacity={0.55} />
+            </LinearGradient>
+          ))}
+        </Defs>
         {ticks.map((t) => {
           const y = chartH - t * chartH + 4;
           return (
@@ -102,7 +113,7 @@ export function GroupedBarChart({
                     width={barW}
                     height={h}
                     rx={Math.min(5, barW / 2)}
-                    fill={series[s]!.color}
+                    fill={`url(#${gid}b${s})`}
                     opacity={active === null || active === i ? 1 : 0.35}
                   />
                 );

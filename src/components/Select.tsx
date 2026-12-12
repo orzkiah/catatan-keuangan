@@ -16,6 +16,8 @@ export type SelectOption<V extends string | number> = {
   /** Opsi bertingkat (mis. subkategori) ditampilkan menjorok */
   indent?: boolean;
   group?: string;
+  /** Teks di kolom setelah dipilih & ikut dicari, mis. "Tagihan › Listrik" */
+  fullLabel?: string;
 };
 
 export function Select<V extends string | number>({
@@ -53,7 +55,7 @@ export function Select<V extends string | number>({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return options;
-    return options.filter((o) => o.label.toLowerCase().includes(q) || o.group?.toLowerCase().includes(q));
+    return options.filter((o) => (o.fullLabel ?? o.label).toLowerCase().includes(q) || o.group?.toLowerCase().includes(q));
   }, [options, query]);
 
   const choose = (v: V | null) => {
@@ -76,7 +78,7 @@ export function Select<V extends string | number>({
         <FieldFrame error={error}>
           {selected?.icon ? <selected.icon size={18} color={selected.color ?? colors.textMuted} /> : null}
           <Text style={{ flex: 1 }} color={selected ? 'text' : 'textFaint'} numberOfLines={1}>
-            {selected ? selected.label : placeholder}
+            {selected ? (selected.fullLabel ?? selected.label) : placeholder}
           </Text>
           <ChevronDown size={18} color={colors.textMuted} />
         </FieldFrame>
@@ -112,7 +114,7 @@ export function Select<V extends string | number>({
               <OptionRow
                 label={o.label}
                 description={o.description}
-                icon={o.icon}
+                icon={o.indent ? undefined : o.icon}
                 color={o.color}
                 indent={o.indent}
                 active={o.value === value}

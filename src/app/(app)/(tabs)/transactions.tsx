@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { formatWithDay, type ISODate } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
-import { Badge, Button, Card, DateField, EmptyState, ErrorState, IconButton, Loading, Screen, Segmented, Select, Sheet, Text } from '@/components';
+import { Badge, Button, Card, DateField, EmptyState, ErrorState, HideAmountsButton, IconButton, Loading, Screen, Segmented, Select, Sheet, Text } from '@/components';
 import { accountOptions, categoryOptions, useAccounts, useCategories } from '@/features/data';
 import { IoSheet } from '@/features/transactions/IoSheet';
 import { TxRow } from '@/features/transactions/TxRow';
@@ -84,7 +84,12 @@ export default function TransactionsScreen() {
       maxWidth={960}
       refreshing={refreshing}
       onRefresh={refetch}
-      right={isDesktop ? <Button title="Tambah" icon={Plus} onPress={() => router.push('/transaction/form')} /> : undefined}
+      right={
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <HideAmountsButton />
+          {isDesktop ? <Button title="Tambah" icon={Plus} onPress={() => router.push('/transaction/form')} /> : null}
+        </View>
+      }
     >
       <View style={styles.searchRow}>
         <View style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.border }]}>

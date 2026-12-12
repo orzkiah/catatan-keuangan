@@ -2,7 +2,8 @@ import { useApi } from '@/lib/auth';
 import { ALL_FINANCE_KEYS, invalidate, qs, useQuery } from '@/lib/query';
 import type { Account, AppNotification, Category, CategoryType, Debt, Note, NoteKind, Recurring, SavingsGoal } from '@/lib/types';
 import type { SelectOption } from '@/components';
-import { ACCOUNT_TYPE_ICON, iconByName } from '@/lib/icons';
+import { accountIcon } from '@/features/accounts/brands';
+import { iconByName } from '@/lib/icons';
 import { formatRupiah } from '@shared/money';
 
 export function useAccounts(includeArchived = false) {
@@ -25,13 +26,35 @@ export function refreshFinance() {
 export function accountOptions(accounts: Account[] | undefined, exclude?: string): SelectOption<string>[] {
   return (accounts ?? [])
     .filter((a) => !a.isArchived && a.id !== exclude)
-    .map((a) => ({ value: a.id, label: a.name, description: formatRupiah(a.balance), icon: iconByName(a.icon || ACCOUNT_TYPE_ICON[a.type]), color: a.color }));
+    .map((a) => ({ value: a.id, label: a.name, description: formatRupiah(a.balance), icon: accountIcon(a), color: a.color }));
 }
 
 export function categoryOptions(categories: Category[] | undefined, type: CategoryType): SelectOption<string>[] {
   return (categories ?? [])
     .filter((c) => c.type === type)
     .map((c) => ({ value: c.id, label: c.name, icon: iconByName(c.icon), color: c.color }));
+}
+
+/** Kategori + subkategorinya dalam satu daftar: baris kategori, lalu subkategori menjorok di bawahnya.
+ *  Nilai subkategori berbentuk "kategoriId:subkategoriId"; pecah dengan splitCategoryPick. */
+export function categoryPickerOptions(categories: Category[] | undefined, type: CategoryType): SelectOption<string>[] {
+  return (categories ?? [])
+    .filter((c) => c.type === type)
+    .flatMap((c) => {
+      const icon = iconByName(c.icon);
+      return [
+        { value: c.id, label: c.name, icon, color: c.color },
+        ...c.subcategories.map((s) => ({ value: `${c.id}:${s.id}`, label: s.name, fullLabel: `${c.name} › ${s.name}`, icon, color: c.color, indent: true })),
+      ];
+    });
+}
+
+export const categoryPick = (categoryId: string | null, subcategoryId: string | null) =>
+  categoryId && subcategoryId ? `${categoryId}:${subcategoryId}` : categoryId;
+
+export function splitCategoryPick(v: string | null) {
+  const [categoryId = null, subcategoryId = null] = v ? v.split(':') : [];
+  return { categoryId, subcategoryId };
 }
 
 export function useNotifications() {

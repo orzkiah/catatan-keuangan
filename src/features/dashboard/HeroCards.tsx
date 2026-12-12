@@ -1,13 +1,13 @@
 // Kartu ringkasan teratas di Beranda: Total saldo (satu-satunya permukaan berwarna tema),
 // lalu Pemasukan & Pengeluaran sebagai angka + perubahan vs periode lalu. Semua angka dari data dashboard asli.
-import { Eye, EyeOff } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useId } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { formatRupiah } from '@shared/money';
 import { Card, Text } from '@/components';
-import { useAuth } from '@/lib/auth';
 import type { Dashboard } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
-import { spacing } from '@/theme/tokens';
+import { radius, spacing } from '@/theme/tokens';
 
 const W = 'rgba(255,255,255,';
 
@@ -40,10 +40,9 @@ export function HeroCards({ d, isPhone }: { d: Dashboard; isPhone: boolean }) {
 }
 
 function BalanceCard({ d, style }: { d: Dashboard; style: object }) {
-  const { hideAmounts, toggleHideAmounts } = useAuth();
-  const EyeIcon = hideAmounts ? EyeOff : Eye;
   return (
-    <Card tone="primary" padded={false} style={style} testID="card-balance">
+    <Card tone="primary" padded={false} style={[style, styles.clip]} testID="card-balance">
+      <BalanceSurface />
       <View style={styles.inner}>
         <View style={styles.head}>
           <Text variant="label" style={{ color: W + '0.86)', flex: 1 }}>
@@ -52,17 +51,6 @@ function BalanceCard({ d, style }: { d: Dashboard; style: object }) {
           <Text variant="tiny" style={{ color: W + '0.72)' }}>
             Hari ini
           </Text>
-          <Pressable
-            accessibilityRole="switch"
-            accessibilityLabel="Sembunyikan nominal"
-            aria-checked={hideAmounts}
-            onPress={toggleHideAmounts}
-            hitSlop={10}
-            style={({ pressed }) => [styles.eye, { backgroundColor: W + (pressed ? '0.24)' : '0.14)') }]}
-            testID="toggle-hide-amounts"
-          >
-            <EyeIcon size={16} color="#fff" />
-          </Pressable>
         </View>
         <Text variant="title" style={{ color: '#fff' }} numberOfLines={1} fitChars={11}>
           {formatRupiah(d.totalBalance)}
@@ -73,6 +61,38 @@ function BalanceCard({ d, style }: { d: Dashboard; style: object }) {
         </View>
       </View>
     </Card>
+  );
+}
+
+/** Permukaan kartu saldo: gradasi satu warna tema (terang → gelap) dengan pantulan cahaya di sudut,
+ *  seperti kartu bank fisik. Mengikuti tema aktif (biru/pink/hijau), tanpa campuran warna lain. */
+function BalanceSurface() {
+  const { colors } = useTheme();
+  const id = useId().replace(/[^a-zA-Z0-9]/g, '');
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Svg width="100%" height="100%">
+        <Defs>
+          <LinearGradient id={`${id}base`} x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={colors.primary} />
+            <Stop offset="1" stopColor={colors.primaryDeep} />
+          </LinearGradient>
+          <RadialGradient id={`${id}light`} cx="0.92" cy="0" r="0.75">
+            <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.3} />
+            <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+          </RadialGradient>
+          <RadialGradient id={`${id}shade`} cx="0" cy="1" r="0.8">
+            <Stop offset="0" stopColor="#000000" stopOpacity={0.28} />
+            <Stop offset="1" stopColor="#000000" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill={`url(#${id}base)`} />
+        <Rect width="100%" height="100%" fill={`url(#${id}light)`} />
+        <Rect width="100%" height="100%" fill={`url(#${id}shade)`} />
+      </Svg>
+      {/* Garis tepi tipis memantulkan cahaya, memisahkan kartu dari latar. */}
+      <View style={styles.rim} />
+    </View>
   );
 }
 
@@ -138,10 +158,11 @@ function TableRow({ label, value, light }: { label: string; value: string; light
 
 const styles = StyleSheet.create({
   phone: { width: 280 },
+  clip: { overflow: 'hidden' },
+  rim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: radius.lg, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
   wide: { flex: 1, minWidth: 0 },
   inner: { padding: spacing.xl, gap: spacing.md },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 32 },
-  eye: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   // Garis total ala buku kas: hairline di atas baris rincian.
   table: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md, gap: spacing.sm },
   tr: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

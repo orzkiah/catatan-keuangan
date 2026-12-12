@@ -9,7 +9,8 @@ import { AccountForm } from '@/features/accounts/AccountForm';
 import { refreshFinance } from '@/features/data';
 import { ApiError } from '@/lib/api';
 import { errorMessage, useApi } from '@/lib/auth';
-import { ACCOUNT_TYPE_ICON, ADJUSTMENT_ICON, iconByName, TRANSFER_ICON } from '@/lib/icons';
+import { accountIcon, brandForAccount } from '@/features/accounts/brands';
+import { ADJUSTMENT_ICON, iconByName, TRANSFER_ICON } from '@/lib/icons';
 import { useQuery } from '@/lib/query';
 import { ACCOUNT_TYPE_LABEL, type Account, type Mutation } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -31,6 +32,7 @@ export default function AccountDetail() {
   const [busy, setBusy] = useState(false);
 
   const a = data?.account;
+  const branded = a ? !!brandForAccount(a) : false;
 
   const toggleArchive = async () => {
     if (!a) return;
@@ -79,18 +81,19 @@ export default function AccountDetail() {
       {error && !data ? <ErrorState message={error.message} onRetry={refetch} /> : null}
       {a && data ? (
         <>
-          <Card style={[styles.hero, { backgroundColor: a.color }]}>
+          {/* Akun bermerek: kartu netral agar logo asli tampil tanpa latar; akun lain: kartu berwarna akun. */}
+          <Card style={[styles.hero, branded ? null : { backgroundColor: a.color }]}>
             {(() => {
-              const Icon = iconByName(a.icon || ACCOUNT_TYPE_ICON[a.type]);
-              return <Icon size={26} color="#fff" />;
+              const Icon = accountIcon(a);
+              return <Icon size={branded ? 32 : 26} color="#fff" />;
             })()}
-            <Text variant="label" style={{ color: 'rgba(255,255,255,0.85)', marginTop: spacing.md }}>
+            <Text variant="label" style={{ color: branded ? colors.textMuted : 'rgba(255,255,255,0.85)', marginTop: spacing.md }}>
               Saldo saat ini
             </Text>
-            <Text variant="display" style={{ color: '#fff' }} numberOfLines={1} fitChars={13}>
+            <Text variant="display" style={{ color: branded ? colors.text : '#fff' }} numberOfLines={1} fitChars={13}>
               {formatRupiah(a.balance)}
             </Text>
-            <Text variant="caption" style={{ color: 'rgba(255,255,255,0.8)' }}>
+            <Text variant="caption" style={{ color: branded ? colors.textMuted : 'rgba(255,255,255,0.8)' }}>
               Saldo awal {formatRupiah(a.initialBalance)}
               {a.description ? ` · ${a.description}` : ''}
             </Text>

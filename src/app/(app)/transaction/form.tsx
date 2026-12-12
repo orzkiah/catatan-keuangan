@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { isValidISODate, isValidTime, nowTimeJakarta, todayJakarta, type ISODate } from '@shared/dates';
 import { currencySymbol, formatRupiah, MAX_AMOUNT, parseRupiahInput, formatThousands } from '@shared/money';
 import { Button, Card, DateField, ErrorState, Loading, Screen, Segmented, Select, Text, TextField, useConfirm, useToast } from '@/components';
-import { accountOptions, categoryOptions, refreshFinance, useAccounts, useCategories } from '@/features/data';
+import { accountOptions, categoryPick, categoryPickerOptions, refreshFinance, splitCategoryPick, useAccounts, useCategories } from '@/features/data';
 import { errorMessage, fieldErrors, useApi } from '@/lib/auth';
 import { PAYMENT_METHOD_LABEL, type PaymentMethod, type Transaction, type TxStatus } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -98,7 +98,6 @@ export default function TransactionForm() {
 
   // Akun default = akun pertama (biasanya "Uang Tunai") bila pengguna belum memilih
   const accountId = form.accountId ?? (editId ? null : (accounts.data?.items[0]?.id ?? null));
-  const category = categories.data?.items.find((c) => c.id === form.categoryId);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/transactions'));
 
@@ -248,35 +247,17 @@ export default function TransactionForm() {
       />
 
       {form.type !== 'TRANSFER' ? (
-        <View style={styles.two}>
-          <View style={{ flex: 1 }}>
-            <Select
-              label="Kategori"
-              required
-              searchable
-              value={form.categoryId}
-              onChange={(v) => {
-                set('categoryId', v);
-                set('subcategoryId', null);
-              }}
-              options={categoryOptions(categories.data?.items, form.type)}
-              error={errors.categoryId}
-              testID="tx-category"
-            />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Select
-              label="Subkategori"
-              value={form.subcategoryId}
-              onChange={(v) => set('subcategoryId', v)}
-              allowClear
-              clearLabel="Tanpa subkategori"
-              placeholder={category?.subcategories.length ? 'Opsional' : 'Tidak ada'}
-              disabled={!category?.subcategories.length}
-              options={(category?.subcategories ?? []).map((s) => ({ value: s.id, label: s.name }))}
-            />
-          </View>
-        </View>
+        <Select
+          label="Kategori"
+          required
+          searchable
+          placeholder="Pilih kategori, mis. Listrik atau Gaji"
+          value={categoryPick(form.categoryId, form.subcategoryId)}
+          onChange={(v) => setForm((f) => ({ ...f, ...splitCategoryPick(v) }))}
+          options={categoryPickerOptions(categories.data?.items, form.type)}
+          error={errors.categoryId}
+          testID="tx-category"
+        />
       ) : null}
 
       <View style={styles.two}>

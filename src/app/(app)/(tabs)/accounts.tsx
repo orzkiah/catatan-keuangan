@@ -3,10 +3,10 @@ import { ArrowLeftRight, ChevronRight, Plus, Wallet } from 'lucide-react-native'
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { formatRupiah } from '@shared/money';
-import { Badge, Button, Card, EmptyState, ErrorState, Loading, Screen, SectionHeader, Text } from '@/components';
+import { Badge, Button, Card, EmptyState, ErrorState, HideAmountsButton, Loading, Screen, SectionHeader, Text } from '@/components';
 import { AccountForm } from '@/features/accounts/AccountForm';
 import { useAccounts } from '@/features/data';
-import { ACCOUNT_TYPE_ICON, iconByName } from '@/lib/icons';
+import { accountIcon, brandForAccount } from '@/features/accounts/brands';
 import { ACCOUNT_TYPE_LABEL, type Account } from '@/lib/types';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
@@ -24,7 +24,12 @@ export default function AccountsScreen() {
       subtitle={data ? `${active.length} akun aktif` : undefined}
       refreshing={refreshing}
       onRefresh={refetch}
-      right={<Button title="Akun" icon={Plus} size="sm" onPress={() => setFormOpen(true)} testID="account-add" />}
+      right={
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <HideAmountsButton />
+          <Button title="Akun" icon={Plus} size="sm" onPress={() => setFormOpen(true)} testID="account-add" />
+        </View>
+      }
     >
       {loading && !data ? <Loading /> : null}
       {error && !data ? <ErrorState message={error.message} onRetry={refetch} /> : null}
@@ -76,7 +81,7 @@ export default function AccountsScreen() {
 
 function AccountCard({ a, isDesktop }: { a: Account; isDesktop: boolean }) {
   const { colors } = useTheme();
-  const ic = { Icon: iconByName(a.icon || ACCOUNT_TYPE_ICON[a.type]) };
+  const ic = { Icon: accountIcon(a) };
   return (
     <Pressable
       accessibilityRole="button"
@@ -93,7 +98,7 @@ function AccountCard({ a, isDesktop }: { a: Account; isDesktop: boolean }) {
         },
       ]}
     >
-      <View style={[styles.icon, { backgroundColor: a.color + '1F' }]}>
+      <View style={[styles.icon, { backgroundColor: brandForAccount(a) ? 'transparent' : a.color + '1F' }]}>
         <ic.Icon size={22} color={a.color} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>

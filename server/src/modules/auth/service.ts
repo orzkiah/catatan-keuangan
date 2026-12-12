@@ -55,16 +55,15 @@ export const DEFAULT_NOTIFICATION_PREFS = {
 async function createDefaults(tx: Prisma.TransactionClient, userId: string) {
   await tx.account.create({ data: { userId, name: 'Uang Tunai', type: 'CASH', icon: 'wallet', color: '#139A4B' } });
   let order = 0;
-  for (const c of DEFAULT_INCOME_CATEGORIES) {
-    await tx.category.create({
-      data: { userId, type: 'INCOME', name: c.name, icon: c.icon, color: c.color, sortOrder: order++, isSystem: true },
-    });
-  }
-  for (const c of DEFAULT_EXPENSE_CATEGORIES) {
+  const all = [
+    ...DEFAULT_INCOME_CATEGORIES.map((c) => ({ ...c, type: 'INCOME' as const })),
+    ...DEFAULT_EXPENSE_CATEGORIES.map((c) => ({ ...c, type: 'EXPENSE' as const })),
+  ];
+  for (const c of all) {
     await tx.category.create({
       data: {
         userId,
-        type: 'EXPENSE',
+        type: c.type,
         name: c.name,
         icon: c.icon,
         color: c.color,
