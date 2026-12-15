@@ -47,6 +47,9 @@ export async function buildApp(opts: FastifyServerOptions = {}) {
   await registerAuth(app);
   registerErrorHandler(app);
 
+  // Untuk penjaga server agar Render gratis tidak tidur: tanpa database, jadi Neon tetap boleh tidur.
+  app.get('/ping', async () => 'ok');
+
   app.get('/health', async (_req, reply) => {
     const db = await checkDatabase();
     return reply.status(db ? 200 : 503).send({ status: db ? 'ok' : 'degraded', db: db ? 'up' : 'down' });
