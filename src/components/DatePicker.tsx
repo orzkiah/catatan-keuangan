@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import {
   addMonths,
-  addYears,
   DAYS_SHORT_ID,
   displayDateFormat,
   formatDMY,
@@ -39,13 +38,9 @@ export function DatePickerSheet(props: PickerProps) {
 }
 
 function DatePickerBody({ visible, value, onClose, onSelect, title = 'Pilih tanggal', min, max }: PickerProps) {
-  const { colors } = useTheme();
   const today = todayJakarta();
   const [cursor, setCursor] = useState<ISODate>(value ?? today);
   const [picked, setPicked] = useState<ISODate | null>(value);
-
-  const month = cursor.slice(0, 7);
-  const days = monthGrid(cursor);
 
   return (
     <Sheet
@@ -68,57 +63,118 @@ function DatePickerBody({ visible, value, onClose, onSelect, title = 'Pilih tang
         </>
       }
     >
+      <MonthCalendar cursor={cursor} onCursor={setCursor} from={picked} to={picked} onPick={setPicked} min={min} max={max} />
+    </Sheet>
+  );
+}
+
+/** Kalender satu bulan. from === to → satu tanggal; from < to → rentang dengan pita di antaranya. */
+function MonthCalendar({
+  cursor,
+  onCursor,
+  from,
+  to,
+  onPick,
+  min,
+  max,
+}: {
+  cursor: ISODate;
+  onCursor: (d: ISODate) => void;
+  from: ISODate | null;
+  to: ISODate | null;
+  onPick: (d: ISODate) => void;
+  min?: ISODate;
+  max?: ISODate;
+}) {
+  const { colors } = useTheme();
+  const today = todayJakarta();
+  const month = cursor.slice(0, 7);
+  const days = monthGrid(cursor);
+  const weeks = Array.from({ length: Math.ceil(days.length / 7) }, (_, i) => days.slice(i * 7, i * 7 + 7));
+  const band = colors.primary + '30';
+
+  return (
+    <View>
       <View style={styles.nav}>
-        <IconButton icon={ChevronLeft} accessibilityLabel="Tahun sebelumnya" onPress={() => setCursor(addYears(cursor, -1))} size={32} variant="plain" />
-        <IconButton icon={ChevronLeft} accessibilityLabel="Bulan sebelumnya" onPress={() => setCursor(addMonths(cursor, -1))} size={36} />
+        <IconButton icon={ChevronLeft} accessibilityLabel="Bulan sebelumnya" onPress={() => onCursor(addMonths(cursor, -1))} size={36} variant="plain" />
         <Text variant="subheading" style={{ flex: 1 }} align="center">
           {formatMonthYear(cursor)}
         </Text>
-        <IconButton icon={ChevronRight} accessibilityLabel="Bulan berikutnya" onPress={() => setCursor(addMonths(cursor, 1))} size={36} />
-        <IconButton icon={ChevronRight} accessibilityLabel="Tahun berikutnya" onPress={() => setCursor(addYears(cursor, 1))} size={32} variant="plain" />
+        <IconButton icon={ChevronRight} accessibilityLabel="Bulan berikutnya" onPress={() => onCursor(addMonths(cursor, 1))} size={36} variant="plain" />
       </View>
-      <View style={styles.grid}>
+      <View style={styles.week}>
         {WEEK_HEADER.map((d) => (
           <View key={d} style={styles.cell}>
-            <Text variant="tiny" color="textFaint">
+            <Text variant="caption" color="textMuted">
               {d}
             </Text>
           </View>
         ))}
-        {days.map((d) => {
-          const inMonth = d.slice(0, 7) === month;
-          const isPicked = d === picked;
-          const isToday = d === today;
-          const disabled = (min && d < min) || (max && d > max);
-          return (
-            <View key={d} style={styles.cell}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={formatDMY(d)}
-                aria-selected={isPicked} aria-disabled={!!disabled}
-                disabled={!!disabled}
-                onPress={() => setPicked(d)}
+      </View>
+      {weeks.map((w) => (
+        <View key={w[0]} style={styles.week}>
+          {w.map((d, col) => {
+            const inMonth = d.slice(0, 7) === month;
+            const end = d === from || d === to;
+            const inBand = !!from && !!to && from < to && d >= from && d <= to;
+            const disabled = (min && d < min) || (max && d > max);
+            return (
+              <View
+                key={d}
                 style={[
-                  styles.day,
-                  isPicked && { backgroundColor: colors.primary },
-                  !isPicked && isToday && { borderWidth: 1.5, borderColor: colors.primary },
+                  styles.cell,
+                  inBand && {
+                    backgroundColor: band,
+                    borderTopLeftRadius: d === from || col === 0 ? 20 : 0,
+                    borderBottomLeftRadius: d === from || col === 0 ? 20 : 0,
+                    borderTopRightRadius: d === to || col === 6 ? 20 : 0,
+                    borderBottomRightRadius: d === to || col === 6 ? 20 : 0,
+                  },
                 ]}
               >
-                <Text
-                  variant="label"
-                  weight={isPicked || isToday ? '700' : '500'}
-                  style={{
-                    color: isPicked ? colors.onPrimary : disabled ? colors.border : inMonth ? colors.text : colors.textFaint,
-                  }}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={formatDMY(d)}
+                  aria-selected={end}
+                  aria-disabled={!!disabled}
+                  disabled={!!disabled}
+                  onPress={() => onPick(d)}
+                  style={[styles.day, end && { backgroundColor: colors.primary }]}
                 >
-                  {Number(d.slice(8))}
-                </Text>
-              </Pressable>
-            </View>
-          );
-        })}
-      </View>
-    </Sheet>
+                  <Text
+                    variant="label"
+                    weight={end || d === today ? '700' : '500'}
+                    style={{
+                      color: end ? colors.onPrimary : disabled ? colors.border : d === today ? colors.primary : inMonth ? colors.text : colors.textFaint,
+                    }}
+                  >
+                    {Number(d.slice(8))}
+                  </Text>
+                </Pressable>
+              </View>
+            );
+          })}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Pemilih rentang: ketuk tanggal awal, lalu tanggal akhir. */
+export function DateRangeCalendar({ from, to, onChange }: { from: ISODate | null; to: ISODate | null; onChange: (from: ISODate | null, to: ISODate | null) => void }) {
+  const [cursor, setCursor] = useState<ISODate>(from ?? todayJakarta());
+  const pick = (d: ISODate) => {
+    if (!from || to) onChange(d, null);
+    else if (d < from) onChange(d, from);
+    else onChange(from, d);
+  };
+  return (
+    <View style={{ gap: spacing.md }}>
+      <Text variant="caption" color="textMuted" align="center">
+        {from ? formatDMY(from) : 'Pilih tanggal awal'} – {to ? formatDMY(to) : from ? 'pilih tanggal akhir' : '…'}
+      </Text>
+      <MonthCalendar cursor={cursor} onCursor={setCursor} from={from} to={to ?? from} onPick={pick} />
+    </View>
   );
 }
 
@@ -176,8 +232,8 @@ export function DateField({
 }
 
 const styles = StyleSheet.create({
-  nav: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.md },
-  grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  cell: { width: `${100 / 7}%`, aspectRatio: 1, alignItems: 'center', justifyContent: 'center', maxHeight: 48 },
-  day: { width: 38, height: 38, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  nav: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
+  week: { flexDirection: 'row', marginVertical: 2 },
+  cell: { flex: 1, height: 40, alignItems: 'center', justifyContent: 'center' },
+  day: { width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
 });

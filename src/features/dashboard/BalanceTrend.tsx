@@ -1,4 +1,4 @@
-// Grafik tren saldo di Beranda: kartu gelap, kurva halus kuning (warna titik logo) yang tergambar dari kiri,
+// Grafik tren saldo di Beranda: kartu gelap, kurva halus berwarna kartu saldo yang tergambar dari kiri,
 // saldo akhir + perubahan sejak awal periode, dan gelembung nilai saat titik disentuh/digeser.
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
@@ -6,11 +6,11 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
 import { formatRupiah, formatRupiahShort } from '@shared/money';
 import { Text } from '@/components';
+import { CARD_THEMES } from '@/theme/cardThemes';
+import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
 
 const H = 150;
-/** Emas, senada dengan kartu saldo. */
-const LINE = '#E2B84E';
 
 /** Kurva halus monoton (Fritsch–Carlson): tidak melewati nilai asli, jadi lonjakan saldo tidak tampak "turun dulu". */
 function smooth(pts: [number, number][]) {
@@ -44,6 +44,8 @@ function smooth(pts: [number, number][]) {
 }
 
 export function BalanceTrend({ points }: { points: { label: string; value: number }[] }) {
+  // Garis mengikuti warna kartu saldo yang dipilih di Pengaturan.
+  const LINE = CARD_THEMES[useTheme().cardTheme].accent;
   const [width, setWidth] = useState(0);
   const [active, setActive] = useState<number | null>(null);
   const reduced = useReducedMotion();
@@ -95,7 +97,7 @@ export function BalanceTrend({ points }: { points: { label: string; value: numbe
       <View style={{ height: H + 34 }} onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}>
         {width ? (
           <>
-            <View style={[styles.bubble, { left: bubbleLeft }]} pointerEvents="none">
+            <View style={[styles.bubble, { left: bubbleLeft, backgroundColor: LINE }]} pointerEvents="none">
               <Text variant="tiny" style={{ color: '#12141A' }}>
                 {points[a]!.label}
               </Text>
@@ -151,7 +153,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: '#12141A', borderRadius: 20, padding: spacing.xl, gap: spacing.md },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   pill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-  bubble: { position: 'absolute', top: 0, width: 140, backgroundColor: LINE, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, alignItems: 'center' },
+  bubble: { position: 'absolute', top: 0, width: 140, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, alignItems: 'center' },
   grid: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: 'rgba(255,255,255,0.07)' },
   axis: { flexDirection: 'row', justifyContent: 'space-between' },
 });

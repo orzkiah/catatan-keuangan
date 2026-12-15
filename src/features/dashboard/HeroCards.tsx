@@ -133,7 +133,7 @@ function FlowTile({ t, label, value, icon: Icon, fg }: { t: CardTheme; label: st
 }
 
 /** Permukaan kartu (gradasi tema kartu) + dua garis kilau diagonal + cincin tipis. */
-function CardSurface({ t }: { t: CardTheme }) {
+export function CardSurface({ t }: { t: CardTheme }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">

@@ -1,6 +1,6 @@
 export { Button, IconButton } from './Button';
 export { Card } from './Card';
-export { DateField, DatePickerSheet } from './DatePicker';
+export { DateField, DatePickerSheet, DateRangeCalendar } from './DatePicker';
 export { FeedbackProvider, useConfirm, useToast } from './Feedback';
 export { FieldError, FieldFrame, FieldLabel, MoneyField, PasswordField, TextField } from './Input';
 export { Badge, Divider, EmptyState, ErrorState, IconCircle, Loading, ProgressBar, Row, SectionHeader, toneColors } from './Misc';

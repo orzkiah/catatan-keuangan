@@ -5,9 +5,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { addMonths, formatMonthYear, todayJakarta } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
 import { Badge, Button, Card, EmptyState, ErrorState, IconButton, Loading, ProgressBar, Screen, SectionHeader, Text, useConfirm, useToast } from '@/components';
-import { DonutChart } from '@/components/Charts';
 import { budgetColor, budgetLabel } from '@/features/budgets/colors';
 import { refreshFinance } from '@/features/data';
+import { RingStatCard } from '@/features/shared/RingStatCard';
 import { ApiError } from '@/lib/api';
 import { errorMessage, useApi } from '@/lib/auth';
 import { iconByName } from '@/lib/icons';
@@ -118,32 +118,30 @@ function BudgetBody({ s, isDesktop, onDelete, onEdit }: { s: BudgetStatus; isDes
   return (
     <View style={{ gap: spacing.lg }}>
       <View style={[{ gap: spacing.lg }, isDesktop && { flexDirection: 'row' }]}>
-        <Card style={[styles.summary, isDesktop && { flex: 1.3 }]}>
-          <DonutChart
-            size={150}
-            data={[
-              { label: 'Terpakai', value: Math.min(b.spent, b.limit), color },
-              { label: 'Sisa', value: Math.max(0, b.remaining), color: colors.surfaceAlt },
-            ]}
-            centerLabel="Terpakai"
-            centerValue={`${b.percentage.toLocaleString('id-ID')}%`}
+        <View style={isDesktop ? { flex: 1.3 } : undefined}>
+          <RingStatCard
+            label={b.remaining >= 0 ? 'Sisa anggaran' : 'Melebihi anggaran'}
+            badge={<Badge dot label={budgetLabel(b.percentage)} tone={b.percentage >= 100 ? 'expense' : b.percentage >= 75 ? 'warning' : 'income'} />}
+            amount={formatRupiah(Math.abs(b.remaining))}
+            amountColor={b.remaining < 0 ? colors.expense : undefined}
+            sub={`dari total ${formatRupiah(b.limit)}`}
+            pct={b.percentage}
+            ringColor={color}
+            ringLabel="Terpakai"
+            footLabel="Sudah terpakai"
+            footValue={formatRupiah(b.spent)}
+            footRight={
+              <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                <Text variant="caption" color="textMuted">
+                  Sisa kuota
+                </Text>
+                <Text weight="600" style={{ color }}>
+                  {`${Math.max(0, Math.round((100 - b.percentage) * 10) / 10).toLocaleString('id-ID')}%`}
+                </Text>
+              </View>
+            }
           />
-          <View style={{ flex: 1, gap: spacing.sm, minWidth: 180 }}>
-            <Badge label={budgetLabel(b.percentage)} tone={b.percentage >= 100 ? 'expense' : b.percentage >= 75 ? 'warning' : 'primary'} />
-            <View>
-              <Text variant="caption" color="textMuted">
-                {b.remaining >= 0 ? 'Sisa anggaran' : 'Melebihi anggaran'}
-              </Text>
-              <Text variant="title" style={{ color: b.remaining >= 0 ? colors.text : colors.expense }} numberOfLines={1} fitChars={13}>
-                {formatRupiah(Math.abs(b.remaining))}
-              </Text>
-            </View>
-            <Text variant="caption" color="textMuted">
-              {formatRupiah(b.spent)} terpakai dari {formatRupiah(b.limit)}
-            </Text>
-            <ProgressBar value={b.percentage} color={color} accessibilityLabel="Pemakaian anggaran total" />
-          </View>
-        </Card>
+        </View>
 
         <View style={[{ gap: spacing.md }, isDesktop && { flex: 1 }]}>
           <InfoTile
@@ -269,6 +267,5 @@ function InfoTile({
 
 const styles = StyleSheet.create({
   monthNav: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.lg },
-  summary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xl, borderRadius: radius.xl, padding: spacing.xl },
   catIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
 });

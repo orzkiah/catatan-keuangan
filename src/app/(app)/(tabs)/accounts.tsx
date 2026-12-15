@@ -7,6 +7,8 @@ import { formatRupiah } from '@shared/money';
 import { SortableList, type Positions } from '@/components/SortableList';
 import { Badge, Button, Card, EmptyState, ErrorState, HideAmountsButton, Loading, Screen, SectionHeader, Text, useToast } from '@/components';
 import { AccountForm } from '@/features/accounts/AccountForm';
+import { CardSurface } from '@/features/dashboard/HeroCards';
+import { CARD_THEMES } from '@/theme/cardThemes';
 import { refreshFinance, useAccounts } from '@/features/data';
 import { errorMessage, useApi } from '@/lib/auth';
 import { accountIcon, brandForAccount } from '@/features/accounts/brands';
@@ -100,13 +102,17 @@ function TotalPanel({ accounts, total, onSort }: { accounts: Account[]; total: n
   const parts = GROUPS.map((g) => ({ ...g, sum: accounts.filter((a) => g.types.includes(a.type) && a.balance > 0).reduce((s, a) => s + a.balance, 0) })).filter((g) => g.sum > 0);
   const all = parts.reduce((s, g) => s + g.sum, 0);
   const pct = (v: number) => Math.round((v / all) * 100);
+  // Warna panel mengikuti kartu saldo yang dipilih di Pengaturan.
+  const t = CARD_THEMES[useTheme().cardTheme];
+  const onDark = t.ink === '#FFFFFF';
   return (
     <View style={styles.panel}>
+      <CardSurface t={t} />
       <View style={{ gap: 6 }}>
-        <Text variant="label" style={{ color: '#A4A9B5' }}>
+        <Text variant="label" style={{ color: t.ink2 }}>
           Total saldo semua akun
         </Text>
-        <Text variant="title" style={{ color: '#fff', fontSize: 32, lineHeight: 40 }} numberOfLines={1} fitChars={13}>
+        <Text variant="title" style={{ color: t.ink, fontSize: 32, lineHeight: 40 }} numberOfLines={1} fitChars={13}>
           {formatRupiah(total)}
         </Text>
       </View>
@@ -121,11 +127,11 @@ function TotalPanel({ accounts, total, onSort }: { accounts: Account[]; total: n
             {parts.map((g) => (
               <View key={g.label} style={styles.legendRow}>
                 <View style={[styles.legendDot, { backgroundColor: g.color }]} />
-                <Text variant="caption" style={{ color: '#D5D8DF' }}>
+                <Text variant="caption" style={{ color: t.ink2 }}>
                   {g.label}
                 </Text>
-                <View style={styles.leader} />
-                <Text variant="caption" weight="500" style={{ color: '#fff' }}>
+                <View style={[styles.leader, { borderColor: onDark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.2)' }]} />
+                <Text variant="caption" weight="500" style={{ color: t.ink }}>
                   {pct(g.sum)}%
                 </Text>
               </View>
@@ -137,17 +143,17 @@ function TotalPanel({ accounts, total, onSort }: { accounts: Account[]; total: n
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push({ pathname: '/transaction/form', params: { type: 'TRANSFER' } })}
-          style={({ pressed }) => [styles.panelBtn, { backgroundColor: '#fff', opacity: pressed ? 0.85 : 1 }]}
+          style={({ pressed }) => [styles.panelBtn, { backgroundColor: t.ink, opacity: pressed ? 0.85 : 1 }]}
         >
-          <ArrowLeftRight size={16} color="#12141A" strokeWidth={2} />
-          <Text variant="label" weight="600" style={{ color: '#12141A' }}>
+          <ArrowLeftRight size={16} color={onDark ? '#12141A' : '#fff'} strokeWidth={2} />
+          <Text variant="label" weight="600" style={{ color: onDark ? '#12141A' : '#fff' }}>
             Transfer
           </Text>
         </Pressable>
         {onSort ? (
-          <Pressable accessibilityRole="button" onPress={onSort} testID="account-sort" style={({ pressed }) => [styles.panelBtn, { backgroundColor: pressed ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.1)' }]}>
-            <ArrowUpDown size={16} color="#fff" strokeWidth={2} />
-            <Text variant="label" weight="500" style={{ color: '#fff' }}>
+          <Pressable accessibilityRole="button" onPress={onSort} testID="account-sort" style={({ pressed }) => [styles.panelBtn, { backgroundColor: onDark ? (pressed ? 'rgba(255,255,255,0.26)' : 'rgba(255,255,255,0.16)') : pressed ? 'rgba(0,0,0,0.14)' : 'rgba(0,0,0,0.08)' }]}>
+            <ArrowUpDown size={16} color={t.ink} strokeWidth={2} />
+            <Text variant="label" weight="500" style={{ color: t.ink }}>
               Atur urutan
             </Text>
           </Pressable>
@@ -267,7 +273,7 @@ function AccountCard({ a, isDesktop }: { a: Account; isDesktop: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  panel: { backgroundColor: '#12141A', borderRadius: 20, padding: 22, gap: 18, marginBottom: spacing.xl },
+  panel: { borderRadius: 28, overflow: 'hidden', padding: 22, gap: 18, marginBottom: spacing.xl },
   bar: { flexDirection: 'row', height: 10, gap: 3 },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   legendDot: { width: 8, height: 8, borderRadius: 2 },

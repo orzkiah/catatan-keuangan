@@ -1,15 +1,15 @@
 import { PiggyBank, Plus, Trophy } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { formatRupiah } from '@shared/money';
-import { Badge, Button, Card, EmptyState, ErrorState, Loading, Screen, SectionHeader, Text } from '@/components';
-import { DonutChart } from '@/components/Charts';
+import { Badge, Button, Card, EmptyState, ErrorState, Loading, Screen, SectionHeader } from '@/components';
 import { useSavings } from '@/features/data';
 import { GoalCard } from '@/features/savings/GoalCard';
 import { GoalForm } from '@/features/savings/forms';
+import { RingStatCard } from '@/features/shared/RingStatCard';
 import type { SavingsGoal } from '@/lib/types';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
-import { radius, spacing } from '@/theme/tokens';
+import { spacing } from '@/theme/tokens';
 
 export default function SavingsScreen() {
   const { data, error, loading, refreshing, refetch } = useSavings();
@@ -48,32 +48,18 @@ export default function SavingsScreen() {
 
       {data && data.items.length > 0 ? (
         <View style={{ gap: spacing.lg }}>
-          <Card style={styles.summary}>
-            <DonutChart
-              size={140}
-              data={[
-                { label: 'Terkumpul', value: Math.min(data.totalCollected, data.totalTarget || data.totalCollected), color: colors.saving },
-                { label: 'Kurang', value: Math.max(0, data.totalTarget - data.totalCollected), color: colors.surfaceAlt },
-              ]}
-              centerLabel="Tercapai"
-              centerValue={`${pct.toLocaleString('id-ID')}%`}
-            />
-            <View style={{ flex: 1, minWidth: 180, gap: spacing.xs }}>
-              <Text variant="caption" color="textMuted">
-                Total terkumpul
-              </Text>
-              <Text variant="title" numberOfLines={1} fitChars={13}>
-                {formatRupiah(data.totalCollected)}
-              </Text>
-              <Text variant="caption" color="textMuted">
-                dari total target {formatRupiah(data.totalTarget)}
-              </Text>
-              <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm, flexWrap: 'wrap' }}>
-                <Badge label={`${data.activeCount} berjalan`} tone="primary" />
-                <Badge label={`${data.achievedCount} tercapai`} tone="income" icon={Trophy} />
-              </View>
-            </View>
-          </Card>
+          <RingStatCard
+            label="Total terkumpul"
+            badge={<Badge dot label={`${data.activeCount} berjalan`} />}
+            amount={formatRupiah(data.totalCollected)}
+            sub={`dari total target ${formatRupiah(data.totalTarget)}`}
+            pct={pct}
+            ringColor={colors.primary}
+            ringLabel="Tercapai"
+            footLabel="Sisa target"
+            footValue={formatRupiah(Math.max(0, data.totalTarget - data.totalCollected))}
+            footRight={<Badge label={`${data.achievedCount} tercapai`} tone="income" icon={Trophy} />}
+          />
 
           <GoalGroup title="Berjalan" goals={active} isDesktop={isDesktop} />
           <GoalGroup title="Tercapai" goals={achieved} isDesktop={isDesktop} />
@@ -100,6 +86,3 @@ function GoalGroup({ title, goals, isDesktop }: { title: string; goals: SavingsG
   );
 }
 
-const styles = StyleSheet.create({
-  summary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xl, borderRadius: radius.xl, padding: spacing.xl },
-});

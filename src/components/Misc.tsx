@@ -53,11 +53,12 @@ export function toneColors(colors: ThemeColors, tone: Tone) {
   }
 }
 
-export function Badge({ label, tone = 'neutral', icon: Icon }: { label: string; tone?: Tone; icon?: LucideIcon }) {
+export function Badge({ label, tone = 'neutral', icon: Icon, dot }: { label: string; tone?: Tone; icon?: LucideIcon; dot?: boolean }) {
   const { colors } = useTheme();
   const c = toneColors(colors, tone);
   return (
     <View style={[styles.badge, { backgroundColor: c.bg }]}>
+      {dot ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.fg }} /> : null}
       {Icon ? <Icon size={12} color={c.fg} strokeWidth={2.5} /> : null}
       <Text variant="tiny" weight="700" style={{ color: c.fg }}>
         {label}

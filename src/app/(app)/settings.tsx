@@ -1,12 +1,12 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
-import { Check, Bell, DatabaseBackup, FileSpreadsheet, LogOut, MonitorSmartphone, RotateCcw, Shapes, Smartphone, Trash2, Upload } from 'lucide-react-native';
+import { Banknote, CalendarDays, Check, Bell, DatabaseBackup, FileSpreadsheet, LogOut, MonitorSmartphone, RotateCcw, Shapes, Smartphone, Trash2, Upload } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { DATE_FORMATS, formatDMY, todayJakarta } from '@shared/dates';
 import { CURRENCIES } from '@shared/money';
-import { Badge, Button, Card, Divider, ErrorState, Loading, Screen, SectionHeader, Segmented, Select, Text, useConfirm, useToast } from '@/components';
+import { Badge, Button, Card, Divider, ErrorState, Loading, Screen, Segmented, Select, Text, useConfirm, useToast } from '@/components';
 import { PrefsSheet } from '@/features/notifications/PrefsSheet';
 import { ConfirmPasswordSheet, MenuRow } from '@/features/settings/parts';
 import { errorMessage, useAuth } from '@/lib/auth';
@@ -141,19 +141,30 @@ export default function SettingsScreen() {
 
   return (
     <Screen title="Pengaturan" back maxWidth={760} refreshing={sessions.loading} onRefresh={sessions.refetch}>
-      <SectionHeader title="Preferensi" />
-      <Card>
+      <Group title="Format & regional" first />
+      <Card padded={false}>
         <Select
           label="Mata uang"
+          rowIcon={Banknote}
           value={user?.currency ?? 'IDR'}
           options={currencyOptions}
           onChange={(v) => v && v !== user?.currency && savePref({ currency: v })}
           testID="settings-currency"
         />
-        <Select label="Format tanggal" value={user?.dateFormat ?? 'DD/MM/YYYY'} options={dateOptions} onChange={(v) => v && v !== user?.dateFormat && savePref({ dateFormat: v })} testID="settings-date-format" />
-        <Text variant="label" color="textMuted" style={{ marginBottom: spacing.sm }}>
-          Tema aplikasi
-        </Text>
+        <Divider />
+        <Select
+          label="Format tanggal"
+          rowIcon={CalendarDays}
+          value={user?.dateFormat ?? 'DD/MM/YYYY'}
+          options={dateOptions}
+          onChange={(v) => v && v !== user?.dateFormat && savePref({ dateFormat: v })}
+          testID="settings-date-format"
+        />
+      </Card>
+
+      <Group title="Tampilan & personalisasi" />
+      <Card style={{ gap: spacing.sm }}>
+        <Text weight="600">Tema aplikasi</Text>
         <Segmented
           value={mode}
           onChange={changeTheme}
@@ -163,7 +174,7 @@ export default function SettingsScreen() {
             { value: 'dark', label: 'Gelap' },
           ]}
         />
-        <Text variant="label" color="textMuted" style={{ marginTop: spacing.lg, marginBottom: spacing.sm }}>
+        <Text weight="600" style={{ marginTop: spacing.md }}>
           Warna tema
         </Text>
         <Segmented
@@ -176,9 +187,12 @@ export default function SettingsScreen() {
           ]}
           testID="settings-accent"
         />
-        <Text variant="label" color="textMuted" style={{ marginTop: spacing.lg, marginBottom: spacing.sm }}>
-          Warna kartu saldo
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, marginTop: spacing.md }}>
+          <Text weight="600">Warna kartu saldo</Text>
+          <Text variant="caption" color="textMuted">
+            {CARD_THEMES[cardTheme].label}
+          </Text>
+        </View>
         <View style={styles.cards} accessibilityRole="radiogroup">
           {CARD_THEME_IDS.map((id) => {
             const t = CARD_THEMES[id];
@@ -193,33 +207,32 @@ export default function SettingsScreen() {
                 style={styles.cardOpt}
                 testID={`card-theme-${id}`}
               >
-                <View style={[styles.swatch, { borderColor: on ? colors.primary : 'transparent' }]}>
-                  <Svg width="100%" height="100%" viewBox="0 0 100 60" preserveAspectRatio="none">
+                <View style={[styles.swatch, { borderColor: on ? colors.primary : colors.border }]}>
+                  <Svg width="100%" height="100%" viewBox="0 0 40 40">
                     <Defs>
-                      <LinearGradient id={`sw${id}`} x1="0" y1="0.2" x2="1" y2="0.8">
+                      <LinearGradient id={`sw${id}`} x1="0" y1="0" x2="1" y2="1">
                         {t.stops.map(([o, c]) => (
                           <Stop key={o} offset={o} stopColor={c} />
                         ))}
                       </LinearGradient>
                     </Defs>
-                    <Rect width="100" height="60" rx="10" fill={`url(#sw${id})`} />
+                    <Rect width="40" height="40" rx="9" fill={`url(#sw${id})`} />
                   </Svg>
                   {on ? (
-                    <View style={[styles.check, { backgroundColor: colors.primary }]}>
-                      <Check size={12} color="#fff" strokeWidth={3} />
+                    <View style={styles.check}>
+                      <Check size={14} color={t.ink} strokeWidth={3} />
                     </View>
                   ) : null}
                 </View>
-                <Text variant="tiny" weight={on ? '600' : '500'} color={on ? 'text' : 'textMuted'}>
-                  {t.label}
-                </Text>
               </Pressable>
             );
           })}
         </View>
-        <Text variant="label" color="textMuted" style={{ marginTop: spacing.lg, marginBottom: spacing.sm }}>
-          Nominal di layar
-        </Text>
+      </Card>
+
+      <Group title="Privasi" />
+      <Card style={{ gap: spacing.sm }}>
+        <Text weight="600">Nominal di layar</Text>
         <Segmented
           value={hideAmounts ? 'hide' : 'show'}
           onChange={(v) => (v === 'hide') !== hideAmounts && toggleHideAmounts()}
@@ -231,14 +244,14 @@ export default function SettingsScreen() {
         />
       </Card>
 
-      <SectionHeader title="Notifikasi & kategori" />
+      <Group title="Notifikasi & kategori" />
       <Card padded={false}>
         <MenuRow icon={Bell} label="Pengaturan notifikasi" onPress={() => setPrefsOpen(true)} />
         <Divider />
         <MenuRow icon={Shapes} label="Pengaturan kategori" onPress={() => router.push('/categories')} />
       </Card>
 
-      <SectionHeader title="Data" />
+      <Group title="Data" />
       <Card padded={false}>
         <MenuRow
           icon={DatabaseBackup}
@@ -259,7 +272,7 @@ export default function SettingsScreen() {
         <MenuRow icon={RotateCcw} label="Reset data" danger onPress={() => setResetting(true)} testID="settings-reset" />
       </Card>
 
-      <SectionHeader title="Keamanan" />
+      <Group title="Keamanan" />
       <Card padded={false}>
         <Text variant="label" color="textMuted" style={styles.groupLabel}>
           Perangkat yang sedang masuk
@@ -337,11 +350,20 @@ Profil, email, password, dan pengaturan tetap. Tindakan ini tidak dapat dibatalk
 }
 
 const styles = StyleSheet.create({
-  cards: { flexDirection: 'row', gap: spacing.sm },
-  cardOpt: { flex: 1, alignItems: 'center', gap: spacing.xs },
-  swatch: { width: '100%', aspectRatio: 1.6, borderRadius: 14, borderWidth: 2, padding: 2 },
-  check: { position: 'absolute', top: 6, right: 6, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  cards: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.sm },
+  cardOpt: { width: `${100 / 7}%`, alignItems: 'center' },
+  swatch: { width: 40, height: 40, borderRadius: 12, borderWidth: 2, padding: 2 },
+  check: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  group: { marginTop: spacing.xl, marginBottom: spacing.sm, marginLeft: spacing.xs, letterSpacing: 0.6, textTransform: 'uppercase' },
   groupLabel: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xs },
   session: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, minHeight: 56 },
   sessionIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });
+
+function Group({ title, first }: { title: string; first?: boolean }) {
+  return (
+    <Text variant="caption" weight="700" color="textMuted" accessibilityRole="header" style={[styles.group, first && { marginTop: 0 }]}>
+      {title}
+    </Text>
+  );
+}

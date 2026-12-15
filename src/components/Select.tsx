@@ -33,6 +33,7 @@ export function Select<V extends string | number>({
   clearLabel = 'Tidak ada',
   disabled,
   testID,
+  rowIcon: RowIcon,
 }: {
   label?: string;
   value: V | null | undefined;
@@ -46,6 +47,8 @@ export function Select<V extends string | number>({
   clearLabel?: string;
   disabled?: boolean;
   testID?: string;
+  /** Tampil sebagai baris menu (ikon · label · nilai) — dipakai di Pengaturan. */
+  rowIcon?: LucideIcon;
 }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
@@ -64,26 +67,42 @@ export function Select<V extends string | number>({
     setQuery('');
   };
 
+  const shown = selected ? (selected.fullLabel ?? selected.label) : placeholder;
   return (
-    <View style={{ marginBottom: spacing.lg }}>
-      {label ? <FieldLabel label={label} required={required} /> : null}
+    <View style={RowIcon ? undefined : { marginBottom: spacing.lg }}>
+      {label && !RowIcon ? <FieldLabel label={label} required={required} /> : null}
       <Pressable
         testID={testID}
         accessibilityRole="button"
         accessibilityLabel={`${label ?? 'Pilihan'}: ${selected?.label ?? placeholder}`}
         disabled={disabled}
         onPress={() => setOpen(true)}
-        style={{ opacity: disabled ? 0.5 : 1 }}
+        style={({ pressed }) => [{ opacity: disabled ? 0.5 : 1 }, RowIcon && [styles.row, pressed && { backgroundColor: colors.surfaceAlt }]]}
       >
-        <FieldFrame error={error}>
-          {selected?.icon ? <selected.icon size={18} color={selected.color ?? colors.textMuted} /> : null}
-          <Text style={{ flex: 1 }} color={selected ? 'text' : 'textFaint'} numberOfLines={1}>
-            {selected ? (selected.fullLabel ?? selected.label) : placeholder}
-          </Text>
-          <ChevronDown size={18} color={colors.textMuted} />
-        </FieldFrame>
+        {RowIcon ? (
+          <>
+            <View style={[styles.rowIcon, { backgroundColor: colors.surfaceAlt }]}>
+              <RowIcon size={18} color={colors.textMuted} />
+            </View>
+            <Text weight="600" numberOfLines={1}>
+              {label}
+            </Text>
+            <Text weight="600" color="textMuted" numberOfLines={1} style={{ flex: 1, textAlign: 'right' }}>
+              {shown}
+            </Text>
+            <ChevronDown size={16} color={colors.textMuted} />
+          </>
+        ) : (
+          <FieldFrame error={error}>
+            {selected?.icon ? <selected.icon size={18} color={selected.color ?? colors.textMuted} /> : null}
+            <Text style={{ flex: 1 }} color={selected ? 'text' : 'textFaint'} numberOfLines={1}>
+              {shown}
+            </Text>
+            <ChevronDown size={18} color={colors.textMuted} />
+          </FieldFrame>
+        )}
       </Pressable>
-      <FieldError message={error} />
+      {RowIcon ? null : <FieldError message={error} />}
 
       <Sheet visible={open} onClose={() => setOpen(false)} title={label ?? 'Pilih'}>
         {searchable ? (
@@ -227,6 +246,8 @@ export function Segmented<V extends string>({
 }
 
 const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, minHeight: 60 },
+  rowIcon: { width: 36, height: 36, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   search: {
     flexDirection: 'row',
     alignItems: 'center',

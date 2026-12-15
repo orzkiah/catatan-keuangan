@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { todayJakarta, type ISODate } from '@shared/dates';
 import { describePeriod, PERIOD_LABEL, periodRange, type Period, type PeriodPreset } from '@shared/periods';
-import { Button, DateField, FieldFrame, FieldLabel, Sheet, Text } from '@/components';
+import { Button, DateRangeCalendar, FieldFrame, FieldLabel, Sheet, Text } from '@/components';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 
@@ -48,8 +48,14 @@ export function PeriodPicker({ value, onChange, variant = 'chips' }: { value: Pe
         />
       }
     >
-      <DateField label="Dari tanggal" value={from} onChange={setFrom} required />
-      <DateField label="Sampai tanggal" value={to} onChange={setTo} required error={from && to && from > to ? 'Tanggal akhir harus setelah tanggal awal.' : null} />
+      <DateRangeCalendar
+        from={from}
+        to={to}
+        onChange={(f, t) => {
+          setFrom(f);
+          setTo(t);
+        }}
+      />
     </Sheet>
   );
 

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { formatDMY, todayJakarta } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
-import { Badge, Button, Card, EmptyState, ErrorState, Loading, Screen, Segmented, Text, useToast } from '@/components';
+import { Badge, Button, Card, EmptyState, ErrorState, IconCircle, Loading, Screen, Segmented, Text, useToast } from '@/components';
 import { refreshFinance, useRecurring } from '@/features/data';
 import { frequencyText, RecurringForm } from '@/features/recurring/RecurringForm';
 import { errorMessage, useApi } from '@/lib/auth';
@@ -39,16 +39,22 @@ export default function RecurringScreen() {
       {error && !data ? <ErrorState message={error.message} onRetry={refetch} /> : null}
       {data ? (
         <View style={{ gap: spacing.lg }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
+          <View style={{ flexDirection: 'row', gap: spacing.md }}>
             <Summary icon={ArrowDownLeft} tone={colors.income} label="Pemasukan rutin / bulan" value={formatRupiah(data.summary.monthlyIncome)} />
             <Summary icon={ArrowUpRight} tone={colors.expense} label="Pengeluaran rutin / bulan" value={formatRupiah(data.summary.monthlyExpense)} />
-            <Summary
-              icon={data.summary.unpaidCount ? AlertTriangle : CheckCircle2}
-              tone={data.summary.unpaidCount ? colors.warning : colors.income}
-              label="Tagihan belum dibayar"
-              value={data.summary.unpaidCount ? `${data.summary.unpaidCount} jadwal` : 'Semua lunas'}
-            />
           </View>
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+            <IconCircle icon={data.summary.unpaidCount ? AlertTriangle : CheckCircle2} color={data.summary.unpaidCount ? colors.warning : colors.income} size={40} />
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Text variant="caption" color="textMuted">
+                Tagihan belum dibayar
+              </Text>
+              <Text weight="700" numberOfLines={1}>
+                {data.summary.unpaidCount ? `${data.summary.unpaidCount} jadwal` : 'Semua lunas'}
+              </Text>
+            </View>
+            <Badge label={`${data.summary.unpaidCount} tertunda`} tone={data.summary.unpaidCount ? 'warning' : 'income'} />
+          </Card>
 
           <Segmented
             value={filter}
@@ -92,11 +98,9 @@ export default function RecurringScreen() {
 
 function Summary({ icon: Icon, tone, label, value }: { icon: typeof Plus; tone: string; label: string; value: string }) {
   return (
-    <Card style={{ flexGrow: 1, flexBasis: 180, gap: spacing.sm }}>
-      <View style={[styles.icon, { backgroundColor: tone + '1F' }]}>
-        <Icon size={18} color={tone} />
-      </View>
-      <Text variant="caption" color="textMuted">
+    <Card style={{ flex: 1, minWidth: 0, gap: spacing.sm }}>
+      <IconCircle icon={Icon} color={tone} size={40} />
+      <Text variant="caption" color="textMuted" numberOfLines={2}>
         {label}
       </Text>
       <Text weight="800" variant="subheading" numberOfLines={1} fitChars={14}>
