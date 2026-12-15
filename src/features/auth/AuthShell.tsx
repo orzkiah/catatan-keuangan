@@ -2,7 +2,9 @@ import { router } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Animated, { FadeInDown, FadeInUp, ZoomIn } from 'react-native-reanimated';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { Loop } from '@/components/Motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconButton, Text } from '@/components';
 import { IllustrationAnalyze, LogoMark } from '@/components/Illustrations';
@@ -37,22 +39,26 @@ export function AuthShell({
         <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + spacing.xxl }} keyboardShouldPersistTaps="handled">
           <View style={[styles.hero, { paddingTop: insets.top + spacing.xxxl }]}>
             <HeroSurface />
-            <View style={styles.heroLogo}>
-              <LogoMark size={44} />
-            </View>
-            <Text variant="title" accessibilityRole="header" align="center" style={{ color: '#fff', marginTop: spacing.lg }}>
-              {title}
-            </Text>
-            {subtitle ? (
-              <Text align="center" style={{ color: 'rgba(255,255,255,0.85)', marginTop: spacing.xs }}>
-                {subtitle}
+            <Animated.View entering={ZoomIn.springify().damping(12)}>
+              <Loop kind="float" duration={3200} distance={6} style={styles.heroLogo}>
+                <LogoMark size={44} />
+              </Loop>
+            </Animated.View>
+            <Animated.View entering={FadeInDown.delay(150).duration(500)}>
+              <Text variant="title" accessibilityRole="header" align="center" style={{ color: '#fff', marginTop: spacing.lg }}>
+                {title}
               </Text>
-            ) : null}
+              {subtitle ? (
+                <Text align="center" style={{ color: 'rgba(255,255,255,0.85)', marginTop: spacing.xs }}>
+                  {subtitle}
+                </Text>
+              ) : null}
+            </Animated.View>
           </View>
-          <View style={{ paddingHorizontal: spacing.xxl, paddingTop: spacing.lg, flexGrow: 1 }}>
+          <Animated.View entering={FadeInUp.delay(300).duration(500)} style={{ paddingHorizontal: spacing.xxl, paddingTop: spacing.lg, flexGrow: 1 }}>
             {children}
             {footer ? <View style={{ marginTop: 'auto', paddingTop: spacing.xxl }}>{footer}</View> : null}
-          </View>
+          </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>
     );
@@ -139,9 +145,13 @@ function HeroSurface() {
           </LinearGradient>
         </Defs>
         <Rect width="100%" height="100%" fill="url(#authHero)" />
-        <Circle cx="30" cy="40" r="148" stroke="#fff" strokeOpacity={0.16} fill="none" />
-        <Circle cx="30" cy="40" r="100" stroke="#fff" strokeOpacity={0.16} fill="none" />
       </Svg>
+      {/* Hiasan bergerak pelan: cincin melayang dan "koin" kuning dari titik logo. */}
+      <Loop kind="float" duration={6000} distance={14} style={[styles.ring, { width: 296, height: 296, borderRadius: 148, left: -118, top: -108 }]} />
+      <Loop kind="float" duration={5000} delay={800} distance={10} style={[styles.ring, { width: 200, height: 200, borderRadius: 100, left: -70, top: -60 }]} />
+      <Loop kind="float" duration={7000} delay={400} distance={12} style={[styles.ring, { width: 180, height: 180, borderRadius: 90, right: -60, top: 120 }]} />
+      <Loop kind="float" duration={3600} distance={10} style={[styles.coin, { right: 44, top: 70 }]} />
+      <Loop kind="float" duration={4200} delay={900} distance={8} style={[styles.coin, { width: 10, height: 10, borderRadius: 5, left: 52, top: 200, opacity: 0.7 }]} />
       <Svg width="100%" height={56} viewBox="0 0 390 56" preserveAspectRatio="none" style={styles.wave}>
         <Path d="M0 26C70 58 150 58 220 34C280 14 340 10 390 22V56H0Z" fill={colors.background} />
       </Svg>
@@ -153,6 +163,8 @@ const styles = StyleSheet.create({
   hero: { alignItems: 'center', paddingHorizontal: spacing.xxl, paddingBottom: 72, overflow: 'hidden' },
   heroLogo: { width: 72, height: 72, borderRadius: 36, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', boxShadow: '0px 10px 24px rgba(10,20,90,0.35)' },
   wave: { position: 'absolute', left: 0, right: 0, bottom: -1 },
+  ring: { position: 'absolute', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+  coin: { position: 'absolute', width: 16, height: 16, borderRadius: 8, backgroundColor: '#ffbd59' },
   top: { height: 48, justifyContent: 'center', marginBottom: spacing.xl },
   side: { width: '44%', maxWidth: 620, padding: 48, justifyContent: 'space-between' },
   sideArt: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xxl },

@@ -183,7 +183,7 @@ export default function SettingsScreen() {
           </View>
         </View>
         <Divider />
-        <MenuRow icon={Camera} label={busy === 'photo' ? 'Mengunggah foto…' : user?.avatarUrl ? 'Ganti foto profil' : 'Pasang foto profil'} hint="JPG, PNG, atau WEBP, maks. 2 MB" onPress={() => busy || changePhoto()} testID="settings-photo" />
+        <MenuRow icon={Camera} label={busy === 'photo' ? 'Mengunggah foto…' : user?.avatarUrl ? 'Ganti foto profil' : 'Pasang foto profil'} hint="JPG, PNG, atau WEBP, maks. 5 MB" onPress={() => busy || changePhoto()} testID="settings-photo" />
         {user?.avatarUrl ? (
           <>
             <Divider />

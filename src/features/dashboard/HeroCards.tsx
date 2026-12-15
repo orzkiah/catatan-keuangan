@@ -2,11 +2,12 @@
 // lalu Pemasukan & Pengeluaran sebagai angka + perubahan vs periode lalu. Semua angka dari data dashboard asli.
 import { router } from 'expo-router';
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Plus, type LucideIcon } from 'lucide-react-native';
-import { useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { formatRupiah } from '@shared/money';
 import { Card, Text } from '@/components';
+import { Loop } from '@/components/Motion';
 import type { Dashboard } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
@@ -42,7 +43,27 @@ export function HeroCards({ d, isPhone }: { d: Dashboard; isPhone: boolean }) {
   );
 }
 
+/** Angka menghitung naik dari 0 (atau dari nilai sebelumnya) ke `value` dalam ±0,9 detik. */
+function useCountUp(value: number, ms = 900) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    const from = n;
+    const start = Date.now();
+    const step = () => {
+      const t = Math.min(1, (Date.now() - start) / ms);
+      setN(Math.round(from + (value - from) * (1 - (1 - t) ** 3)));
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, ms]);
+  return n;
+}
+
 function BalanceCard({ d, style }: { d: Dashboard; style: object }) {
+  const shown = useCountUp(d.totalBalance);
   return (
     <Card tone="primary" padded={false} style={[style, styles.clip]} testID="card-balance">
       <BalanceSurface />
@@ -56,7 +77,7 @@ function BalanceCard({ d, style }: { d: Dashboard; style: object }) {
           </Text>
         </View>
         <Text variant="title" style={{ color: '#fff', fontSize: 32, lineHeight: 40 }} numberOfLines={1} fitChars={11}>
-          {formatRupiah(d.totalBalance)}
+          {formatRupiah(shown)}
         </Text>
         <View style={styles.flows}>
           <FlowTile label="Pemasukan" value={d.income} icon={ArrowDownLeft} bg="#E3F6EB" fg="#13804A" />
@@ -130,6 +151,10 @@ function BalanceSurface() {
         <Rect width="100%" height="100%" fill={`url(#${id}light)`} />
         <Rect width="100%" height="100%" fill={`url(#${id}shade)`} />
       </Svg>
+      {/* Lingkaran tipis & koin kuning bergerak pelan di belakang isi kartu. */}
+      <Loop kind="float" duration={6000} distance={12} style={[styles.deco, { width: 220, height: 220, borderRadius: 110, right: -80, top: -90 }]} />
+      <Loop kind="float" duration={5000} delay={700} distance={10} style={[styles.deco, { width: 150, height: 150, borderRadius: 75, right: -40, top: -50 }]} />
+      <Loop kind="float" duration={3800} delay={300} distance={8} style={styles.coin} />
       {/* Garis tepi tipis memantulkan cahaya, memisahkan kartu dari latar. */}
       <View style={styles.rim} />
     </View>
@@ -198,6 +223,8 @@ function TableRow({ label, value, light }: { label: string; value: string; light
 
 const styles = StyleSheet.create({
   full: { width: '100%' },
+  deco: { position: 'absolute', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+  coin: { position: 'absolute', width: 14, height: 14, borderRadius: 7, backgroundColor: '#ffbd59', right: 34, top: 64 },
   flows: { flexDirection: 'row', gap: spacing.sm },
   flow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: 14, padding: spacing.md },
   flowIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },

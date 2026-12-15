@@ -8,6 +8,7 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { readFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import multipart from '@fastify/multipart';
+import sharp from 'sharp';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Prisma } from '../../../generated/prisma/client.ts';
@@ -28,6 +29,20 @@ function sniff(buf: Buffer): { mime: string; ext: string } | null {
   if (buf.length >= 12 && buf.toString('ascii', 4, 8) === 'ftyp' && /^(heic|heix|hevc|mif1|msf1)$/.test(buf.toString('ascii', 8, 12)))
     return { mime: 'image/heic', ext: '.heic' };
   return null;
+}
+
+/** Perkecil foto JPEG/PNG/WEBP sebelum disimpan di database (kuota Neon terbatas): sisi terpanjang `max` px, JPEG kualitas 75.
+ *  HEIC dan PDF disimpan apa adanya; bila hasilnya tidak lebih kecil, berkas asli yang dipakai. */
+export async function shrink(buf: Buffer, kind: { mime: string; ext: string }, max: number) {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(kind.mime)) return { buf, kind };
+  const out = await sharp(buf)
+    .rotate()
+    .resize(max, max, { fit: 'inside', withoutEnlargement: true })
+    .flatten({ background: '#ffffff' })
+    .jpeg({ quality: 75, mozjpeg: true })
+    .toBuffer()
+    .catch(() => null);
+  return out && out.length < buf.length ? { buf: out, kind: { mime: 'image/jpeg', ext: '.jpg' } } : { buf, kind };
 }
 
 const filePath = (key: string) => {
@@ -63,7 +78,7 @@ export function signedUrl(id: string) {
 const avatarSig = (userId: string, v: number) => createHmac('sha256', env.JWT_SECRET).update(`avatar:${userId}:${v}`).digest('base64url');
 export const avatarUrl = (userId: string, updatedAt: Date | null) =>
   updatedAt ? `/avatars/${userId}?v=${updatedAt.getTime()}&sig=${avatarSig(userId, updatedAt.getTime())}` : null;
-const AVATAR_MAX = 2 * 1024 * 1024;
+const AVATAR_MAX = MAX_SIZE;
 
 /** Kolom `data` (isi berkas) tidak ikut dimuat saat daftar/hapus agar ringan. */
 const NO_DATA = { data: true } as const;
@@ -129,13 +144,14 @@ export async function attachmentRoutes(app: FastifyInstance) {
     const file = await req.file({ limits: { fileSize: AVATAR_MAX } });
     if (!file) throw badRequest('Pilih foto terlebih dahulu.');
     const buf = await file.toBuffer().catch(() => {
-      throw badRequest('Ukuran foto maksimal 2 MB.');
+      throw badRequest('Ukuran foto maksimal 5 MB.');
     });
-    const kind = sniff(buf);
-    if (!kind || !['image/jpeg', 'image/png', 'image/webp'].includes(kind.mime)) throw badRequest('Foto harus berformat JPG, PNG, atau WEBP.');
+    const sniffed = sniff(buf);
+    if (!sniffed || !['image/jpeg', 'image/png', 'image/webp'].includes(sniffed.mime)) throw badRequest('Foto harus berformat JPG, PNG, atau WEBP.');
+    const { buf: small, kind } = await shrink(buf, sniffed, 512);
     const u = await prisma.user.update({
       where: { id: req.userId },
-      data: { avatar: new Uint8Array(buf), avatarMime: kind.mime, avatarUpdatedAt: new Date() },
+      data: { avatar: new Uint8Array(small), avatarMime: kind.mime, avatarUpdatedAt: new Date() },
       select: { id: true, avatarUpdatedAt: true },
     });
     return { avatarUrl: avatarUrl(u.id, u.avatarUpdatedAt) };
@@ -180,12 +196,14 @@ export async function attachmentRoutes(app: FastifyInstance) {
       });
       if (file.file.truncated) throw badRequest('Ukuran berkas maksimal 5 MB.');
       if (buf.length === 0) throw badRequest('Berkas kosong.');
-      const sniffed = sniff(buf);
-      if (!sniffed) throw badRequest('Jenis berkas tidak didukung. Gunakan gambar (JPG, PNG, WEBP, HEIC) atau PDF.');
+      const detected = sniff(buf);
+      if (!detected) throw badRequest('Jenis berkas tidak didukung. Gunakan gambar (JPG, PNG, WEBP, HEIC) atau PDF.');
+      const { buf: data, kind: sniffed } = await shrink(buf, detected, 1600);
       const key = `${req.userId}/${randomUUID()}${sniffed.ext}`;
-      const name = (file.filename || `lampiran${sniffed.ext}`).replace(/[/\\]/g, '_').slice(0, 200);
+      const base = (file.filename || 'lampiran').replace(/[/\\]/g, '_').replace(/\.[^.]*$/, '');
+      const name = `${base.slice(0, 190)}${sniffed.ext}`;
       const a = await prisma.attachment.create({
-        data: { userId: req.userId, ...where, fileName: name, mimeType: sniffed.mime, size: buf.length, storageKey: key, data: new Uint8Array(buf) },
+        data: { userId: req.userId, ...where, fileName: name, mimeType: sniffed.mime, size: data.length, storageKey: key, data: new Uint8Array(data) },
         omit: NO_DATA,
       });
       return reply.status(201).send({ attachment: serialize(a) });

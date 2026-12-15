@@ -13,6 +13,7 @@ import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { FeedbackProvider } from "@/components";
+import { LoadingScreen } from "@/features/shell/LoadingScreen";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
 
@@ -28,13 +29,13 @@ function RootNavigator() {
     PlusJakartaSans_700Bold,
     PlusJakartaSans_800ExtraBold,
   });
-  const ready = fontsLoaded && status !== "loading";
-
+  // Splash bawaan ditutup begitu font siap; selama sesi diperiksa tampil layar muat beranimasi.
   useEffect(() => {
-    if (ready) void SplashScreen.hideAsync();
-  }, [ready]);
+    if (fontsLoaded) void SplashScreen.hideAsync();
+  }, [fontsLoaded]);
 
-  if (!ready) return null;
+  if (!fontsLoaded) return null;
+  if (status === "loading") return <LoadingScreen />;
 
   const signedIn = status === "signedIn";
   return (

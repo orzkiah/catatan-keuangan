@@ -1,12 +1,14 @@
 import { router } from 'expo-router';
-import { Bell, Plus, Receipt } from 'lucide-react-native';
+import { Bell, PieChart, PiggyBank, Plus, Receipt, Scale, type LucideIcon } from 'lucide-react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { formatShort, formatWithDay, MONTHS_SHORT_ID, todayJakarta } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
 import { periodRange, type Period } from '@shared/periods';
 import { Button, Card, HideAmountsButton, EmptyState, ErrorState, Loading, Screen, SectionHeader, Text, UserAvatar } from '@/components';
-import { AreaLineChart, GroupedBarChart, Legend } from '@/components/Charts';
+import { GroupedBarChart, Legend } from '@/components/Charts';
+import { BalanceTrend } from '@/features/dashboard/BalanceTrend';
 import { budgetColor } from '@/features/budgets/colors';
 import { BudgetChart } from '@/features/dashboard/BudgetChart';
 import { HeroCards } from '@/features/dashboard/HeroCards';
@@ -19,6 +21,9 @@ import { qs, useQuery } from '@/lib/query';
 import type { Dashboard } from '@/lib/types';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
+
+/** Aksen kuning dari titik logo Rupialog. */
+const YELLOW = '#ffbd59';
 
 export default function DashboardScreen() {
   const api = useApi();
@@ -75,9 +80,9 @@ function DashboardBody({ d, isDesktop, isPhone }: { d: Dashboard; isDesktop: boo
 
   return (
     <View>
-      <View style={[styles.row, { marginVertical: spacing.lg }]}>
+      <Animated.View entering={FadeInDown.duration(450)} style={[styles.row, { marginVertical: spacing.lg }]}>
         <HeroCards d={d} isPhone={!isDesktop} />
-      </View>
+      </Animated.View>
 
       {isEmpty ? (
         <Card style={{ marginBottom: spacing.lg }}>
@@ -91,7 +96,7 @@ function DashboardBody({ d, isDesktop, isPhone }: { d: Dashboard; isDesktop: boo
         </Card>
       ) : null}
 
-      <View style={[styles.grid, { gap: spacing.md }]}>
+      <Animated.View entering={FadeInDown.delay(120).duration(450)} style={[styles.grid, { gap: spacing.md }]}>
         <StatTile
           label="Sisa anggaran bulan ini"
           value={d.budget ? formatRupiah(d.budget.remaining) : 'Belum diatur'}
@@ -99,17 +104,21 @@ function DashboardBody({ d, isDesktop, isPhone }: { d: Dashboard; isDesktop: boo
           subColor={d.budget ? budgetColor(d.budget.percentage, colors) : undefined}
           onPress={() => router.push('/budget')}
           isDesktop={isDesktop}
+          tone={YELLOW}
+          icon={PieChart}
         />
-        <StatTile label="Total tabungan" value={formatRupiah(d.totalSavings)} onPress={() => router.push('/savings')} isDesktop={isDesktop} />
+        <StatTile label="Total tabungan" value={formatRupiah(d.totalSavings)} onPress={() => router.push('/savings')} isDesktop={isDesktop} tone={colors.income} icon={PiggyBank} />
         <StatTile
           label="Pengeluaran / pemasukan"
           value={d.expenseRatio === null ? '–' : `${d.expenseRatio.toLocaleString('id-ID')}%`}
           subColor={d.expenseRatio !== null && d.expenseRatio > 100 ? colors.expense : undefined}
           sub={d.expenseRatio !== null && d.expenseRatio > 100 ? 'Pengeluaran melebihi pemasukan' : undefined}
           isDesktop={isDesktop}
+          tone={colors.expense}
+          icon={Scale}
         />
-        <StatTile label="Jumlah transaksi" value={String(d.transactionCount)} sub={`Bulan ini ${d.thisMonth.count}`} isDesktop={isDesktop} />
-      </View>
+        <StatTile label="Jumlah transaksi" value={String(d.transactionCount)} sub={`Bulan ini ${d.thisMonth.count}`} isDesktop={isDesktop} tone={colors.primary} icon={Receipt} />
+      </Animated.View>
 
       <View style={[styles.charts, isDesktop && styles.chartsDesktop]}>
         <Card style={[styles.chartCard, isDesktop && styles.chartCardMain]}>
@@ -153,10 +162,9 @@ function DashboardBody({ d, isDesktop, isPhone }: { d: Dashboard; isDesktop: boo
           )}
         </Card>
 
-        <Card style={[styles.chartCard, isDesktop && styles.chartCardDesktop]}>
-          <ChartTitle title="Tren saldo" subtitle="Total saldo semua akun" />
-          <AreaLineChart points={d.charts.balanceTrend.map((p) => ({ label: formatShort(p.date), value: p.balance }))} />
-        </Card>
+        <Animated.View entering={FadeInDown.delay(320).duration(450)} style={[styles.chartCard, isDesktop && styles.chartCardDesktop]}>
+          <BalanceTrend points={d.charts.balanceTrend.map((p) => ({ label: formatShort(p.date), value: p.balance }))} />
+        </Animated.View>
 
         <Card style={[styles.chartCard, isDesktop && styles.chartCardDesktop]}>
           <ChartTitle title="Anggaran vs realisasi" subtitle="Bulan ini" action={d.budget ? <Button title="Detail" variant="ghost" size="sm" onPress={() => router.push('/budget')} /> : undefined} />
@@ -192,6 +200,8 @@ function StatTile({
   subColor,
   onPress,
   isDesktop,
+  tone,
+  icon: Icon,
 }: {
   label: string;
   value: string;
@@ -199,10 +209,16 @@ function StatTile({
   subColor?: string;
   onPress?: () => void;
   isDesktop: boolean;
+  /** Warna kartu (hex 6 digit): latar diberi rona tipis, ikon di lingkaran warna penuh. */
+  tone: string;
+  icon: LucideIcon;
 }) {
   const { colors } = useTheme();
   return (
-    <Card style={[styles.tile, { flexBasis: isDesktop ? '23%' : '47%' }]} onPress={onPress} accessibilityLabel={onPress ? `${label}: ${value}` : undefined}>
+    <Card style={[styles.tile, { flexBasis: isDesktop ? '23%' : '47%', backgroundColor: tone + '1F', boxShadow: undefined }]} onPress={onPress} accessibilityLabel={onPress ? `${label}: ${value}` : undefined}>
+      <View style={[styles.tileIcon, { backgroundColor: tone }]}>
+        <Icon size={16} color="#fff" strokeWidth={2.25} />
+      </View>
       <Text variant="caption" color="textMuted" numberOfLines={2}>
         {label}
       </Text>
@@ -264,6 +280,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   tile: { flexGrow: 1, gap: spacing.xs },
+  tileIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xs },
   charts: { gap: spacing.md, marginTop: spacing.md },
   chartsDesktop: { flexDirection: 'row', flexWrap: 'wrap' },
   chartCard: { minWidth: 0 },
