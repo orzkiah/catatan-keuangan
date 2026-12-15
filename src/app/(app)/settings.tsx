@@ -1,18 +1,19 @@
 import * as DocumentPicker from 'expo-document-picker';
-import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { Bell, Camera, DatabaseBackup, FileSpreadsheet, KeyRound, LogOut, MonitorSmartphone, RotateCcw, Shapes, Smartphone, Trash2, Upload, UserPen } from 'lucide-react-native';
+import { Check, Bell, DatabaseBackup, FileSpreadsheet, LogOut, MonitorSmartphone, RotateCcw, Shapes, Smartphone, Trash2, Upload } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { DATE_FORMATS, formatDMY, formatLong, todayJakarta } from '@shared/dates';
-import { CURRENCIES, currencySymbol, formatRupiah } from '@shared/money';
-import { Badge, Button, Card, Divider, ErrorState, Loading, Screen, SectionHeader, Segmented, Select, Text, useConfirm, UserAvatar, useToast } from '@/components';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { DATE_FORMATS, formatDMY, todayJakarta } from '@shared/dates';
+import { CURRENCIES } from '@shared/money';
+import { Badge, Button, Card, Divider, ErrorState, Loading, Screen, SectionHeader, Segmented, Select, Text, useConfirm, useToast } from '@/components';
 import { PrefsSheet } from '@/features/notifications/PrefsSheet';
-import { ConfirmPasswordSheet, MenuRow, PasswordSheet, ProfileSheet } from '@/features/settings/parts';
+import { ConfirmPasswordSheet, MenuRow } from '@/features/settings/parts';
 import { errorMessage, useAuth } from '@/lib/auth';
-import { downloadFromApi, readPickedText, uploadFile } from '@/lib/files';
+import { downloadFromApi, readPickedText } from '@/lib/files';
 import { clearCache, invalidateAll, useQuery } from '@/lib/query';
 import type { User } from '@/lib/types';
+import { CARD_THEME_IDS, CARD_THEMES } from '@/theme/cardThemes';
 import { useTheme, type ThemeMode } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
 
@@ -22,11 +23,9 @@ type Pending = { name: string; backup: unknown; summary: BackupSummary };
 
 export default function SettingsScreen() {
   const { user, api, fetchRaw, setUser, logout, hideAmounts, toggleHideAmounts } = useAuth();
-  const { mode, setMode, colors, accent, setAccent } = useTheme();
+  const { mode, setMode, colors, accent, setAccent, cardTheme, setCardTheme } = useTheme();
   const confirm = useConfirm();
   const toast = useToast();
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [pwOpen, setPwOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [restore, setRestore] = useState<Pending | null>(null);
@@ -121,33 +120,6 @@ export default function SettingsScreen() {
     await logout();
   };
 
-  // Foto profil: pilih dari galeri, dipotong persegi, lalu diunggah.
-  const changePhoto = async () => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.6 });
-    const a = r.canceled ? null : r.assets[0];
-    if (!a || !user) return;
-    setBusy('photo');
-    try {
-      const res = await uploadFile(fetchRaw, '/me/avatar', { uri: a.uri, name: a.fileName ?? 'foto.jpg', mimeType: a.mimeType ?? 'image/jpeg', file: a.file });
-      setUser({ ...user, avatarUrl: res.avatarUrl });
-      toast('Foto profil diperbarui', 'success');
-    } catch (e) {
-      toast(errorMessage(e), 'error');
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const removePhoto = async () => {
-    if (!user || !(await confirm({ title: 'Hapus foto profil?', message: 'Foto diganti dengan huruf awal nama Anda.', confirmLabel: 'Hapus foto', destructive: true }))) return;
-    try {
-      await api('/me/avatar', { method: 'DELETE' });
-      setUser({ ...user, avatarUrl: null });
-    } catch (e) {
-      toast(errorMessage(e), 'error');
-    }
-  };
-
   const resetData = async (password: string) => {
     await api('/me/reset', { method: 'POST', body: { password } });
     setResetting(false);
@@ -169,33 +141,6 @@ export default function SettingsScreen() {
 
   return (
     <Screen title="Pengaturan" back maxWidth={760} refreshing={sessions.loading} onRefresh={sessions.refetch}>
-      <SectionHeader title="Profil pengguna" />
-      <Card padded={false}>
-        <View style={styles.profile}>
-          <UserAvatar size={56} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text weight="700" numberOfLines={1}>
-              {user?.name}
-            </Text>
-            <Text variant="caption" color="textMuted" numberOfLines={1}>
-              {user?.email}
-            </Text>
-          </View>
-        </View>
-        <Divider />
-        <MenuRow icon={Camera} label={busy === 'photo' ? 'Mengunggah foto…' : user?.avatarUrl ? 'Ganti foto profil' : 'Pasang foto profil'} hint="JPG, PNG, atau WEBP, maks. 5 MB" onPress={() => busy || changePhoto()} testID="settings-photo" />
-        {user?.avatarUrl ? (
-          <>
-            <Divider />
-            <MenuRow icon={Trash2} label="Hapus foto profil" onPress={removePhoto} />
-          </>
-        ) : null}
-        <Divider />
-        <MenuRow icon={UserPen} label="Nama pengguna & email" onPress={() => setProfileOpen(true)} testID="settings-profile" />
-        <Divider />
-        <MenuRow icon={KeyRound} label="Ubah password" hint="Perangkat lain akan dikeluarkan" onPress={() => setPwOpen(true)} />
-      </Card>
-
       <SectionHeader title="Preferensi" />
       <Card>
         <Select
@@ -205,13 +150,7 @@ export default function SettingsScreen() {
           onChange={(v) => v && v !== user?.currency && savePref({ currency: v })}
           testID="settings-currency"
         />
-        <Text variant="tiny" color="textFaint" style={{ marginTop: -spacing.md, marginBottom: spacing.lg }}>
-          Hanya mengganti simbol tampilan, tanpa konversi kurs. Contoh: {formatRupiah(1500000)}
-        </Text>
         <Select label="Format tanggal" value={user?.dateFormat ?? 'DD/MM/YYYY'} options={dateOptions} onChange={(v) => v && v !== user?.dateFormat && savePref({ dateFormat: v })} testID="settings-date-format" />
-        <Text variant="tiny" color="textFaint" style={{ marginTop: -spacing.md, marginBottom: spacing.lg }}>
-          Hari ini: {formatDMY(today)} · {formatLong(today)}
-        </Text>
         <Text variant="label" color="textMuted" style={{ marginBottom: spacing.sm }}>
           Tema aplikasi
         </Text>
@@ -238,6 +177,47 @@ export default function SettingsScreen() {
           testID="settings-accent"
         />
         <Text variant="label" color="textMuted" style={{ marginTop: spacing.lg, marginBottom: spacing.sm }}>
+          Warna kartu saldo
+        </Text>
+        <View style={styles.cards} accessibilityRole="radiogroup">
+          {CARD_THEME_IDS.map((id) => {
+            const t = CARD_THEMES[id];
+            const on = id === cardTheme;
+            return (
+              <Pressable
+                key={id}
+                accessibilityRole="radio"
+                aria-checked={on}
+                accessibilityLabel={`Kartu ${t.label}`}
+                onPress={() => setCardTheme(id)}
+                style={styles.cardOpt}
+                testID={`card-theme-${id}`}
+              >
+                <View style={[styles.swatch, { borderColor: on ? colors.primary : 'transparent' }]}>
+                  <Svg width="100%" height="100%" viewBox="0 0 100 60" preserveAspectRatio="none">
+                    <Defs>
+                      <LinearGradient id={`sw${id}`} x1="0" y1="0.2" x2="1" y2="0.8">
+                        {t.stops.map(([o, c]) => (
+                          <Stop key={o} offset={o} stopColor={c} />
+                        ))}
+                      </LinearGradient>
+                    </Defs>
+                    <Rect width="100" height="60" rx="10" fill={`url(#sw${id})`} />
+                  </Svg>
+                  {on ? (
+                    <View style={[styles.check, { backgroundColor: colors.primary }]}>
+                      <Check size={12} color="#fff" strokeWidth={3} />
+                    </View>
+                  ) : null}
+                </View>
+                <Text variant="tiny" weight={on ? '600' : '500'} color={on ? 'text' : 'textMuted'}>
+                  {t.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text variant="label" color="textMuted" style={{ marginTop: spacing.lg, marginBottom: spacing.sm }}>
           Nominal di layar
         </Text>
         <Segmented
@@ -249,16 +229,13 @@ export default function SettingsScreen() {
           ]}
           testID="settings-hide-amounts"
         />
-        <Text variant="tiny" color="textFaint" style={{ marginTop: spacing.sm }}>
-          Saldo dan semua nominal tampil sebagai {currencySymbol()}•••••• di perangkat ini. Bisa juga lewat ikon mata di kartu Total saldo. Berkas export & cetak tetap berisi angka asli.
-        </Text>
       </Card>
 
       <SectionHeader title="Notifikasi & kategori" />
       <Card padded={false}>
-        <MenuRow icon={Bell} label="Pengaturan notifikasi" hint="Anggaran, tagihan, cicilan, target, pengingat harian" onPress={() => setPrefsOpen(true)} />
+        <MenuRow icon={Bell} label="Pengaturan notifikasi" onPress={() => setPrefsOpen(true)} />
         <Divider />
-        <MenuRow icon={Shapes} label="Pengaturan kategori" hint="Tambah, ubah, urutkan kategori & subkategori" onPress={() => router.push('/categories')} />
+        <MenuRow icon={Shapes} label="Pengaturan kategori" onPress={() => router.push('/categories')} />
       </Card>
 
       <SectionHeader title="Data" />
@@ -266,22 +243,20 @@ export default function SettingsScreen() {
         <MenuRow
           icon={DatabaseBackup}
           label={busy === 'backup' ? 'Menyiapkan backup…' : 'Backup data'}
-          hint="Unduh berkas .json berisi seluruh data (tanpa berkas lampiran)"
           onPress={() => busy || download('backup', '/me/backup', `rupialog-backup-${today}.json`, 'Backup diunduh. Simpan berkas ini di tempat aman.')}
           testID="settings-backup"
         />
         <Divider />
-        <MenuRow icon={Upload} label={busy === 'pick' ? 'Membaca berkas…' : 'Restore data'} hint="Pulihkan dari berkas backup — mengganti data saat ini" onPress={() => busy || pickBackup()} testID="settings-restore" />
+        <MenuRow icon={Upload} label={busy === 'pick' ? 'Membaca berkas…' : 'Restore data'} onPress={() => busy || pickBackup()} testID="settings-restore" />
         <Divider />
         <MenuRow
           icon={FileSpreadsheet}
           label={busy === 'export' ? 'Menyiapkan Excel…' : 'Export seluruh data'}
-          hint="Excel: akun, kategori, transaksi, anggaran, tabungan, utang, tagihan, catatan"
           onPress={() => busy || download('export', '/me/export', `rupialog-semua-data-${today}.xlsx`, 'Export Excel diunduh.')}
           testID="settings-export"
         />
         <Divider />
-        <MenuRow icon={RotateCcw} label="Reset data" hint="Hapus semua transaksi & akun, kembali seperti akun baru" danger onPress={() => setResetting(true)} testID="settings-reset" />
+        <MenuRow icon={RotateCcw} label="Reset data" danger onPress={() => setResetting(true)} testID="settings-reset" />
       </Card>
 
       <SectionHeader title="Keamanan" />
@@ -318,21 +293,13 @@ export default function SettingsScreen() {
         <Divider />
         <MenuRow icon={LogOut} label="Keluar" onPress={async () => (await confirm({ title: 'Keluar dari akun?', message: 'Anda perlu masuk kembali untuk melihat data.', confirmLabel: 'Keluar' })) && logout()} />
         <Divider />
-        <MenuRow icon={Trash2} label="Hapus akun" hint="Menghapus akun dan seluruh data secara permanen" danger onPress={() => setDeleting(true)} testID="settings-delete" />
+        <MenuRow icon={Trash2} label="Hapus akun" danger onPress={() => setDeleting(true)} testID="settings-delete" />
       </Card>
 
       <Text variant="tiny" color="textFaint" align="center" style={{ marginTop: spacing.xl }}>
         Data tersimpan di server dan hanya dapat diakses akun Anda.
       </Text>
 
-      <ProfileSheet visible={profileOpen} onClose={() => setProfileOpen(false)} />
-      <PasswordSheet
-        visible={pwOpen}
-        onClose={() => {
-          setPwOpen(false);
-          sessions.refetch();
-        }}
-      />
       <PrefsSheet visible={prefsOpen} onClose={() => setPrefsOpen(false)} />
       <ConfirmPasswordSheet
         visible={!!restore}
@@ -370,7 +337,10 @@ Profil, email, password, dan pengaturan tetap. Tindakan ini tidak dapat dibatalk
 }
 
 const styles = StyleSheet.create({
-  profile: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg },
+  cards: { flexDirection: 'row', gap: spacing.sm },
+  cardOpt: { flex: 1, alignItems: 'center', gap: spacing.xs },
+  swatch: { width: '100%', aspectRatio: 1.6, borderRadius: 14, borderWidth: 2, padding: 2 },
+  check: { position: 'absolute', top: 6, right: 6, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   groupLabel: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xs },
   session: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, minHeight: 56 },
   sessionIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

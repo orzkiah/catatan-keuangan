@@ -1,19 +1,21 @@
 import { router } from 'expo-router';
-import { BarChart3, Bell, CalendarDays, HandCoins, LogOut, NotebookPen, PieChart, PiggyBank, Repeat, Settings, Shapes, Wallet } from 'lucide-react-native';
+import { BarChart3, Bell, CalendarDays, ChevronRight, HandCoins, LogOut, NotebookPen, PieChart, PiggyBank, Repeat, Settings, Shapes, Wallet } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { formatLong } from '@shared/dates';
 import { Card, Divider, Screen, SectionHeader, Text, useConfirm, UserAvatar } from '@/components';
 import { MenuRow } from '@/features/settings/parts';
 import { useAuth } from '@/lib/auth';
+import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 
 export default function MoreScreen() {
   const { user, logout } = useAuth();
   const confirm = useConfirm();
+  const { colors } = useTheme();
 
   return (
     <Screen title="Profil & Lainnya" maxWidth={720}>
-      <Card style={styles.profile}>
+      <Card style={styles.profile} onPress={() => router.push('/profile')} accessibilityLabel="Edit profil" testID="more-profile">
         <UserAvatar size={56} />
         <View style={{ flex: 1 }}>
           <Text variant="subheading" numberOfLines={1}>
@@ -28,6 +30,7 @@ export default function MoreScreen() {
             </Text>
           ) : null}
         </View>
+        <ChevronRight size={20} color={colors.textMuted} />
       </Card>
 
       <SectionHeader title="Kelola data" />
@@ -49,13 +52,7 @@ export default function MoreScreen() {
 
       <SectionHeader title="Akun & aplikasi" />
       <Card padded={false}>
-        <MenuRow
-          icon={Settings}
-          label="Pengaturan"
-          hint="Profil, password, mata uang, tanggal, tema, backup, keamanan"
-          onPress={() => router.push('/settings')}
-          testID="more-settings"
-        />
+        <MenuRow icon={Settings} label="Pengaturan" onPress={() => router.push('/settings')} testID="more-settings" />
         <Divider />
         <MenuRow
           icon={LogOut}

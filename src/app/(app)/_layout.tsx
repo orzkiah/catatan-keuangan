@@ -32,6 +32,7 @@ export default function AppLayout() {
           <Stack.Screen name="budget-form" />
           <Stack.Screen name="notifications" />
           <Stack.Screen name="settings" />
+          <Stack.Screen name="profile" />
           <Stack.Screen name="savings" />
           <Stack.Screen name="reports" />
           <Stack.Screen name="goal/[id]" />

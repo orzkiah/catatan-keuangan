@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useColorScheme, useWindowDimensions } from 'react-native';
 import { storage } from '@/lib/storage';
+import { CARD_THEMES, type CardThemeId } from './cardThemes';
 import {
   BREAKPOINT_DESKTOP,
   BREAKPOINT_TABLET,
@@ -19,16 +20,20 @@ type ThemeContextValue = {
   setMode: (mode: ThemeMode) => void;
   accent: Accent;
   setAccent: (accent: Accent) => void;
+  cardTheme: CardThemeId;
+  setCardTheme: (t: CardThemeId) => void;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 const STORAGE_KEY = 'monex.theme';
 const ACCENT_KEY = 'monex.accent';
+const CARD_KEY = 'monex.cardTheme';
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
   const [mode, setModeState] = useState<ThemeMode>('system');
   const [accent, setAccentState] = useState<Accent>('blue');
+  const [cardTheme, setCardState] = useState<CardThemeId>('gold');
 
   useEffect(() => {
     storage.get(STORAGE_KEY).then((v) => {
@@ -36,6 +41,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     });
     storage.get(ACCENT_KEY).then((v) => {
       if (v === 'blue' || v === 'pink' || v === 'green') setAccentState(v);
+    });
+    storage.get(CARD_KEY).then((v) => {
+      if (v && v in CARD_THEMES) setCardState(v as CardThemeId);
     });
   }, []);
 
@@ -54,8 +62,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         setAccentState(a);
         void storage.set(ACCENT_KEY, a);
       },
+      cardTheme,
+      setCardTheme: (t) => {
+        setCardState(t);
+        void storage.set(CARD_KEY, t);
+      },
     };
-  }, [mode, system, accent]);
+  }, [mode, system, accent, cardTheme]);
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
