@@ -25,13 +25,14 @@ const accents = {
 export const lightColors = {
   ...accents.blue.light,
   onPrimary: '#FFFFFF',
-  background: '#F4F6FB',
+  // Netral abu-abu grafit: warna tema hanya untuk aksen, kartu saldo, dan grafik.
+  background: '#F5F6F8',
   surface: '#FFFFFF',
-  surfaceAlt: '#F1F3F9',
-  border: '#E3E7F0',
-  text: '#0E1430',
-  textMuted: '#5E6680',
-  textFaint: '#8A91A8',
+  surfaceAlt: '#F1F2F5',
+  border: '#E6E8EC',
+  text: '#12141A',
+  textMuted: '#5B6170',
+  textFaint: '#6E7380',
   income: '#139A4B',
   incomeSoft: '#E5F6EC',
   expense: '#D92D3A',
@@ -42,8 +43,8 @@ export const lightColors = {
   warningSoft: '#FFF1DC',
   saving: '#7339D6',
   savingSoft: '#F0E9FC',
-  overlay: 'rgba(14, 20, 48, 0.45)',
-  shadow: '#1B2559',
+  overlay: 'rgba(18, 20, 26, 0.45)',
+  shadow: '#12141A',
 };
 
 export type ThemeColors = typeof lightColors;

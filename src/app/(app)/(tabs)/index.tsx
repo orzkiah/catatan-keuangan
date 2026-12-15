@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Bell, Plus, Receipt } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { formatShort, formatWithDay, MONTHS_SHORT_ID, todayJakarta } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
 import { periodRange, type Period } from '@shared/periods';
@@ -73,19 +73,11 @@ function DashboardBody({ d, isDesktop, isPhone }: { d: Dashboard; isDesktop: boo
   const { colors } = useTheme();
   const isEmpty = d.recent.length === 0;
 
-  // Di bawah lebar desktop kartu digeser horizontal agar tidak sempit.
-  const heroScroll = !isDesktop;
-  const heroCards = <HeroCards d={d} isPhone={heroScroll} />;
-
   return (
     <View>
-      {heroScroll ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.md, paddingVertical: spacing.lg, paddingRight: spacing.lg }} style={{ marginRight: -spacing.lg }}>
-          {heroCards}
-        </ScrollView>
-      ) : (
-        <View style={[styles.row, { marginVertical: spacing.lg }]}>{heroCards}</View>
-      )}
+      <View style={[styles.row, { marginVertical: spacing.lg }]}>
+        <HeroCards d={d} isPhone={!isDesktop} />
+      </View>
 
       {isEmpty ? (
         <Card style={{ marginBottom: spacing.lg }}>

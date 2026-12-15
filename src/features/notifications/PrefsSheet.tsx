@@ -4,7 +4,7 @@ import { Switch, View } from 'react-native';
 import { isValidTime } from '@shared/dates';
 import { Button, Sheet, Text, TextField, useToast } from '@/components';
 import { errorMessage, useApi } from '@/lib/auth';
-import { syncLocalNotifications } from '@/lib/localNotifications';
+import { sendTestNotification, syncLocalNotifications } from '@/lib/localNotifications';
 import { invalidate, useQuery } from '@/lib/query';
 import type { NotificationPrefs } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -98,6 +98,18 @@ export function PrefsSheet({ visible, onClose }: { visible: boolean; onClose: ()
               testID="prefs-time"
             />
           ) : null}
+          <Button
+            title="Kirim notifikasi uji"
+            variant="secondary"
+            onPress={async () => {
+              const r = await sendTestNotification().catch(() => 'error' as const);
+              if (r === 'ok') toast('Notifikasi uji muncul dalam 5 detik. Boleh tutup aplikasi.', 'success');
+              else if (r === 'denied') toast('Izin notifikasi ditolak. Aktifkan di Pengaturan HP > Aplikasi > Rupialog > Notifikasi.', 'error');
+              else if (r === 'web') toast('Notifikasi uji hanya tersedia di aplikasi HP.');
+              else toast('Gagal menjadwalkan notifikasi uji.', 'error');
+            }}
+            testID="prefs-test"
+          />
         </View>
       ) : null}
     </Sheet>

@@ -80,8 +80,8 @@ export async function uploadFile(fetchRaw: FetchRaw, path: string, f: PickedFile
     const blob = f.file ?? (await (await fetch(f.uri)).blob());
     form.append('file', blob, f.name);
   } else {
-    // React Native mengenali objek {uri, name, type} sebagai berkas di FormData.
-    form.append('file', { uri: f.uri, name: f.name, type: f.mimeType ?? 'application/octet-stream' } as unknown as Blob);
+    // fetch global di HP adalah expo/fetch (SDK 58): objek {uri, name, type} ala RN tidak didukung, pakai File dari expo-file-system.
+    form.append('file', new File(f.uri));
   }
   const res = await fetchRaw(path, { method: 'POST', body: form });
   return res.json();

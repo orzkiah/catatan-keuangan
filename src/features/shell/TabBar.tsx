@@ -1,64 +1,64 @@
 import type { ComponentProps } from 'react';
-import { router, type Tabs } from 'expo-router';
-import { Plus } from 'lucide-react-native';
+import { router, type Href, type Tabs } from 'expo-router';
+import { ArrowLeftRight, House, SquarePlus, UserRound, Wallet, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
-import { NAV_ITEMS } from './nav';
 
 type BottomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
-/** Tab bar bawah ala referensi: 4 tab + tombol "+" bulat di tengah. Disembunyikan di desktop (pakai sidebar). */
+/** `tab` = nama rute di (tabs); tanpa `tab` = aksi (Catat membuka form transaksi). */
+const ITEMS: { label: string; icon: LucideIcon; tab?: string; href: string }[] = [
+  { label: 'Beranda', icon: House, tab: 'index', href: '/' },
+  { label: 'Transaksi', icon: ArrowLeftRight, tab: 'transactions', href: '/transactions' },
+  { label: 'Catat', icon: SquarePlus, href: '/transaction/form' },
+  { label: 'Akun', icon: Wallet, tab: 'accounts', href: '/accounts' },
+  { label: 'Profil', icon: UserRound, tab: 'more', href: '/more' },
+];
+
+/** Tab bar bawah: panel putih menempel di bawah, tab aktif naik dalam lingkaran. Disembunyikan di desktop (pakai sidebar). */
 export function TabBar({ state }: BottomTabBarProps) {
   const { colors } = useTheme();
   const { isDesktop } = useBreakpoint();
   const insets = useSafeAreaInsets();
   if (isDesktop) return null;
-
-  const tabs = NAV_ITEMS.filter((n) => n.tab);
-  const left = tabs.slice(0, 2);
-  const right = tabs.slice(2);
-
-  const renderTab = (item: (typeof tabs)[number]) => {
-    const route = state.routes.find((r) => r.name === item.tab);
-    if (!route) return null;
-    const focused = state.routes[state.index]?.key === route.key;
-    return (
-      <Pressable
-        key={item.tab}
-        accessibilityRole="tab"
-        aria-selected={focused}
-        accessibilityLabel={item.label}
-        onPress={() => {
-          if (!focused) router.navigate(item.href as never);
-        }}
-        style={styles.tab}
-      >
-        <item.icon size={22} color={focused ? colors.primary : colors.textFaint} strokeWidth={focused ? 2.4 : 2} />
-        <Text variant="tiny" color={focused ? 'primary' : 'textFaint'} weight={focused ? '700' : '500'} numberOfLines={1}>
-          {item.label.split(' ')[0]}
-        </Text>
-      </Pressable>
-    );
-  };
+  const current = state.routes[state.index]?.name;
 
   return (
-    <View style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
-      {left.map(renderTab)}
-      <View style={styles.fabSlot}>
-        <Pressable
-          testID="fab-add"
-          accessibilityRole="button"
-          accessibilityLabel="Tambah transaksi"
-          onPress={() => router.push('/transaction/form')}
-          style={({ pressed }) => [styles.fab, { backgroundColor: pressed ? colors.primaryPressed : colors.primary, borderColor: colors.background }]}
-        >
-          <Plus size={28} color="#fff" strokeWidth={2.6} />
-        </Pressable>
-      </View>
-      {right.map(renderTab)}
+    <View style={[styles.bar, { backgroundColor: colors.surface, paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
+      {ITEMS.map((item) => {
+        const focused = !!item.tab && item.tab === current;
+        const Icon = item.icon;
+        return (
+          <Pressable
+            key={item.label}
+            accessibilityRole={item.tab ? 'tab' : 'button'}
+            aria-selected={item.tab ? focused : undefined}
+            accessibilityLabel={item.tab ? item.label : 'Catat transaksi'}
+            testID={item.tab ? undefined : 'fab-add'}
+            onPress={() => {
+              if (!item.tab) router.push(item.href as Href);
+              else if (!focused) router.navigate(item.href as Href);
+            }}
+            style={styles.tab}
+          >
+            {focused ? (
+              <View style={[styles.bump, { backgroundColor: colors.surface }]}>
+                <View style={[styles.bumpInner, { backgroundColor: colors.primary }]}>
+                  <Icon size={22} color="#fff" strokeWidth={2.25} />
+                </View>
+              </View>
+            ) : (
+              <Icon size={22} color={colors.textMuted} strokeWidth={2.25} />
+            )}
+            <Text variant="tiny" weight={focused ? '600' : '500'} style={{ color: focused ? colors.text : colors.textMuted }} numberOfLines={1}>
+              {item.label}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -67,20 +67,23 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: spacing.sm,
-    boxShadow: '0px -4px 20px rgba(27,37,89,0.06)',
+    paddingTop: spacing.md,
+    paddingHorizontal: spacing.sm,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    boxShadow: '0px -8px 28px rgba(18,20,26,0.08)',
   },
-  tab: { flex: 1, alignItems: 'center', gap: 3, minHeight: 48, justifyContent: 'center' },
-  fabSlot: { flex: 1, alignItems: 'center' },
-  fab: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 6, minHeight: 48 },
+  // Lingkaran tab aktif menonjol ke atas panel; tingginya tidak menambah tinggi bar.
+  bump: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    marginTop: -34,
+    marginBottom: -8,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: -30,
-    borderWidth: 5,
-    boxShadow: '0px 8px 20px rgba(45,75,255,0.35)',
+    boxShadow: '0px -6px 16px rgba(18,20,26,0.08)',
   },
+  bumpInner: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
 });

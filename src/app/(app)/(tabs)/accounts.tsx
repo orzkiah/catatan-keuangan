@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ArrowLeftRight, ArrowUpDown, ChevronRight, GripVertical, Plus, Wallet } from 'lucide-react-native';
+import { ArrowLeftRight, ArrowUpDown, ChevronRight, GripVertical, Plus, TriangleAlert, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import { useSharedValue } from 'react-native-reanimated';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -10,7 +10,7 @@ import { AccountForm } from '@/features/accounts/AccountForm';
 import { refreshFinance, useAccounts } from '@/features/data';
 import { errorMessage, useApi } from '@/lib/auth';
 import { accountIcon, brandForAccount } from '@/features/accounts/brands';
-import { ACCOUNT_TYPE_LABEL, type Account } from '@/lib/types';
+import { ACCOUNT_TYPE_LABEL, type Account, type AccountType } from '@/lib/types';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 
@@ -24,7 +24,7 @@ export default function AccountsScreen() {
 
   return (
     <Screen
-      title="Akun & Dompet"
+      title="Akun & dompet"
       subtitle={data ? `${active.length} akun aktif` : undefined}
       refreshing={refreshing}
       onRefresh={refetch}
@@ -39,23 +39,7 @@ export default function AccountsScreen() {
       {error && !data ? <ErrorState message={error.message} onRetry={refetch} /> : null}
       {data ? (
         <>
-          <Card tone="primary" style={styles.total}>
-            <View>
-              <Text variant="label" style={{ color: 'rgba(255,255,255,0.85)' }}>
-                Total saldo semua akun
-              </Text>
-              <Text variant="title" style={{ color: '#fff' }} numberOfLines={1} fitChars={15}>
-                {formatRupiah(data.totalBalance)}
-              </Text>
-            </View>
-            <Button title="Transfer" icon={ArrowLeftRight} variant="secondary" size="sm" style={{ alignSelf: 'flex-start' }} onPress={() => router.push({ pathname: '/transaction/form', params: { type: 'TRANSFER' } })} />
-          </Card>
-
-          {active.length > 1 && !sorting ? (
-            <View style={styles.listHead}>
-              <Button title="Atur urutan" icon={ArrowUpDown} variant="ghost" size="sm" onPress={() => setSorting(true)} testID="account-sort" />
-            </View>
-          ) : null}
+          <TotalPanel accounts={active} total={data.totalBalance} onSort={active.length > 1 && !sorting ? () => setSorting(true) : undefined} />
 
           {sorting ? (
             <SortAccounts accounts={active} archived={archived} onDone={() => setSorting(false)} />
@@ -64,11 +48,21 @@ export default function AccountsScreen() {
               <EmptyState icon={Wallet} title="Belum ada akun" message="Tambahkan rekening bank, e-wallet, atau uang tunai." actionLabel="Tambah akun" onAction={() => setFormOpen(true)} />
             </Card>
           ) : (
-            <View style={[styles.grid, isDesktop && { flexDirection: 'row', flexWrap: 'wrap' }]}>
-              {active.map((a) => (
-                <AccountCard key={a.id} a={a} isDesktop={isDesktop} />
-              ))}
-            </View>
+            GROUPS.map((g) => {
+              const items = active.filter((a) => g.types.includes(a.type));
+              return items.length ? (
+                <View key={g.label} style={{ marginBottom: spacing.lg }}>
+                  <Text variant="label" color="textMuted" style={{ marginBottom: spacing.sm, paddingHorizontal: 2 }}>
+                    {g.label}
+                  </Text>
+                  <View style={[styles.grid, isDesktop && { flexDirection: 'row', flexWrap: 'wrap' }]}>
+                    {items.map((a) => (
+                      <AccountCard key={a.id} a={a} isDesktop={isDesktop} />
+                    ))}
+                  </View>
+                </View>
+              ) : null;
+            })
           )}
 
           {archived.length ? (
@@ -92,6 +86,76 @@ export default function AccountsScreen() {
 }
 
 const SORT_ROW = 64;
+
+/** Urutan & warna kelompok di Akun; warna juga dipakai bar komposisi di panel total. */
+const GROUPS: { label: string; types: AccountType[]; color: string }[] = [
+  { label: 'Bank', types: ['BANK'], color: '#5B74FF' },
+  { label: 'Tabungan', types: ['SAVINGS'], color: '#B9A3FF' },
+  { label: 'E-wallet & tunai', types: ['EWALLET', 'DIGITAL_WALLET', 'CASH'], color: '#6FD3E8' },
+  { label: 'Kartu kredit', types: ['CREDIT_CARD'], color: '#F2B66D' },
+];
+
+/** Panel gelap: total saldo + komposisi per kelompok (hanya saldo positif yang dihitung). */
+function TotalPanel({ accounts, total, onSort }: { accounts: Account[]; total: number; onSort?: () => void }) {
+  const parts = GROUPS.map((g) => ({ ...g, sum: accounts.filter((a) => g.types.includes(a.type) && a.balance > 0).reduce((s, a) => s + a.balance, 0) })).filter((g) => g.sum > 0);
+  const all = parts.reduce((s, g) => s + g.sum, 0);
+  const pct = (v: number) => Math.round((v / all) * 100);
+  return (
+    <View style={styles.panel}>
+      <View style={{ gap: 6 }}>
+        <Text variant="label" style={{ color: '#A4A9B5' }}>
+          Total saldo semua akun
+        </Text>
+        <Text variant="title" style={{ color: '#fff', fontSize: 32, lineHeight: 40 }} numberOfLines={1} fitChars={13}>
+          {formatRupiah(total)}
+        </Text>
+      </View>
+      {parts.length ? (
+        <>
+          <View style={styles.bar} accessibilityRole="image" accessibilityLabel={parts.map((g) => `${g.label} ${pct(g.sum)} persen`).join(', ')}>
+            {parts.map((g) => (
+              <View key={g.label} style={{ flex: g.sum, borderRadius: 3, backgroundColor: g.color }} />
+            ))}
+          </View>
+          <View style={{ gap: spacing.sm }}>
+            {parts.map((g) => (
+              <View key={g.label} style={styles.legendRow}>
+                <View style={[styles.legendDot, { backgroundColor: g.color }]} />
+                <Text variant="caption" style={{ color: '#D5D8DF' }}>
+                  {g.label}
+                </Text>
+                <View style={styles.leader} />
+                <Text variant="caption" weight="500" style={{ color: '#fff' }}>
+                  {pct(g.sum)}%
+                </Text>
+              </View>
+            ))}
+          </View>
+        </>
+      ) : null}
+      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push({ pathname: '/transaction/form', params: { type: 'TRANSFER' } })}
+          style={({ pressed }) => [styles.panelBtn, { backgroundColor: '#fff', opacity: pressed ? 0.85 : 1 }]}
+        >
+          <ArrowLeftRight size={16} color="#12141A" strokeWidth={2} />
+          <Text variant="label" weight="600" style={{ color: '#12141A' }}>
+            Transfer
+          </Text>
+        </Pressable>
+        {onSort ? (
+          <Pressable accessibilityRole="button" onPress={onSort} testID="account-sort" style={({ pressed }) => [styles.panelBtn, { backgroundColor: pressed ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.1)' }]}>
+            <ArrowUpDown size={16} color="#fff" strokeWidth={2} />
+            <Text variant="label" weight="500" style={{ color: '#fff' }}>
+              Atur urutan
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
 
 /** Mode atur urutan: tekan lama lalu geser; Simpan mengirim urutan baru ke server. */
 function SortAccounts({ accounts, archived, onDone }: { accounts: Account[]; archived: Account[]; onDone: () => void }) {
@@ -174,7 +238,7 @@ function AccountCard({ a, isDesktop }: { a: Account; isDesktop: boolean }) {
         <ic.Icon size={22} color={a.color} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text weight="700" numberOfLines={1}>
+        <Text weight="500" numberOfLines={1}>
           {a.name}
         </Text>
         <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
@@ -185,9 +249,17 @@ function AccountCard({ a, isDesktop }: { a: Account; isDesktop: boolean }) {
         </View>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
-        <Text weight="800" style={{ color: a.balance < 0 ? colors.expense : colors.text }}>
+        <Text weight="600" style={{ color: a.balance < 0 ? colors.expense : colors.text }}>
           {formatRupiah(a.balance)}
         </Text>
+        {a.balance < 0 ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+            <TriangleAlert size={12} color={colors.expense} />
+            <Text variant="tiny" color="expense">
+              Saldo minus
+            </Text>
+          </View>
+        ) : null}
       </View>
       <ChevronRight size={18} color={colors.textFaint} />
     </Pressable>
@@ -195,11 +267,15 @@ function AccountCard({ a, isDesktop }: { a: Account; isDesktop: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  total: { gap: spacing.md, borderRadius: radius.xl, padding: spacing.xl, marginBottom: spacing.lg },
+  panel: { backgroundColor: '#12141A', borderRadius: 20, padding: 22, gap: 18, marginBottom: spacing.xl },
+  bar: { flexDirection: 'row', height: 10, gap: 3 },
+  legendRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  legendDot: { width: 8, height: 8, borderRadius: 2 },
+  leader: { flex: 1, borderBottomWidth: 1.5, borderStyle: 'dotted', borderColor: 'rgba(255,255,255,0.18)', marginTop: 6 },
+  panelBtn: { flex: 1, height: 44, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   grid: { gap: spacing.md },
   card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, flexGrow: 1 },
   icon: { width: 48, height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  listHead: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: spacing.sm },
   sortRow: { height: SORT_ROW, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, borderRadius: radius.lg, borderWidth: 1 },
   sortIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
 });

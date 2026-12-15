@@ -1,7 +1,7 @@
 import { router, type Href } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
@@ -80,7 +80,8 @@ export function Screen({
   );
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
+    // Keyboard HP menyusutkan layar (bukan menutupi): kolom yang diketik dan tombol Simpan di footer tetap terlihat.
+    <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={[styles.root, { backgroundColor: colors.background }]}>
       {header}
       {scroll ? (
         <ScrollView
@@ -98,7 +99,7 @@ export function Screen({
           <View style={{ width: '100%', maxWidth }}>{footer}</View>
         </View>
       ) : null}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

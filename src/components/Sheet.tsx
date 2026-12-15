@@ -47,7 +47,7 @@ export function Sheet({
       statusBarTranslucent
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'web' ? undefined : 'padding'}
         style={[styles.root, { justifyContent: isPhone ? 'flex-end' : 'center' }]}
       >
         <Pressable

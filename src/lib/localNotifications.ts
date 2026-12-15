@@ -43,6 +43,20 @@ export async function syncLocalNotifications(api: Api) {
   }
 }
 
+/** Notifikasi uji 5 detik lagi, untuk memastikan HP mengizinkan dan menampilkan notifikasi Rupialog. */
+export async function sendTestNotification(): Promise<'ok' | 'denied' | 'web'> {
+  if (!native) return 'web';
+  if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('default', { name: 'Pengingat', importance: AndroidImportance.HIGH });
+  let { status } = await Notifications.getPermissionsAsync();
+  if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
+  if (status !== 'granted') return 'denied';
+  await Notifications.scheduleNotificationAsync({
+    content: { title: 'Notifikasi uji Rupialog', body: 'Notifikasi di HP ini sudah berfungsi.' },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 5, channelId: 'default' },
+  });
+  return 'ok';
+}
+
 /** Pasang di layout aplikasi (setelah login, hanya Android/iOS): sinkron saat dibuka/kembali aktif, dan buka halaman saat notifikasi diketuk. */
 export function LocalNotifications() {
   const api = useApi();

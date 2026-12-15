@@ -34,8 +34,9 @@ export default function Login() {
 
   return (
     <AuthShell
-      title="Selamat Datang Kembali"
-      subtitle="Masuk untuk melanjutkan pencatatan keuanganmu."
+      hero
+      title="Selamat datang"
+      subtitle="Masuk untuk lanjut mencatat keuanganmu"
       footer={
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 4 }}>
           <Text color="textMuted">Belum punya akun?</Text>

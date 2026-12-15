@@ -1,7 +1,9 @@
 // Kartu ringkasan teratas di Beranda: Total saldo (satu-satunya permukaan berwarna tema),
 // lalu Pemasukan & Pengeluaran sebagai angka + perubahan vs periode lalu. Semua angka dari data dashboard asli.
+import { router } from 'expo-router';
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Plus, type LucideIcon } from 'lucide-react-native';
 import { useId } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { formatRupiah } from '@shared/money';
 import { Card, Text } from '@/components';
@@ -12,11 +14,12 @@ import { radius, spacing } from '@/theme/tokens';
 const W = 'rgba(255,255,255,';
 
 export function HeroCards({ d, isPhone }: { d: Dashboard; isPhone: boolean }) {
-  const size = isPhone ? styles.phone : styles.wide;
   const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((s, v) => s + v, 0) / xs.length) : 0);
+  // HP/tablet: cukup kartu saldo (pemasukan & pengeluaran ada di dalamnya). Desktop: ditambah kartu perbandingan.
+  if (isPhone) return <BalanceCard d={d} style={styles.full} />;
   return (
     <>
-      <BalanceCard d={d} style={size} />
+      <BalanceCard d={d} style={styles.wide} />
       <FlowCard
         title="Pemasukan"
         value={d.income}
@@ -24,7 +27,7 @@ export function HeroCards({ d, isPhone }: { d: Dashboard; isPhone: boolean }) {
         change={d.comparison.income.changePct}
         good="up"
         average={avg(d.charts.monthly.map((m) => m.income))}
-        style={size}
+        style={styles.wide}
       />
       <FlowCard
         title="Pengeluaran"
@@ -33,7 +36,7 @@ export function HeroCards({ d, isPhone }: { d: Dashboard; isPhone: boolean }) {
         change={d.comparison.expense.changePct}
         good="down"
         average={avg(d.charts.monthly.map((m) => m.expense))}
-        style={size}
+        style={styles.wide}
       />
     </>
   );
@@ -52,15 +55,52 @@ function BalanceCard({ d, style }: { d: Dashboard; style: object }) {
             Hari ini
           </Text>
         </View>
-        <Text variant="title" style={{ color: '#fff' }} numberOfLines={1} fitChars={11}>
+        <Text variant="title" style={{ color: '#fff', fontSize: 32, lineHeight: 40 }} numberOfLines={1} fitChars={11}>
           {formatRupiah(d.totalBalance)}
         </Text>
-        <View style={[styles.table, { borderColor: W + '0.24)' }]}>
-          <TableRow label="Arus bersih" value={formatRupiah(d.net, { sign: true })} light />
-          <TableRow label="Tabungan" value={formatRupiah(d.totalSavings)} light />
+        <View style={styles.flows}>
+          <FlowTile label="Pemasukan" value={d.income} icon={ArrowDownLeft} bg="#E3F6EB" fg="#13804A" />
+          <FlowTile label="Pengeluaran" value={d.expense} icon={ArrowUpRight} bg="#FDE7E9" fg="#C8323E" />
+        </View>
+        <View style={styles.actions}>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/transaction/form')} style={({ pressed }) => [styles.action, { backgroundColor: '#fff', opacity: pressed ? 0.85 : 1 }]}>
+            <Plus size={16} color="#1A2FC9" strokeWidth={2.4} />
+            <Text variant="label" weight="600" style={{ color: '#1A2FC9' }}>
+              Catat
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: '/transaction/form', params: { type: 'TRANSFER' } })}
+            style={({ pressed }) => [styles.action, { backgroundColor: W + (pressed ? '0.22)' : '0.14)') }]}
+          >
+            <ArrowLeftRight size={16} color="#fff" strokeWidth={2} />
+            <Text variant="label" weight="500" style={{ color: '#fff' }}>
+              Transfer
+            </Text>
+          </Pressable>
         </View>
       </View>
     </Card>
+  );
+}
+
+/** Pemasukan / pengeluaran periode terpilih: ikon panah masuk (hijau) atau keluar (merah). */
+function FlowTile({ label, value, icon: Icon, bg, fg }: { label: string; value: number; icon: LucideIcon; bg: string; fg: string }) {
+  return (
+    <View style={[styles.flow, { backgroundColor: W + '0.12)' }]} accessibilityLabel={`${label} ${formatRupiah(value)}`}>
+      <View style={[styles.flowIcon, { backgroundColor: bg }]}>
+        <Icon size={18} color={fg} strokeWidth={2.4} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text variant="tiny" style={{ color: W + '0.82)' }} numberOfLines={1}>
+          {label}
+        </Text>
+        <Text variant="caption" weight="600" style={{ color: '#fff' }} numberOfLines={1} fitChars={13}>
+          {formatRupiah(value)}
+        </Text>
+      </View>
+    </View>
   );
 }
 
@@ -157,7 +197,12 @@ function TableRow({ label, value, light }: { label: string; value: string; light
 }
 
 const styles = StyleSheet.create({
-  phone: { width: 280 },
+  full: { width: '100%' },
+  flows: { flexDirection: 'row', gap: spacing.sm },
+  flow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderRadius: 14, padding: spacing.md },
+  flowIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  actions: { flexDirection: 'row', gap: spacing.sm },
+  action: { flex: 1, height: 44, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   clip: { overflow: 'hidden' },
   rim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: radius.lg, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
   wide: { flex: 1, minWidth: 0 },
