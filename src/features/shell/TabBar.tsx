@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import { router, type Href, type Tabs } from 'expo-router';
-import { ArrowLeftRight, House, SquarePlus, UserRound, Wallet, type LucideIcon } from 'lucide-react-native';
+import { ArrowLeftRight, House, Plus, UserRound, Wallet, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components';
@@ -9,16 +9,14 @@ import { spacing } from '@/theme/tokens';
 
 type BottomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
-/** `tab` = nama rute di (tabs); tanpa `tab` = aksi (Catat membuka form transaksi). */
-const ITEMS: { label: string; icon: LucideIcon; tab?: string; href: string }[] = [
+const ITEMS: { label: string; icon: LucideIcon; tab: string; href: string }[] = [
   { label: 'Beranda', icon: House, tab: 'index', href: '/' },
   { label: 'Transaksi', icon: ArrowLeftRight, tab: 'transactions', href: '/transactions' },
-  { label: 'Catat', icon: SquarePlus, href: '/transaction/form' },
   { label: 'Akun', icon: Wallet, tab: 'accounts', href: '/accounts' },
   { label: 'Profil', icon: UserRound, tab: 'more', href: '/more' },
 ];
 
-/** Tab bar bawah: panel putih menempel di bawah, tab aktif naik dalam lingkaran. Disembunyikan di desktop (pakai sidebar). */
+/** Tab bar bawah + tombol Catat bulat melayang di kanan atasnya. Disembunyikan di desktop (pakai sidebar). */
 export function TabBar({ state }: BottomTabBarProps) {
   const { colors } = useTheme();
   const { isDesktop } = useBreakpoint();
@@ -29,18 +27,16 @@ export function TabBar({ state }: BottomTabBarProps) {
   return (
     <View style={[styles.bar, { backgroundColor: colors.surface, paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
       {ITEMS.map((item) => {
-        const focused = !!item.tab && item.tab === current;
+        const focused = item.tab === current;
         const Icon = item.icon;
         return (
           <Pressable
             key={item.label}
-            accessibilityRole={item.tab ? 'tab' : 'button'}
-            aria-selected={item.tab ? focused : undefined}
-            accessibilityLabel={item.tab ? item.label : 'Catat transaksi'}
-            testID={item.tab ? undefined : 'fab-add'}
+            accessibilityRole="tab"
+            aria-selected={focused}
+            accessibilityLabel={item.label}
             onPress={() => {
-              if (!item.tab) router.push(item.href as Href);
-              else if (!focused) router.navigate(item.href as Href);
+              if (!focused) router.navigate(item.href as Href);
             }}
             style={styles.tab}
           >
@@ -59,6 +55,15 @@ export function TabBar({ state }: BottomTabBarProps) {
           </Pressable>
         );
       })}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Catat transaksi"
+        testID="fab-add"
+        onPress={() => router.push('/transaction/form')}
+        style={({ pressed }) => [styles.fab, { backgroundColor: colors.primary, transform: [{ scale: pressed ? 0.94 : 1 }] }]}
+      >
+        <Plus size={28} color="#fff" strokeWidth={2.5} />
+      </Pressable>
     </View>
   );
 }
@@ -84,6 +89,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     boxShadow: '0px -6px 16px rgba(18,20,26,0.08)',
+  },
+  // Melayang di atas tab bar, menempel di sisi kanan layar.
+  fab: {
+    position: 'absolute',
+    right: spacing.lg,
+    top: -76,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0px 10px 24px rgba(18,20,26,0.28)',
   },
   bumpInner: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
 });

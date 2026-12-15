@@ -1,88 +1,130 @@
 import { router } from 'expo-router';
 import { Bell, PieChart, PiggyBank, Plus, Receipt, Scale, type LucideIcon } from 'lucide-react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { formatShort, formatWithDay, MONTHS_SHORT_ID, todayJakarta } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
 import { periodRange, type Period } from '@shared/periods';
-import { Button, Card, HideAmountsButton, EmptyState, ErrorState, Loading, Screen, SectionHeader, Text, UserAvatar } from '@/components';
+import { Button, Card, EmptyState, ErrorState, Loading, Screen, SectionHeader, Text, UserAvatar } from '@/components';
 import { GroupedBarChart, Legend } from '@/components/Charts';
 import { BalanceTrend } from '@/features/dashboard/BalanceTrend';
 import { budgetColor } from '@/features/budgets/colors';
 import { BudgetChart } from '@/features/dashboard/BudgetChart';
 import { HeroCards } from '@/features/dashboard/HeroCards';
-import { Shortcuts } from '@/features/dashboard/Shortcuts';
 import { useNotifications } from '@/features/data';
 import { PeriodPicker } from '@/features/shared/PeriodPicker';
 import { TxRow } from '@/features/transactions/TxRow';
-import { useApi } from '@/lib/auth';
+import { useApi, useAuth } from '@/lib/auth';
 import { qs, useQuery } from '@/lib/query';
 import type { Dashboard } from '@/lib/types';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
 
-/** Aksen kuning dari titik logo Rupialog. */
-const YELLOW = '#ffbd59';
-
 export default function DashboardScreen() {
   const api = useApi();
-  const { isDesktop, isPhone } = useBreakpoint();
+  const { isDesktop } = useBreakpoint();
   const [period, setPeriod] = useState<Period>(() => periodRange('month', todayJakarta()));
   const key = `dashboard${qs({ from: period.from, to: period.to })}`;
   const { data, error, loading, refreshing, refetch } = useQuery(key, () => api<Dashboard>(`/dashboard${qs({ from: period.from, to: period.to })}`));
 
-  const header = (
+  const { colors } = useTheme();
+  const { user } = useAuth();
+
+  // HP: avatar, nama, tanggal & lonceng di atas pita warna tema; kartu saldo emas menumpang di pita itu.
+  const header = !isDesktop ? (
+    <View style={styles.header}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Profil" onPress={() => router.navigate('/more')} style={styles.avatarRing}>
+        <UserAvatar size={42} />
+      </Pressable>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text variant="label" weight="600" style={{ color: '#fff' }} numberOfLines={1} accessibilityRole="header">
+          {user?.name ?? 'Beranda'}
+        </Text>
+        <Text variant="caption" style={{ color: 'rgba(255,255,255,0.8)' }} numberOfLines={1}>
+          {formatWithDay(todayJakarta())}
+        </Text>
+      </View>
+      <NotificationBell onColor />
+    </View>
+  ) : (
     <View style={styles.header}>
       <View style={{ flex: 1 }}>
-        <Text variant={isDesktop ? 'title' : 'heading'} accessibilityRole="header" numberOfLines={1}>
+        <Text variant="title" accessibilityRole="header" numberOfLines={1}>
           Beranda
         </Text>
         <Text variant="caption" color="textMuted" numberOfLines={1}>
           {formatWithDay(todayJakarta())}
         </Text>
       </View>
-      <HideAmountsButton />
       <NotificationBell />
-      {!isDesktop ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Profil" onPress={() => router.navigate('/more')}>
-          <UserAvatar size={46} />
-        </Pressable>
-      ) : (
-        <Button title="Tambah transaksi" icon={Plus} onPress={() => router.push('/transaction/form')} />
-      )}
+      <Button title="Tambah transaksi" icon={Plus} onPress={() => router.push('/transaction/form')} />
+    </View>
+  );
+
+  const periodRow = (
+    <View style={styles.periodRow}>
+      <Text variant="subheading" style={{ flexShrink: 0 }}>
+        Ringkasan
+      </Text>
+      <View style={{ flexShrink: 1, minWidth: 0 }}>
+        <PeriodPicker value={period} onChange={setPeriod} variant="compact" />
+      </View>
     </View>
   );
 
   return (
-    <Screen refreshing={refreshing} onRefresh={refetch} maxWidth={1200}>
+    <Screen refreshing={refreshing} onRefresh={refetch} maxWidth={1200} topColor={isDesktop ? undefined : colors.primary}>
+      {!isDesktop ? <HeaderBand /> : null}
       {header}
-      <Shortcuts d={data} />
-      <View style={styles.periodRow}>
-        <Text variant="subheading" style={{ flexShrink: 0 }}>
-          Ringkasan
-        </Text>
-        <View style={{ flexShrink: 1, minWidth: 0 }}>
-          <PeriodPicker value={period} onChange={setPeriod} variant="compact" />
-        </View>
-      </View>
-
+      {data ? (
+        <DashboardBody d={data} isDesktop={isDesktop} periodRow={periodRow} />
+      ) : (
+        <>
+          {/* Saat memuat di HP: beri ruang setinggi pita supaya teks tidak menimpa warna tema. */}
+          {!isDesktop ? <View style={{ height: 120 }} /> : null}
+          {periodRow}
+        </>
+      )}
       {loading && !data ? <Loading /> : null}
       {error && !data ? <ErrorState message={error.message} onRetry={refetch} /> : null}
-      {data ? <DashboardBody d={data} isDesktop={isDesktop} isPhone={isPhone} /> : null}
     </Screen>
   );
 }
 
-function DashboardBody({ d, isDesktop, isPhone }: { d: Dashboard; isDesktop: boolean; isPhone: boolean }) {
+/** Pita warna tema di belakang header & separuh atas kartu saldo (HP). */
+function HeaderBand() {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.band} pointerEvents="none">
+      <Svg width="100%" height="100%">
+        <Defs>
+          <LinearGradient id="band" x1="0" y1="0" x2="0.4" y2="1">
+            <Stop offset="0" stopColor={colors.primary} />
+            <Stop offset="1" stopColor={colors.primaryDeep} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#band)" />
+      </Svg>
+      <View style={[styles.bandRing, { width: 260, height: 260, borderRadius: 130, right: -90, top: -110 }]} />
+      <View style={[styles.bandRing, { width: 168, height: 168, borderRadius: 84, right: -40, top: -60 }]} />
+    </View>
+  );
+}
+
+function DashboardBody({ d, isDesktop, periodRow }: { d: Dashboard; isDesktop: boolean; periodRow: React.ReactNode }) {
   const { colors } = useTheme();
   const isEmpty = d.recent.length === 0;
+  const ratio = d.expenseRatio;
 
   return (
     <View>
-      <Animated.View entering={FadeInDown.duration(450)} style={[styles.row, { marginVertical: spacing.lg }]}>
+      <Animated.View entering={FadeInDown.duration(450)} style={[styles.row, { marginBottom: spacing.xxl }]}>
         <HeroCards d={d} isPhone={!isDesktop} />
       </Animated.View>
+      {periodRow}
+      <View style={{ height: spacing.md }} />
 
       {isEmpty ? (
         <Card style={{ marginBottom: spacing.lg }}>
@@ -100,24 +142,25 @@ function DashboardBody({ d, isDesktop, isPhone }: { d: Dashboard; isDesktop: boo
         <StatTile
           label="Sisa anggaran bulan ini"
           value={d.budget ? formatRupiah(d.budget.remaining) : 'Belum diatur'}
+          pill={d.budget ? `${d.budget.percentage.toLocaleString('id-ID')}%` : undefined}
+          bar={d.budget ? { pct: d.budget.percentage, color: budgetColor(d.budget.percentage, colors) } : undefined}
           sub={d.budget ? `Terpakai ${d.budget.percentage.toLocaleString('id-ID')}%` : 'Ketuk untuk mengatur'}
-          subColor={d.budget ? budgetColor(d.budget.percentage, colors) : undefined}
           onPress={() => router.push('/budget')}
           isDesktop={isDesktop}
-          tone={YELLOW}
           icon={PieChart}
         />
-        <StatTile label="Total tabungan" value={formatRupiah(d.totalSavings)} onPress={() => router.push('/savings')} isDesktop={isDesktop} tone={colors.income} icon={PiggyBank} />
+        <StatTile label="Total tabungan" value={formatRupiah(d.totalSavings)} sub="Lihat target tabungan" onPress={() => router.push('/savings')} isDesktop={isDesktop} icon={PiggyBank} />
         <StatTile
           label="Pengeluaran / pemasukan"
-          value={d.expenseRatio === null ? '–' : `${d.expenseRatio.toLocaleString('id-ID')}%`}
-          subColor={d.expenseRatio !== null && d.expenseRatio > 100 ? colors.expense : undefined}
-          sub={d.expenseRatio !== null && d.expenseRatio > 100 ? 'Pengeluaran melebihi pemasukan' : undefined}
+          value={ratio === null ? '–' : `${ratio.toLocaleString('id-ID')}%`}
+          pill={ratio === null ? undefined : ratio <= 80 ? 'Sehat' : ratio <= 100 ? 'Waspada' : 'Defisit'}
+          pillTone={ratio === null ? undefined : ratio <= 80 ? 'good' : 'bad'}
+          bar={ratio === null ? undefined : { pct: ratio, color: ratio <= 80 ? colors.income : colors.expense }}
+          sub={ratio === null ? 'Belum ada pemasukan' : ratio > 100 ? 'Pengeluaran melebihi pemasukan' : 'Di bawah 80% pemasukan itu sehat'}
           isDesktop={isDesktop}
-          tone={colors.expense}
           icon={Scale}
         />
-        <StatTile label="Jumlah transaksi" value={String(d.transactionCount)} sub={`Bulan ini ${d.thisMonth.count}`} isDesktop={isDesktop} tone={colors.primary} icon={Receipt} />
+        <StatTile label="Jumlah transaksi" value={String(d.transactionCount)} pill="Periode ini" sub={`Bulan ini ${d.thisMonth.count}`} isDesktop={isDesktop} icon={Receipt} />
       </Animated.View>
 
       <View style={[styles.charts, isDesktop && styles.chartsDesktop]}>
@@ -193,40 +236,61 @@ function DashboardBody({ d, isDesktop, isPhone }: { d: Dashboard; isDesktop: boo
   );
 }
 
+/** Kartu ringkasan putih: ikon warna tema di lingkaran lembut, label kecil di kanan atas, angka, bar opsional. */
 function StatTile({
   label,
   value,
+  pill,
+  pillTone,
+  bar,
   sub,
-  subColor,
   onPress,
   isDesktop,
-  tone,
   icon: Icon,
 }: {
   label: string;
   value: string;
+  pill?: string;
+  /** good = hijau, bad = merah; tanpa nilai = netral. */
+  pillTone?: 'good' | 'bad';
+  bar?: { pct: number; color: string };
   sub?: string;
-  subColor?: string;
   onPress?: () => void;
   isDesktop: boolean;
-  /** Warna kartu (hex 6 digit): latar diberi rona tipis, ikon di lingkaran warna penuh. */
-  tone: string;
   icon: LucideIcon;
 }) {
   const { colors } = useTheme();
+  const pillBg = pillTone === 'good' ? colors.income + '1F' : pillTone === 'bad' ? colors.expense + '1F' : colors.surfaceAlt;
+  const pillFg = pillTone === 'good' ? colors.income : pillTone === 'bad' ? colors.expense : colors.textMuted;
   return (
-    <Card style={[styles.tile, { flexBasis: isDesktop ? '23%' : '47%', backgroundColor: tone + '1F', boxShadow: undefined }]} onPress={onPress} accessibilityLabel={onPress ? `${label}: ${value}` : undefined}>
-      <View style={[styles.tileIcon, { backgroundColor: tone }]}>
-        <Icon size={16} color="#fff" strokeWidth={2.25} />
+    <Card style={[styles.tile, { flexBasis: isDesktop ? '23%' : '47%' }]} onPress={onPress} accessibilityLabel={onPress ? `${label}: ${value}` : undefined}>
+      <View style={styles.tileTop}>
+        <View style={[styles.tileIcon, { backgroundColor: colors.primarySoft }]}>
+          <Icon size={18} color={colors.primary} strokeWidth={2.2} />
+        </View>
+        {pill ? (
+          <View style={[styles.pill, { backgroundColor: pillBg }]}>
+            <Text variant="tiny" weight="600" style={{ color: pillFg }} numberOfLines={1}>
+              {pill}
+            </Text>
+          </View>
+        ) : null}
       </View>
-      <Text variant="caption" color="textMuted" numberOfLines={2}>
-        {label}
-      </Text>
-      <Text variant="subheading" numberOfLines={1} fitChars={12}>
-        {value}
-      </Text>
+      <View style={{ marginTop: 'auto', gap: 2 }}>
+        <Text variant="caption" color="textMuted" numberOfLines={2}>
+          {label}
+        </Text>
+        <Text variant="subheading" numberOfLines={1} fitChars={12}>
+          {value}
+        </Text>
+      </View>
+      {bar ? (
+        <View style={[styles.catTrack, { height: 6, borderRadius: 3, backgroundColor: colors.surfaceAlt }]}>
+          <View style={{ height: 6, borderRadius: 3, width: `${Math.min(100, Math.max(0, bar.pct))}%`, backgroundColor: bar.color }} />
+        </View>
+      ) : null}
       {sub ? (
-        <Text variant="tiny" style={{ color: subColor ?? colors.textMuted }}>
+        <Text variant="tiny" color="textMuted" numberOfLines={2}>
           {sub}
         </Text>
       ) : null}
@@ -248,7 +312,7 @@ function ChartTitle({ title, subtitle, action }: { title: string; subtitle: stri
   );
 }
 
-function NotificationBell() {
+function NotificationBell({ onColor }: { onColor?: boolean }) {
   const { colors } = useTheme();
   const { data } = useNotifications();
   const n = data?.unreadCount ?? 0;
@@ -257,10 +321,10 @@ function NotificationBell() {
       accessibilityRole="button"
       accessibilityLabel={n ? `Notifikasi, ${n} belum dibaca` : 'Notifikasi'}
       onPress={() => router.push('/notifications')}
-      style={[styles.bell, { backgroundColor: colors.surface, borderColor: colors.border }]}
+      style={[styles.bell, onColor ? styles.bellOnColor : { backgroundColor: colors.surface, borderColor: colors.border }]}
       testID="bell"
     >
-      <Bell size={20} color={colors.text} />
+      <Bell size={20} color={onColor ? '#fff' : colors.text} />
       {n ? (
         <View style={[styles.badge, { backgroundColor: colors.expense }]}>
           <Text variant="tiny" weight="600" style={{ color: '#fff' }}>
@@ -276,11 +340,18 @@ const styles = StyleSheet.create({
   periodRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingTop: spacing.sm, marginBottom: spacing.lg },
   bell: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  bellOnColor: { borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.14)', borderColor: 'rgba(255,255,255,0.22)' },
+  avatarRing: { padding: 2, borderRadius: 24, backgroundColor: '#fff' },
+  // Pita menembus padding samping layar dan berhenti di tengah kartu saldo.
+  band: { position: 'absolute', top: 0, left: -spacing.lg, right: -spacing.lg, height: 200, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' },
+  bandRing: { position: 'absolute', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
+  tileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, flexShrink: 1 },
   badge: { position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', gap: spacing.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  tile: { flexGrow: 1, gap: spacing.xs },
-  tileIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.xs },
+  tile: { flexGrow: 1, gap: spacing.md, minHeight: 168 },
+  tileIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   charts: { gap: spacing.md, marginTop: spacing.md },
   chartsDesktop: { flexDirection: 'row', flexWrap: 'wrap' },
   chartCard: { minWidth: 0 },

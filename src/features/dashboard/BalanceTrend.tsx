@@ -9,7 +9,8 @@ import { Text } from '@/components';
 import { spacing } from '@/theme/tokens';
 
 const H = 150;
-const LINE = '#ffbd59';
+/** Emas, senada dengan kartu saldo. */
+const LINE = '#E2B84E';
 
 /** Kurva halus monoton (Fritsch–Carlson): tidak melewati nilai asli, jadi lonjakan saldo tidak tampak "turun dulu". */
 function smooth(pts: [number, number][]) {

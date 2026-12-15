@@ -79,10 +79,11 @@ export async function dashboardRoutes(app: FastifyInstance) {
       .sort((a, b) => b.total - a.total)
       .map((c) => ({ ...c, percentage: current.expense ? Math.round((c.total / current.expense) * 1000) / 10 : 0 }));
 
-    // Tren saldo dalam periode (maks. ~60 titik)
+    // Tren saldo dari awal periode sampai hari ini (hari mendatang tidak digambar), maks. ~60 titik.
+    const trendEnd = q.to < today ? q.to : today;
     const startBalance = await totalBalance(userId, addDays(q.from, -1));
-    const changes = await dailyNetChanges(userId, q.from, q.to);
-    const days = eachDay(q.from, q.to);
+    const changes = await dailyNetChanges(userId, q.from, trendEnd);
+    const days = q.from <= trendEnd ? eachDay(q.from, trendEnd) : [];
     const step = Math.max(1, Math.ceil(days.length / 60));
     const balanceTrend: { date: string; balance: number }[] = [];
     let running = startBalance;

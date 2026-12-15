@@ -230,6 +230,8 @@ describe('dashboard', () => {
     // Bank BCA (saldo awal 1 jt) sudah ada sebelum periode
     expect(dash.charts.balanceTrend[0].balance).toBe(1_000_000 + 3_000_000);
     expect(dash.charts.balanceTrend.at(-1).balance).toBe(4_000_000);
+    // Grafik berhenti di hari ini, bukan di akhir bulan
+    expect(dash.charts.balanceTrend.at(-1).date).toBe(today);
     expect(dash.recent).toHaveLength(2);
   });
 });

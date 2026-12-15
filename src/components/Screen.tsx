@@ -26,6 +26,7 @@ export function Screen({
   contentStyle,
   footer,
   bottomInset = true,
+  topColor,
 }: {
   title?: string;
   subtitle?: string;
@@ -40,6 +41,8 @@ export function Screen({
   footer?: ReactNode;
   /** Beri ruang untuk tab bar bawah di HP */
   bottomInset?: boolean;
+  /** Warna area status bar (tanpa judul), mis. agar menyatu dengan header berwarna di Beranda HP. */
+  topColor?: string;
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -72,7 +75,7 @@ export function Screen({
         </View>
       </View>
     ) : (
-      <View style={{ height: insets.top }} />
+      <View style={{ height: insets.top, backgroundColor: topColor }} />
     );
 
   const inner = (
