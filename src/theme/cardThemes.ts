@@ -53,7 +53,7 @@ export const CARD_THEMES: Record<CardThemeId, CardTheme> = {
       ['0', '#7A5A12'],
       ['0.16', '#C9A23F'],
       ['0.3', '#F3D77E'],
-      ['0.38', '#FFF4C9'],
+      ['0.38', '#F4DE96'],
       ['0.5', '#E8C35C'],
       ['0.68', '#B98A2B'],
       ['0.84', '#EDCF72'],

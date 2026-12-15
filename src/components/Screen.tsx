@@ -1,6 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
@@ -47,6 +47,8 @@ export function Screen({
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { isDesktop } = useBreakpoint();
+  // Area status bar berwarna hanya selama header berwarna masih terlihat; setelah di-scroll ikut latar halaman.
+  const [scrolled, setScrolled] = useState(false);
 
   const goBack = () => {
     if (typeof back === 'function') return back();
@@ -75,7 +77,7 @@ export function Screen({
         </View>
       </View>
     ) : (
-      <View style={{ height: insets.top, backgroundColor: topColor }} />
+      <View style={{ height: insets.top, backgroundColor: topColor && !scrolled ? topColor : colors.background }} />
     );
 
   const inner = (
@@ -90,6 +92,8 @@ export function Screen({
         <ScrollView
           contentContainerStyle={{ paddingBottom: (bottomInset && !isDesktop ? 110 : spacing.xxxl) + insets.bottom }}
           keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={32}
+          onScroll={topColor ? (e) => setScrolled(e.nativeEvent.contentOffset.y > 140) : undefined}
           refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.primary} /> : undefined}
         >
           {inner}

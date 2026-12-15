@@ -48,8 +48,8 @@ export function Text({
         align ? { textAlign: align } : null,
         style,
         scale < 1 ? { fontSize: (flat.fontSize ?? base.fontSize!) * scale, lineHeight: (flat.lineHeight ?? base.lineHeight!) * scale } : null,
-        // Font sesuai ketebalan; fontWeight dinormalkan agar tidak ada "faux bold".
-        { fontFamily: fontForWeight(resolvedWeight), fontWeight: 'normal' },
+        // Font sesuai ketebalan (kecuali fontFamily diberikan langsung); fontWeight dinormalkan agar tidak ada "faux bold".
+        { fontFamily: flat.fontFamily ?? fontForWeight(resolvedWeight), fontWeight: 'normal' },
       ]}
     />
   );

@@ -11,7 +11,7 @@ import { useAuth } from '@/lib/auth';
 import type { Dashboard } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { CARD_THEMES, type CardTheme } from '@/theme/cardThemes';
-import { radius, spacing } from '@/theme/tokens';
+import { fonts, radius, spacing } from '@/theme/tokens';
 
 export function HeroCards({ d, isPhone }: { d: Dashboard; isPhone: boolean }) {
   const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((s, v) => s + v, 0) / xs.length) : 0);
@@ -87,7 +87,7 @@ function BalanceCard({ d, style }: { d: Dashboard; style: object }) {
               {hideAmounts ? <EyeOff size={17} color={t.ink} /> : <Eye size={17} color={t.ink} />}
             </Pressable>
           </View>
-          <Text variant="title" style={{ color: t.ink, fontSize: 34, lineHeight: 40 }} numberOfLines={1} fitChars={11}>
+          <Text variant="title" style={{ color: t.ink, fontSize: 34, lineHeight: 40, fontFamily: fonts.bold }} numberOfLines={1} fitChars={11}>
             {formatRupiah(shown)}
           </Text>
           {delta !== null ? (
@@ -146,13 +146,13 @@ export function CardSurface({ t }: { t: CardTheme }) {
           </LinearGradient>
           <LinearGradient id={`${id}s`} x1="0" y1="0" x2="1" y2="0">
             <Stop offset="0" stopColor="#fff" stopOpacity={0} />
-            <Stop offset="0.5" stopColor="#fff" stopOpacity={0.5} />
+            <Stop offset="0.5" stopColor="#fff" stopOpacity={0.16} />
             <Stop offset="1" stopColor="#fff" stopOpacity={0} />
           </LinearGradient>
         </Defs>
         <Rect width="100" height="100" fill={`url(#${id}g)`} />
         <Polygon points="4,0 26,0 10,100 -12,100" fill={`url(#${id}s)`} />
-        <Polygon points="86,0 93,0 77,100 70,100" fill={`url(#${id}s)`} opacity={0.7} />
+        <Polygon points="86,0 93,0 77,100 70,100" fill={`url(#${id}s)`} opacity={0.5} />
       </Svg>
       <View style={styles.ring} />
       <View style={[styles.rim, { borderColor: t.rim }]} />
@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     boxShadow: 'inset 0px 2px 0px rgba(255,255,255,0.8), inset 0px -4px 0px rgba(100,68,8,0.35)',
   },
-  ring: { position: 'absolute', width: 180, height: 180, borderRadius: 90, borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)', right: -72, top: -84 },
+  ring: { position: 'absolute', width: 180, height: 180, borderRadius: 90, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)', right: -72, top: -84 },
   rim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 28, borderWidth: 1 },
   eye: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   deltaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: -spacing.xs },
