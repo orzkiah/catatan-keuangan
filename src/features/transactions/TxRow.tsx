@@ -30,7 +30,8 @@ export function formatTxAmount(t: Pick<Transaction, 'type' | 'amount' | 'adjustm
   return formatRupiah(sign * t.amount, { sign: true });
 }
 
-export function TxRow({ t, showDate = true, onPress }: { t: Transaction; showDate?: boolean; onPress?: () => void }) {
+/** boxed: tiap transaksi jadi kartu sendiri dengan jarak antar-baris (daftar Transaksi). */
+export function TxRow({ t, showDate = true, onPress, boxed }: { t: Transaction; showDate?: boolean; onPress?: () => void; boxed?: boolean }) {
   const { colors } = useTheme();
   const v = useTxVisual(t);
   const subtitle =
@@ -45,7 +46,11 @@ export function TxRow({ t, showDate = true, onPress }: { t: Transaction; showDat
       accessibilityRole="button"
       accessibilityLabel={`${t.name}, ${formatTxAmount(t)}`}
       onPress={onPress ?? (() => router.push({ pathname: '/transaction/[id]', params: { id: t.id } }))}
-      style={({ pressed, hovered }) => [styles.row, { backgroundColor: pressed || hovered ? colors.surfaceAlt : 'transparent' }]}
+      style={({ pressed, hovered }) => [
+        styles.row,
+        boxed && [styles.boxed, { borderColor: colors.border }],
+        { backgroundColor: pressed || hovered ? colors.surfaceAlt : boxed ? colors.surface : 'transparent' },
+      ]}
     >
       {/* Ikon netral; warna kategori hanya sebagai titik kecil (data, bukan hiasan). */}
       <View style={[styles.icon, { backgroundColor: colors.surfaceAlt }]}>
@@ -58,7 +63,7 @@ export function TxRow({ t, showDate = true, onPress }: { t: Transaction; showDat
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           {t.status === 'PENDING' ? <Clock size={12} color={colors.warning} /> : null}
-          <Text variant="caption" color="textMuted" numberOfLines={1} style={{ flexShrink: 1 }}>
+          <Text variant="tiny" weight="400" color="textMuted" numberOfLines={1} style={{ flexShrink: 1, marginTop: 2 }}>
             {t.status === 'PENDING' ? 'Tertunda · ' : ''}
             {subtitle}
           </Text>
@@ -78,6 +83,7 @@ export function TxRow({ t, showDate = true, onPress }: { t: Transaction; showDat
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: spacing.sm, borderRadius: radius.md, minHeight: 60 },
+  boxed: { borderWidth: 1, borderRadius: radius.lg, paddingHorizontal: spacing.lg, paddingVertical: spacing.lg, minHeight: 76 },
   icon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   dot: { position: 'absolute', right: -2, bottom: -2, width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
 });

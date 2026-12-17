@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { BarChart3, Bell, CalendarDays, ChevronRight, HandCoins, LogOut, NotebookPen, PieChart, PiggyBank, Repeat, Settings, Shapes, Wallet } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { formatLong } from '@shared/dates';
-import { Card, Divider, Screen, SectionHeader, Text, useConfirm, UserAvatar } from '@/components';
+import { Card, Screen, SectionHeader, Text, useConfirm, UserAvatar } from '@/components';
 import { MenuRow } from '@/features/settings/parts';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -34,27 +34,24 @@ export default function MoreScreen() {
       </Card>
 
       <SectionHeader title="Kelola data" />
-      <Card padded={false}>
-        <MenuRow icon={Wallet} label="Akun & dompet" onPress={() => router.navigate('/accounts')} />
-        <Divider />
-        <MenuRow icon={Shapes} label="Kategori & subkategori" onPress={() => router.push('/categories')} />
-        <Divider />
-        <MenuRow icon={CalendarDays} label="Kalender keuangan" onPress={() => router.push('/calendar')} />
-        <MenuRow icon={BarChart3} label="Laporan & export" onPress={() => router.push('/reports')} />
-        <MenuRow icon={PieChart} label="Anggaran bulanan" onPress={() => router.push('/budget')} />
-        <MenuRow icon={PiggyBank} label="Target tabungan" onPress={() => router.push('/savings')} />
-        <MenuRow icon={HandCoins} label="Utang & piutang" onPress={() => router.push('/debts')} />
-        <MenuRow icon={Repeat} label="Transaksi berulang & tagihan" onPress={() => router.push('/recurring')} />
-        <MenuRow icon={NotebookPen} label="Catatan keuangan" onPress={() => router.push('/notes')} />
-        <Divider />
-        <MenuRow icon={Bell} label="Notifikasi" onPress={() => router.push('/notifications')} />
-      </Card>
+      <View style={styles.list}>
+        <MenuRow boxed icon={Wallet} label="Akun & dompet" onPress={() => router.navigate('/accounts')} />
+        <MenuRow boxed icon={Shapes} label="Kategori & subkategori" onPress={() => router.push('/categories')} />
+        <MenuRow boxed icon={CalendarDays} label="Kalender keuangan" onPress={() => router.push('/calendar')} />
+        <MenuRow boxed icon={BarChart3} label="Laporan & export" onPress={() => router.push('/reports')} />
+        <MenuRow boxed icon={PieChart} label="Anggaran bulanan" onPress={() => router.push('/budget')} />
+        <MenuRow boxed icon={PiggyBank} label="Target tabungan" onPress={() => router.push('/savings')} />
+        <MenuRow boxed icon={HandCoins} label="Utang & piutang" onPress={() => router.push('/debts')} />
+        <MenuRow boxed icon={Repeat} label="Transaksi berulang & tagihan" onPress={() => router.push('/recurring')} />
+        <MenuRow boxed icon={NotebookPen} label="Catatan keuangan" onPress={() => router.push('/notes')} />
+        <MenuRow boxed icon={Bell} label="Notifikasi" onPress={() => router.push('/notifications')} />
+      </View>
 
       <SectionHeader title="Akun & aplikasi" />
-      <Card padded={false}>
-        <MenuRow icon={Settings} label="Pengaturan" onPress={() => router.push('/settings')} testID="more-settings" />
-        <Divider />
+      <View style={styles.list}>
+        <MenuRow boxed icon={Settings} label="Pengaturan" onPress={() => router.push('/settings')} testID="more-settings" />
         <MenuRow
+          boxed
           icon={LogOut}
           label="Keluar"
           danger
@@ -62,7 +59,7 @@ export default function MoreScreen() {
             if (await confirm({ title: 'Keluar dari akun?', message: 'Anda perlu masuk kembali untuk melihat data.', confirmLabel: 'Keluar' })) await logout();
           }}
         />
-      </Card>
+      </View>
 
       <Text variant="tiny" color="textFaint" align="center" style={{ marginTop: spacing.xl }}>
         Rupialog · data tersimpan di server dan hanya dapat diakses akun Anda.
@@ -72,5 +69,6 @@ export default function MoreScreen() {
 }
 
 const styles = StyleSheet.create({
+  list: { gap: spacing.sm },
   profile: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, borderRadius: radius.xl },
 });

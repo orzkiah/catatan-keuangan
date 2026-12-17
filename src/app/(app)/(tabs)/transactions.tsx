@@ -186,11 +186,11 @@ export default function TransactionsScreen() {
               </Text>
             </View>
           ) : null}
-          <Card padded={false} style={{ padding: spacing.xs }}>
+          <View style={{ gap: spacing.sm }}>
             {g.items.map((t) => (
-              <TxRow key={t.id} t={t} showDate={!g.date} />
+              <TxRow key={t.id} t={t} showDate={!g.date} boxed />
             ))}
-          </Card>
+          </View>
         </View>
       ))}
 

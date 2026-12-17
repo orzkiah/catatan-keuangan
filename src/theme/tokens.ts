@@ -4,26 +4,49 @@
 
 export type ColorScheme = 'light' | 'dark';
 
-/** Warna aksen tema (dipilih pengguna). Hanya warna merek yang berubah; warna semantik tetap. */
-export type Accent = 'blue' | 'pink' | 'green';
+/** Warna dasar aksen (mode terang), serasi dengan warna kartu saldo. Semua lolos kontras 4.5:1 dengan teks putih. */
+const BASE = {
+  blue: '#2D4BFF',
+  gold: '#94690F',
+  red: '#C8262C',
+  orange: '#B8520B',
+  yellow: '#8A6600',
+  green: '#047857',
+  teal: '#0F766E',
+  violet: '#8B2FE0',
+  pink: '#D6336C',
+  night: '#4F3BC9',
+  gray: '#3F4550',
+} as const;
 
-const accents = {
-  blue: {
-    light: { primary: '#2D4BFF', primaryPressed: '#1F38D6', primarySoft: '#E9EDFF', primaryDeep: '#1A2FC9', primaryTint: '#DDE3FF' },
-    dark: { primary: '#5B74FF', primaryPressed: '#4760F0', primarySoft: '#1C2550', primaryDeep: '#1A2FC9', primaryTint: '#2A3570' },
-  },
-  pink: {
-    light: { primary: '#D6336C', primaryPressed: '#B82A5C', primarySoft: '#FDE8EF', primaryDeep: '#A8234F', primaryTint: '#F9D3E0' },
-    dark: { primary: '#E0457B', primaryPressed: '#C93768', primarySoft: '#3A1A28', primaryDeep: '#A8234F', primaryTint: '#5A2238' },
-  },
-  green: {
-    light: { primary: '#047857', primaryPressed: '#03634A', primarySoft: '#E1F5EC', primaryDeep: '#035E45', primaryTint: '#C8EDDD' },
-    dark: { primary: '#059669', primaryPressed: '#047857', primarySoft: '#12302A', primaryDeep: '#035E45', primaryTint: '#1E4A3C' },
-  },
+/** Warna aksen tema (dipilih pengguna). Hanya warna merek yang berubah; warna semantik tetap. */
+export type Accent = keyof typeof BASE;
+export const ACCENT_IDS = Object.keys(BASE) as Accent[];
+export const ACCENT_LABELS: Record<Accent, string> = {
+  blue: 'Biru', gold: 'Emas', red: 'Merah', orange: 'Oranye', yellow: 'Kuning', green: 'Hijau',
+  teal: 'Toska', violet: 'Ungu', pink: 'Merah muda', night: 'Malam', gray: 'Grafit',
 };
 
+/** Campur dua warna hex; w = bobot warna b (0..1). */
+const mix = (a: string, b: string, w: number) =>
+  '#' +
+  [1, 3, 5]
+    .map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - w) + parseInt(b.slice(i, i + 2), 16) * w))
+    .map((n) => n.toString(16).padStart(2, '0'))
+    .join('');
+
+const DARK_BG = '#0A0F1F';
+function accentColors(accent: Accent, scheme: ColorScheme) {
+  const base = BASE[accent];
+  if (scheme === 'light') {
+    return { primary: base, primaryPressed: mix(base, '#000000', 0.15), primarySoft: mix(base, '#FFFFFF', 0.9), primaryDeep: mix(base, '#000000', 0.3), primaryTint: mix(base, '#FFFFFF', 0.8) };
+  }
+  const primary = accent === 'gray' ? '#6B7280' : mix(base, '#FFFFFF', 0.15);
+  return { primary, primaryPressed: base, primarySoft: mix(primary, DARK_BG, 0.8), primaryDeep: mix(base, '#000000', 0.3), primaryTint: mix(primary, DARK_BG, 0.65) };
+}
+
 export const lightColors = {
-  ...accents.blue.light,
+  ...accentColors('blue', 'light'),
   onPrimary: '#FFFFFF',
   // Netral abu-abu grafit: warna tema hanya untuk aksen, kartu saldo, dan grafik.
   background: '#F5F6F8',
@@ -50,7 +73,7 @@ export const lightColors = {
 export type ThemeColors = typeof lightColors;
 
 export const darkColors: ThemeColors = {
-  ...accents.blue.dark,
+  ...accentColors('blue', 'dark'),
   onPrimary: '#FFFFFF',
   background: '#0A0F1F',
   surface: '#141A2E',
@@ -74,7 +97,7 @@ export const darkColors: ThemeColors = {
 };
 
 export function themeColors(scheme: ColorScheme, accent: Accent): ThemeColors {
-  return { ...(scheme === 'dark' ? darkColors : lightColors), ...accents[accent][scheme] };
+  return { ...(scheme === 'dark' ? darkColors : lightColors), ...accentColors(accent, scheme) };
 }
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 } as const;

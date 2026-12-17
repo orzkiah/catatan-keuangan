@@ -5,6 +5,7 @@ import { CARD_THEMES, type CardThemeId } from './cardThemes';
 import {
   BREAKPOINT_DESKTOP,
   BREAKPOINT_TABLET,
+  ACCENT_IDS,
   themeColors,
   type Accent,
   type ColorScheme,
@@ -12,14 +13,24 @@ import {
 } from './tokens';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
+/** Pilihan warna tema: satu warna, atau 'card' = ikut warna kartu saldo. */
+export type AccentChoice = Accent | 'card';
+
+/** Warna tema yang paling serasi untuk tiap kartu saldo. */
+export function accentForCard(card: CardThemeId): Accent {
+  const map: Partial<Record<CardThemeId, Accent>> = { aqua: 'teal', white: 'blue', black: 'gray' };
+  return map[card] ?? (card as Accent);
+}
 
 type ThemeContextValue = {
   mode: ThemeMode;
   scheme: ColorScheme;
   colors: ThemeColors;
   setMode: (mode: ThemeMode) => void;
+  /** Warna tema yang sedang dipakai (sudah diterjemahkan dari 'card'). */
   accent: Accent;
-  setAccent: (accent: Accent) => void;
+  accentChoice: AccentChoice;
+  setAccent: (accent: AccentChoice) => void;
   cardTheme: CardThemeId;
   setCardTheme: (t: CardThemeId) => void;
 };
@@ -32,7 +43,7 @@ const CARD_KEY = 'monex.cardTheme';
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
   const [mode, setModeState] = useState<ThemeMode>('system');
-  const [accent, setAccentState] = useState<Accent>('blue');
+  const [accent, setAccentState] = useState<AccentChoice>('blue');
   const [cardTheme, setCardState] = useState<CardThemeId>('gold');
 
   useEffect(() => {
@@ -40,7 +51,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       if (v === 'light' || v === 'dark' || v === 'system') setModeState(v);
     });
     storage.get(ACCENT_KEY).then((v) => {
-      if (v === 'blue' || v === 'pink' || v === 'green') setAccentState(v);
+      if (v === 'card' || ACCENT_IDS.includes(v as Accent)) setAccentState(v as AccentChoice);
     });
     storage.get(CARD_KEY).then((v) => {
       if (v && v in CARD_THEMES) setCardState(v as CardThemeId);
@@ -49,15 +60,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<ThemeContextValue>(() => {
     const scheme: ColorScheme = mode === 'system' ? (system === 'dark' ? 'dark' : 'light') : mode;
+    const resolved = accent === 'card' ? accentForCard(cardTheme) : accent;
     return {
       mode,
       scheme,
-      colors: themeColors(scheme, accent),
+      colors: themeColors(scheme, resolved),
       setMode: (m) => {
         setModeState(m);
         void storage.set(STORAGE_KEY, m);
       },
-      accent,
+      accent: resolved,
+      accentChoice: accent,
       setAccent: (a) => {
         setAccentState(a);
         void storage.set(ACCENT_KEY, a);

@@ -13,6 +13,7 @@ import { BalanceTrend } from '@/features/dashboard/BalanceTrend';
 import { budgetColor } from '@/features/budgets/colors';
 import { BudgetChart } from '@/features/dashboard/BudgetChart';
 import { HeroCards } from '@/features/dashboard/HeroCards';
+import { QuickMenu } from '@/features/dashboard/QuickMenu';
 import { useNotifications } from '@/features/data';
 import { PeriodPicker } from '@/features/shared/PeriodPicker';
 import { TxRow } from '@/features/transactions/TxRow';
@@ -123,6 +124,9 @@ function DashboardBody({ d, isDesktop, periodRow }: { d: Dashboard; isDesktop: b
       <Animated.View entering={FadeInDown.duration(450)} style={[styles.row, { marginBottom: spacing.xxl }]}>
         <HeroCards d={d} isPhone={!isDesktop} />
       </Animated.View>
+      <Animated.View entering={FadeInDown.duration(450).delay(80)} style={{ marginBottom: spacing.xxl }}>
+        <QuickMenu />
+      </Animated.View>
       {periodRow}
       <View style={{ height: spacing.md }} />
 
@@ -225,11 +229,11 @@ function DashboardBody({ d, isDesktop, periodRow }: { d: Dashboard; isDesktop: b
       {!isEmpty ? (
         <>
           <SectionHeader title="Transaksi terbaru" action={<Button title="Lihat semua" variant="ghost" size="sm" onPress={() => router.navigate('/transactions')} />} />
-          <Card padded={false} style={{ padding: spacing.sm }}>
+          <View style={{ gap: spacing.sm }}>
             {d.recent.map((t) => (
-              <TxRow key={t.id} t={t} />
+              <TxRow key={t.id} t={t} boxed />
             ))}
-          </Card>
+          </View>
         </>
       ) : null}
     </View>

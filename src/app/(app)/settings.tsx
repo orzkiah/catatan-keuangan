@@ -1,6 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
-import { Banknote, CalendarDays, Check, Bell, DatabaseBackup, FileSpreadsheet, LogOut, MonitorSmartphone, RotateCcw, Shapes, Smartphone, Trash2, Upload } from 'lucide-react-native';
+import { Banknote, CalendarDays, Check, Bell, CreditCard, DatabaseBackup, FileSpreadsheet, LogOut, MonitorSmartphone, RotateCcw, Shapes, Smartphone, Trash2, Upload } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -14,8 +14,8 @@ import { downloadFromApi, readPickedText } from '@/lib/files';
 import { clearCache, invalidateAll, useQuery } from '@/lib/query';
 import type { User } from '@/lib/types';
 import { CARD_THEME_IDS, CARD_THEMES } from '@/theme/cardThemes';
-import { useTheme, type ThemeMode } from '@/theme/ThemeProvider';
-import { spacing } from '@/theme/tokens';
+import { accentForCard, useTheme, type AccentChoice, type ThemeMode } from '@/theme/ThemeProvider';
+import { ACCENT_IDS, ACCENT_LABELS, spacing, themeColors } from '@/theme/tokens';
 
 type SessionItem = { id: string; device: string; lastActiveAt: string; expiresAt: string; current: boolean };
 type BackupSummary = { exportedAt?: string; counts?: Record<string, number> };
@@ -23,7 +23,7 @@ type Pending = { name: string; backup: unknown; summary: BackupSummary };
 
 export default function SettingsScreen() {
   const { user, api, fetchRaw, setUser, logout, hideAmounts, toggleHideAmounts } = useAuth();
-  const { mode, setMode, colors, accent, setAccent, cardTheme, setCardTheme } = useTheme();
+  const { mode, setMode, colors, accentChoice, setAccent, cardTheme, setCardTheme } = useTheme();
   const confirm = useConfirm();
   const toast = useToast();
   const [prefsOpen, setPrefsOpen] = useState(false);
@@ -174,19 +174,6 @@ export default function SettingsScreen() {
             { value: 'dark', label: 'Gelap' },
           ]}
         />
-        <Text weight="600" style={{ marginTop: spacing.md }}>
-          Warna tema
-        </Text>
-        <Segmented
-          value={accent}
-          onChange={setAccent}
-          options={[
-            { value: 'blue', label: 'Biru' },
-            { value: 'pink', label: 'Pink' },
-            { value: 'green', label: 'Hijau' },
-          ]}
-          testID="settings-accent"
-        />
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, marginTop: spacing.md }}>
           <Text weight="600">Warna kartu saldo</Text>
           <Text variant="caption" color="textMuted">
@@ -223,6 +210,39 @@ export default function SettingsScreen() {
                       <Check size={14} color={t.ink} strokeWidth={3} />
                     </View>
                   ) : null}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, marginTop: spacing.md }}>
+          <Text weight="600">Warna tema</Text>
+          <Text variant="caption" color="textMuted">
+            {accentChoice === 'card' ? 'Ikuti kartu saldo' : ACCENT_LABELS[accentChoice]}
+          </Text>
+        </View>
+        <View style={styles.cards} accessibilityRole="radiogroup" testID="settings-accent">
+          {(['card', ...ACCENT_IDS] as AccentChoice[]).map((id) => {
+            const on = id === accentChoice;
+            const fill = themeColors('light', id === 'card' ? accentForCard(cardTheme) : id).primary;
+            return (
+              <Pressable
+                key={id}
+                accessibilityRole="radio"
+                aria-checked={on}
+                accessibilityLabel={id === 'card' ? 'Warna tema ikuti kartu saldo' : `Warna tema ${ACCENT_LABELS[id]}`}
+                onPress={() => setAccent(id)}
+                style={styles.cardOpt}
+                testID={`accent-${id}`}
+              >
+                <View style={[styles.swatch, styles.dot, { borderColor: on ? colors.text : 'transparent' }]}>
+                  <View style={[styles.dotFill, { backgroundColor: fill }]}>
+                    {on ? (
+                      <Check size={16} color="#FFFFFF" strokeWidth={3} />
+                    ) : id === 'card' ? (
+                      <CreditCard size={16} color="#FFFFFF" />
+                    ) : null}
+                  </View>
                 </View>
               </Pressable>
             );
@@ -353,6 +373,8 @@ const styles = StyleSheet.create({
   cards: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.sm },
   cardOpt: { width: `${100 / 7}%`, alignItems: 'center' },
   swatch: { width: 40, height: 40, borderRadius: 12, borderWidth: 2, padding: 2 },
+  dot: { borderRadius: 20 },
+  dotFill: { flex: 1, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   check: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   group: { marginTop: spacing.xl, marginBottom: spacing.sm, marginLeft: spacing.xs, letterSpacing: 0.6, textTransform: 'uppercase' },
   groupLabel: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xs },

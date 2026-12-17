@@ -8,7 +8,7 @@ import { validateEmail, validatePassword } from '@/features/auth/validation';
 import { errorMessage, useAuth } from '@/lib/auth';
 import type { User } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
-import { spacing } from '@/theme/tokens';
+import { radius, spacing } from '@/theme/tokens';
 
 export function MenuRow({
   icon: Icon,
@@ -18,6 +18,7 @@ export function MenuRow({
   onPress,
   danger,
   testID,
+  boxed,
 }: {
   icon: LucideIcon;
   label: string;
@@ -26,6 +27,8 @@ export function MenuRow({
   onPress: () => void;
   danger?: boolean;
   testID?: string;
+  /** Tiap menu jadi kartu sendiri dengan jarak antar-baris. */
+  boxed?: boolean;
 }) {
   const { colors } = useTheme();
   return (
@@ -34,7 +37,11 @@ export function MenuRow({
       accessibilityLabel={[label, value].filter(Boolean).join(': ')}
       testID={testID}
       onPress={onPress}
-      style={({ pressed, hovered }) => [styles.row, { backgroundColor: pressed || hovered ? colors.surfaceAlt : 'transparent' }]}
+      style={({ pressed, hovered }) => [
+        styles.row,
+        boxed && [styles.boxed, { borderColor: colors.border }],
+        { backgroundColor: pressed || hovered ? colors.surfaceAlt : boxed ? colors.surface : 'transparent' },
+      ]}
     >
       <View style={[styles.rowIcon, { backgroundColor: danger ? colors.expenseSoft : colors.primarySoft }]}>
         <Icon size={18} color={danger ? colors.expense : colors.primary} />
@@ -204,5 +211,6 @@ export function ConfirmPasswordSheet({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, minHeight: 56 },
+  boxed: { borderWidth: 1, borderRadius: radius.lg, paddingVertical: spacing.sm, minHeight: 64 },
   rowIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });
