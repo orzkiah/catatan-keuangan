@@ -1,5 +1,6 @@
 import { Redirect, Stack } from 'expo-router';
 import { Platform, View } from 'react-native';
+import { AutoCaptureSync } from '@/features/autocapture/store';
 import { AppLockGate } from '@/features/lock/AppLock';
 import { OfflineBanner } from '@/features/shell/OfflineBanner';
 import { Sidebar } from '@/features/shell/Sidebar';
@@ -47,6 +48,7 @@ export default function AppLayout() {
           <Stack.Screen name="note/[id]" />
         </Stack>
       </View>
+      <AutoCaptureSync />
       <OfflineBanner />
       <AppLockGate />
     </View>

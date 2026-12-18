@@ -12,6 +12,7 @@ import { uploadFile } from '@/lib/files';
 import { ocrSupported, scanReceipt, type ScanResult } from '@/lib/ocr';
 import { syncLocalNotifications } from '@/lib/localNotifications';
 import { enqueue, isNetworkError } from '@/lib/offline';
+import { resolveDetected } from '@/features/autocapture/store';
 import { FavoriteChips, readLastPick, saveLastPick, useFavorites } from '@/features/transactions/quickEntry';
 import { PAYMENT_METHOD_LABEL, type PaymentMethod, type Transaction, type TxStatus } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -36,7 +37,8 @@ type FormState = {
 };
 
 export default function TransactionForm() {
-  const params = useLocalSearchParams<{ id?: string; date?: string; type?: string }>();
+  // amount/name/time/accountId/detected: dikirim dari layar Transaksi terdeteksi (notifikasi bank/e-wallet).
+  const params = useLocalSearchParams<{ id?: string; date?: string; type?: string; amount?: string; name?: string; time?: string; accountId?: string; detected?: string }>();
   const editId = params.id;
   const api = useApi();
   const { user } = useAuth();
@@ -48,12 +50,12 @@ export default function TransactionForm() {
 
   const [form, setForm] = useState<FormState>({
     type: params.type === 'INCOME' || params.type === 'TRANSFER' ? params.type : 'EXPENSE',
-    name: '',
-    amount: null,
+    name: params.name ?? '',
+    amount: Number(params.amount) > 0 ? Number(params.amount) : null,
     // Tanggal otomatis terisi dari kalender/daftar bila dikirim lewat parameter
     date: params.date && isValidISODate(params.date) ? params.date : todayJakarta(),
-    time: nowTimeJakarta(),
-    accountId: null,
+    time: params.time && isValidTime(params.time) ? params.time : nowTimeJakarta(),
+    accountId: params.accountId || null,
     toAccountId: null,
     categoryId: null,
     subcategoryId: null,
@@ -205,6 +207,7 @@ export default function TransactionForm() {
       refreshFinance();
       // Pengingat harian hari ini tidak perlu muncul lagi setelah ada transaksi.
       void syncLocalNotifications(api).catch(() => undefined);
+      if (params.detected) void resolveDetected(params.detected);
       toast(editId ? 'Transaksi diperbarui' : 'Transaksi tersimpan');
       if (addAnother) {
         requestId.current = Crypto.randomUUID();
@@ -214,6 +217,7 @@ export default function TransactionForm() {
       // Tanpa sinyal: transaksi baru disimpan di HP dan dikirim otomatis saat online (edit tetap butuh koneksi).
       if (!editId && isNetworkError(e)) {
         await enqueue({ id: requestId.current, path: '/transactions', body, label: body.name, owner: user?.id ?? '' });
+        if (params.detected) void resolveDetected(params.detected);
         toast('Tanpa sinyal — transaksi disimpan di HP dan dikirim otomatis saat online.', 'info');
         if (addAnother) {
           requestId.current = Crypto.randomUUID();

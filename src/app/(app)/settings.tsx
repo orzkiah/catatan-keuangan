@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Banknote, CalendarDays, Check, Bell, CreditCard, DatabaseBackup, FileSpreadsheet, LogOut, MonitorSmartphone, RotateCcw, Shapes, Smartphone, Trash2, Upload } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { AutoCaptureSetting } from '@/features/autocapture/ui';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { DATE_FORMATS, formatDMY, todayJakarta } from '@shared/dates';
 import { CURRENCIES } from '@shared/money';
@@ -260,6 +261,8 @@ export default function SettingsScreen() {
           })}
         </View>
       </Card>
+
+      <AutoCaptureSetting title={<Group title="Catat otomatis" />} />
 
       <Group title="Privasi" />
       <Card style={{ gap: spacing.sm }}>

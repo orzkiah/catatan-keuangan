@@ -14,6 +14,7 @@ import { budgetColor } from '@/features/budgets/colors';
 import { BudgetChart } from '@/features/dashboard/BudgetChart';
 import { HeroCards } from '@/features/dashboard/HeroCards';
 import { QuickMenu } from '@/features/dashboard/QuickMenu';
+import { DetectedBanner } from '@/features/autocapture/ui';
 import { InsightCard } from '@/features/dashboard/InsightCard';
 import { updateWidget } from '@/features/widget';
 import { hasPin } from '@/lib/pin';
@@ -141,6 +142,7 @@ function DashboardBody({ d, isDesktop, periodRow }: { d: Dashboard; isDesktop: b
       <Animated.View entering={FadeInDown.duration(450).delay(80)} style={{ marginBottom: spacing.xxl }}>
         <QuickMenu />
       </Animated.View>
+      <DetectedBanner />
       {periodRow}
       <View style={{ height: spacing.md }} />
       <InsightCard items={d.insights ?? []} />
