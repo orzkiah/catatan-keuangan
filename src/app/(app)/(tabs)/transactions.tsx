@@ -10,6 +10,7 @@ import { IoSheet } from '@/features/transactions/IoSheet';
 import { TxRow } from '@/features/transactions/TxRow';
 import { useApi } from '@/lib/auth';
 import { qs, useQuery } from '@/lib/query';
+import { DetectedBanner } from '@/features/autocapture/ui';
 import type { Transaction, TransactionList, TxStatus } from '@/lib/types';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
 import { fonts, fontSize, radius, spacing } from '@/theme/tokens';
@@ -91,6 +92,7 @@ export default function TransactionsScreen() {
         </View>
       }
     >
+      <DetectedBanner />
       <View style={styles.searchRow}>
         <View style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Search size={18} color={colors.textFaint} />

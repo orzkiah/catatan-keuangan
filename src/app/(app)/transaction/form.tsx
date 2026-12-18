@@ -12,7 +12,7 @@ import { uploadFile } from '@/lib/files';
 import { ocrSupported, scanReceipt, type ScanResult } from '@/lib/ocr';
 import { syncLocalNotifications } from '@/lib/localNotifications';
 import { enqueue, isNetworkError } from '@/lib/offline';
-import { resolveDetected } from '@/features/autocapture/store';
+import { resolveDetected, saveRule } from '@/features/autocapture/store';
 import { FavoriteChips, readLastPick, saveLastPick, useFavorites } from '@/features/transactions/quickEntry';
 import { PAYMENT_METHOD_LABEL, type PaymentMethod, type Transaction, type TxStatus } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -38,7 +38,20 @@ type FormState = {
 
 export default function TransactionForm() {
   // amount/name/time/accountId/detected: dikirim dari layar Transaksi terdeteksi (notifikasi bank/e-wallet).
-  const params = useLocalSearchParams<{ id?: string; date?: string; type?: string; amount?: string; name?: string; time?: string; accountId?: string; detected?: string }>();
+  const params = useLocalSearchParams<{
+    id?: string;
+    date?: string;
+    type?: string;
+    amount?: string;
+    name?: string;
+    time?: string;
+    accountId?: string;
+    toAccountId?: string;
+    categoryId?: string;
+    subcategoryId?: string;
+    ruleKey?: string;
+    detected?: string;
+  }>();
   const editId = params.id;
   const api = useApi();
   const { user } = useAuth();
@@ -56,9 +69,9 @@ export default function TransactionForm() {
     date: params.date && isValidISODate(params.date) ? params.date : todayJakarta(),
     time: params.time && isValidTime(params.time) ? params.time : nowTimeJakarta(),
     accountId: params.accountId || null,
-    toAccountId: null,
-    categoryId: null,
-    subcategoryId: null,
+    toAccountId: params.toAccountId || null,
+    categoryId: params.categoryId || null,
+    subcategoryId: params.subcategoryId || null,
     paymentMethod: null,
     status: 'COMPLETED',
     note: '',
@@ -208,6 +221,8 @@ export default function TransactionForm() {
       // Pengingat harian hari ini tidak perlu muncul lagi setelah ada transaksi.
       void syncLocalNotifications(api).catch(() => undefined);
       if (params.detected) void resolveDetected(params.detected);
+      // Ingat nama & kategori pilihan pengguna untuk penerima yang sama berikutnya.
+      if (params.ruleKey && form.type !== 'TRANSFER') void saveRule(params.ruleKey, { name: body.name, categoryId: form.categoryId, subcategoryId: form.subcategoryId });
       toast(editId ? 'Transaksi diperbarui' : 'Transaksi tersimpan');
       if (addAnother) {
         requestId.current = Crypto.randomUUID();

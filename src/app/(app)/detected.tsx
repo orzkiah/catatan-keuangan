@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { BellRing, Check, X } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
-import { brandForPackage } from '@shared/bankNotif';
+import { brandForPackage, guessCategory } from '@shared/bankNotif';
 import { formatRupiah } from '@shared/money';
 import { Button, Card, EmptyState, Screen, Text } from '@/components';
 import { brandForAccount, BRANDS, BrandLogo } from '@/features/accounts/brands';
-import { autoCaptureEnabled, autoCaptureSupported, openAutoCaptureSettings, resolveDetected, useDetected, useDetectedLog, type Detected } from '@/features/autocapture/store';
-import { useAccounts } from '@/features/data';
+import { autoCaptureEnabled, autoCaptureSupported, openAutoCaptureSettings, resolveDetected, ruleFor, ruleKeyOf, useDetected, useDetectedLog, type Detected } from '@/features/autocapture/store';
+import { useAccounts, useCategories } from '@/features/data';
+import type { Account, Category } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 
@@ -15,13 +16,26 @@ export default function DetectedScreen() {
   const log = useDetectedLog();
   const enabled = autoCaptureEnabled();
   const accounts = useAccounts();
+  const categories = useCategories();
   const { colors } = useTheme();
 
   const record = (d: Detected) => {
-    const account = d.brand ? accounts.data?.items.find((a) => brandForAccount(a)?.key === d.brand) : undefined;
+    const x = draftOf(d, accounts.data?.items ?? [], categories.data?.items ?? []);
     router.push({
       pathname: '/transaction/form',
-      params: { type: d.type, amount: String(d.amount), name: d.counterpart ?? '', date: d.date, time: d.time, accountId: account?.id ?? '', detected: d.id },
+      params: {
+        type: x.type,
+        amount: String(d.amount),
+        name: x.name,
+        date: d.date,
+        time: d.time,
+        accountId: x.accountId ?? '',
+        toAccountId: x.toAccountId ?? '',
+        categoryId: x.categoryId ?? '',
+        subcategoryId: x.subcategoryId ?? '',
+        ruleKey: x.type === 'TRANSFER' ? '' : ruleKeyOf(d),
+        detected: d.id,
+      },
     });
   };
 
@@ -43,21 +57,24 @@ export default function DetectedScreen() {
       <View style={{ gap: spacing.sm }}>
         {items.map((d) => {
           const brand = BRANDS.find((b) => b.key === d.brand);
-          const income = d.type === 'INCOME';
+          const x = draftOf(d, accounts.data?.items ?? [], categories.data?.items ?? []);
+          const income = x.type === 'INCOME';
+          const tone = x.type === 'TRANSFER' ? colors.transfer : income ? colors.income : colors.expense;
+          const catName = categories.data?.items.find((c) => c.id === x.categoryId)?.name;
           return (
             <Card key={d.id} style={{ gap: spacing.md }}>
               <View style={styles.top}>
                 <View style={[styles.logo, { backgroundColor: colors.surfaceAlt }]}>{brand ? <BrandLogo brand={brand} size={16} /> : <BellRing size={18} color={colors.textMuted} />}</View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text weight="600" numberOfLines={1}>
-                    {d.counterpart ?? (income ? 'Uang masuk' : 'Pengeluaran')}
+                    {x.name}
                   </Text>
                   <Text variant="caption" color="textMuted" numberOfLines={1}>
-                    {brand?.name ?? 'Notifikasi'} · {d.time}
+                    {x.type === 'TRANSFER' ? 'Transfer antar-akun' : (catName ?? 'Pilih kategori')} · {d.time}
                   </Text>
                 </View>
-                <Text weight="600" style={{ color: income ? colors.income : colors.expense, fontVariant: ['tabular-nums'] }}>
-                  {income ? '+' : '−'}
+                <Text weight="600" style={{ color: tone, fontVariant: ['tabular-nums'] }}>
+                  {x.type === 'TRANSFER' ? '' : income ? '+' : '−'}
                   {formatRupiah(d.amount)}
                 </Text>
               </View>
@@ -99,6 +116,28 @@ export default function DetectedScreen() {
       ) : null}
     </Screen>
   );
+}
+
+type Draft = { type: 'INCOME' | 'EXPENSE' | 'TRANSFER'; name: string; accountId?: string; toAccountId?: string; categoryId?: string; subcategoryId?: string | null };
+
+/**
+ * Draf dari notifikasi: transfer bila kedua sisi adalah akun milik pengguna (mis. DANA → BCA),
+ * nama & kategori dari pilihan sebelumnya untuk penerima yang sama, lalu tebakan kata kunci.
+ */
+function draftOf(d: Detected, accounts: Account[], cats: Category[]): Draft {
+  const acc = (key: string | null) => (key ? accounts.find((a) => brandForAccount(a)?.key === key) : undefined);
+  const nameOf = (key: string | null) => BRANDS.find((b) => b.key === key)?.name ?? 'akun lain';
+  const main = acc(d.brand);
+  const other = acc(d.otherBrand);
+  if (d.otherBrand && main && other) {
+    const out = d.type === 'EXPENSE';
+    return { type: 'TRANSFER', name: `Transfer ${nameOf(out ? d.brand : d.otherBrand)} ke ${nameOf(out ? d.otherBrand : d.brand)}`, accountId: (out ? main : other).id, toAccountId: (out ? other : main).id };
+  }
+  const rule = ruleFor(ruleKeyOf(d));
+  const guess = rule?.categoryId ? { categoryId: rule.categoryId, subcategoryId: rule.subcategoryId } : guessCategory(d, cats);
+  const hint = d.hint && !/^transfer/i.test(d.hint) ? d.hint : null;
+  const fallback = d.type === 'INCOME' ? `Uang masuk ${nameOf(d.brand)}` : `Pengeluaran ${nameOf(d.brand)}`;
+  return { type: d.type, name: rule?.name || d.counterpart || hint || fallback, accountId: main?.id, categoryId: guess?.categoryId, subcategoryId: guess?.subcategoryId };
 }
 
 const styles = StyleSheet.create({
