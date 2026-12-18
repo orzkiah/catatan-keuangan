@@ -39,12 +39,12 @@ export type NotifGuess = { brand: string | null; type: 'INCOME' | 'EXPENSE'; amo
 
 // Promosi, OTP, dan pengingat tagihan juga memuat "Rp" tapi bukan transaksi.
 const NOT_TX = /\b(promo|diskon|voucher|kupon|dapatkan|raih|yuk|ayo|hingga|s\.?d\.?|otp|kode verifikasi|jangan berikan|jatuh tempo|tagihan (?:kamu|anda) (?:akan|sebesar)|segera bayar|menunggu pembayaran|gagal|dibatalkan|ditolak)\b/i;
-const TX = /\b(berhasil|sukses|diterima|masuk|keluar|debit|kredit|db|cr|pembayaran|bayar|membayar|transfer|top ?up|isi saldo|tarik|terima|menerima|mengirim|kirim|dikirim|transaksi|pembelian|qris|refund|cashback)\b/i;
+const TX = /\b(pengeluaran|pemasukan|berhasil|sukses|diterima|masuk|keluar|debit|kredit|db|cr|pembayaran|bayar|membayar|transfer|top ?up|isi saldo|tarik|terima|menerima|mengirim|kirim|dikirim|transaksi|pembelian|qris|refund|cashback)\b/i;
 const INCOME = /\b(diterima|masuk|menerima|terima|kredit|cr|refund|pengembalian|cashback|top ?up (?:saldo )?berhasil|isi saldo berhasil|dari)\b/i;
 const EXPENSE = /\b(pembayaran|bayar|membayar|dibayar|pembelian|beli|ke|kepada|mengirim|kirim|dikirim|debit|db|tarik tunai|keluar|terpotong|qris)\b/i;
 // Kata kerja keluar yang lebih kuat dari "dari" (mis. "Pembayaran dari rekening ... ke Toko A").
-const STRONG_EXPENSE = /\b(pembayaran|membayar|pembelian|transfer ke|kirim ke|dikirim ke|tarik tunai|debit|db)\b/i;
-const STRONG_INCOME = /\b(diterima|masuk|menerima|kredit|cr|refund)\b/i;
+const STRONG_EXPENSE = /\b(pengeluaran|pembayaran|membayar|pembelian|transfer ke|kirim ke|dikirim ke|tarik tunai|debit|db)\b/i;
+const STRONG_INCOME = /\b(pemasukan|diterima|masuk|menerima|kredit|cr|refund)\b/i;
 
 const AMOUNT = /(?:rp\.?|idr)\s*(\d[\d.,]*)/gi;
 
@@ -60,7 +60,7 @@ function firstAmount(s: string): number | null {
 
 function counterpartOf(s: string, type: NotifGuess['type']): string | null {
   const word = type === 'INCOME' ? '(?:dari|from)' : '(?:ke|kepada|di|to|at|untuk)';
-  const m = new RegExp(`\\b${word}\\s+(?!rekening\\b|saldo\\b|akun\\b)([A-Za-z0-9&'*][^,.\\n]{1,40}?)(?=\\s+(?:berhasil|sebesar|senilai|sejumlah|pada|tgl|tanggal|telah|sukses|via|dengan|rp)\\b|\\s*[,.\\n!]|\\s+rp|$)`, 'i').exec(s);
+  const m = new RegExp(`\\b${word}\\s+(?!rekening\\b|saldo\\b|akun\\b|kategori\\b)([A-Za-z0-9&'*][^,.\\n]{1,40}?)(?=\\s+(?:berhasil|sebesar|senilai|sejumlah|pada|tgl|tanggal|telah|sukses|via|dengan|rp)\\b|\\s*[,.\\n!]|\\s+rp|$)`, 'i').exec(s);
   const name = m?.[1]?.replace(/\s*(?:rp|idr)\s*[\d.,]+.*$/i, '').trim();
   return name && !/^\d+$/.test(name) ? name.slice(0, 40) : null;
 }
