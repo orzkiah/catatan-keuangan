@@ -16,6 +16,12 @@ const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 const save = () => writeJSON(FILE, items);
 
+/** Diagnosa: notifikasi bank/e-wallet terakhir yang sampai ke Rupialog dan hasil bacanya. */
+export type LogEntry = { pkg: string; title: string; text: string; at: number; result: 'saved' | 'skipped' | 'dupe' };
+const LOG_FILE = 'detected-log';
+let log: LogEntry[] = [];
+const logListeners = new Set<() => void>();
+
 /** Modul native ada (APK baru di Android)? */
 export const autoCaptureSupported = !!reader;
 
@@ -35,25 +41,39 @@ export function openAutoCaptureSettings() {
 export async function syncDetected() {
   if (!loaded) {
     items = (await readJSON<Detected[]>(FILE)) ?? [];
+    log = (await readJSON<LogEntry[]>(LOG_FILE)) ?? [];
     loaded = true;
     emit();
   }
-  if (!reader || !autoCaptureEnabled()) return;
+  if (!reader) return;
+  try {
+    // Selalu kirim daftar aplikasi: layanan hanya menyimpan notifikasi dari aplikasi di daftar ini.
+    reader.setWatch(WATCH_PREFIXES);
+  } catch {
+    return;
+  }
+  if (!autoCaptureEnabled()) return;
   let raw: RawNotif[] = [];
   try {
-    reader.setWatch(WATCH_PREFIXES);
     raw = JSON.parse(reader.takePending()) as RawNotif[];
   } catch {
     return;
   }
   const fresh: Detected[] = [];
+  const entries: LogEntry[] = [];
   for (const n of raw) {
     const g = parseBankNotif(n);
-    if (!g) continue;
-    const id = `${n.pkg}:${n.at}:${g.amount}`;
-    if (items.some((i) => i.id === id) || fresh.some((i) => i.id === id)) continue;
+    const id = g ? `${n.pkg}:${n.at}:${g.amount}` : '';
+    const dupe = !!g && (items.some((i) => i.id === id) || fresh.some((i) => i.id === id));
+    entries.push({ pkg: n.pkg, title: n.title, text: n.text.slice(0, 300), at: n.at, result: !g ? 'skipped' : dupe ? 'dupe' : 'saved' });
+    if (!g || dupe) continue;
     const d = new Date(n.at || Date.now());
     fresh.push({ ...g, id, pkg: n.pkg, at: n.at, date: todayJakarta(d), time: nowTimeJakarta(d), raw: `${n.title} — ${n.text}`.slice(0, 300) });
+  }
+  if (entries.length) {
+    log = [...entries.reverse(), ...log].slice(0, 20);
+    await writeJSON(LOG_FILE, log);
+    logListeners.forEach((l) => l());
   }
   if (!fresh.length) return;
   items = [...fresh.reverse(), ...items].slice(0, MAX);
@@ -76,6 +96,16 @@ export function useDetected(): Detected[] {
       return () => listeners.delete(l);
     },
     () => items,
+  );
+}
+
+export function useDetectedLog(): LogEntry[] {
+  return useSyncExternalStore(
+    (l) => {
+      logListeners.add(l);
+      return () => logListeners.delete(l);
+    },
+    () => log,
   );
 }
 
