@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { formatWithDay, type ISODate } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
-import { Badge, Button, Card, DateField, EmptyState, ErrorState, HideAmountsButton, IconButton, Loading, Screen, Segmented, Select, Sheet, Text } from '@/components';
+import { Badge, Button, Card, DateRangeCalendar, EmptyState, ErrorState, FieldLabel, HideAmountsButton, IconButton, Loading, Screen, Segmented, Select, Sheet, Text } from '@/components';
 import { accountOptions, categoryOptions, useAccounts, useCategories } from '@/features/data';
 import { IoSheet } from '@/features/transactions/IoSheet';
 import { TxRow } from '@/features/transactions/TxRow';
@@ -251,13 +251,18 @@ export default function TransactionsScreen() {
             { value: 'PENDING', label: 'Tertunda' },
           ]}
         />
-        <View style={{ flexDirection: 'row', gap: spacing.md }}>
-          <View style={{ flex: 1 }}>
-            <DateField label="Dari" value={draft.from} onChange={(v) => setDraft({ ...draft, from: v })} allowClear />
+        <View style={{ marginBottom: spacing.sm }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <FieldLabel label="Rentang tanggal" />
+            {draft.from || draft.to ? (
+              <Pressable onPress={() => setDraft({ ...draft, from: null, to: null })} accessibilityRole="button" hitSlop={8}>
+                <Text variant="label" color="primary">
+                  Hapus
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
-          <View style={{ flex: 1 }}>
-            <DateField label="Sampai" value={draft.to} onChange={(v) => setDraft({ ...draft, to: v })} allowClear error={draft.from && draft.to && draft.from > draft.to ? 'Harus setelah tanggal awal' : null} />
-          </View>
+          <DateRangeCalendar from={draft.from} to={draft.to} onChange={(from, to) => setDraft({ ...draft, from, to })} />
         </View>
         <Select
           label="Urutkan"
