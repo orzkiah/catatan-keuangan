@@ -1,58 +1,90 @@
 import { Lightbulb, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react-native';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { formatRupiah } from '@shared/money';
-import { Card, Text } from '@/components';
+import { Text } from '@/components';
 import type { Insight } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
-import { spacing } from '@/theme/tokens';
+import { radius, spacing } from '@/theme/tokens';
 
-type Line = { text: string; tone: 'good' | 'bad' | 'info' };
+type Tone = 'good' | 'bad' | 'info';
+type Row = { title: string; sub: string; amount: number; note: string; tone: Tone; muted?: boolean };
 
-/** Kalimat ringkasan dari angka mentah server (nominal ikut disamarkan bila mode sembunyikan aktif). */
-function lineOf(i: Insight): Line {
+const pctText = (pct: number) => `${pct > 0 ? 'Naik' : 'Turun'} ${Math.abs(pct)}% dari lalu`;
+
+/** Satu baris ringkasan dari angka mentah server (nominal ikut disamarkan bila mode sembunyikan aktif). */
+function rowOf(i: Insight): Row {
   switch (i.kind) {
     case 'expense_total':
-      return { text: `Pengeluaran ${i.pct > 0 ? 'naik' : 'turun'} ${Math.abs(i.pct)}% dibanding periode lalu (${formatRupiah(i.previous)} → ${formatRupiah(i.current)}).`, tone: i.pct > 0 ? 'bad' : 'good' };
+      return { title: `Pengeluaran ${i.pct > 0 ? 'naik' : 'turun'}`, sub: pctText(i.pct), amount: i.current, note: `dari ${formatRupiah(i.previous)}`, tone: i.pct > 0 ? 'bad' : 'good' };
     case 'category_up':
-      return { text: `${i.category} naik ${i.pct}%: ${formatRupiah(i.current)} dari ${formatRupiah(i.previous)}.`, tone: 'bad' };
+      return { title: i.category, sub: pctText(i.pct), amount: i.current, note: `dari ${formatRupiah(i.previous)}`, tone: 'bad' };
     case 'category_new':
-      return { text: `Pengeluaran baru di ${i.category}: ${formatRupiah(i.current)} (periode lalu belum ada).`, tone: 'bad' };
+      return { title: 'Pengeluaran baru', sub: `Kategori ${i.category}`, amount: i.current, note: `Periode lalu ${formatRupiah(0)}`, tone: 'bad' };
     case 'category_down':
-      if (!i.current) return { text: `Belum ada pengeluaran ${i.category} periode ini (periode lalu ${formatRupiah(i.previous)}).`, tone: 'good' };
-      return { text: `${i.category} turun ${Math.abs(i.pct)}%: ${formatRupiah(i.current)} dari ${formatRupiah(i.previous)}.`, tone: 'good' };
+      if (!i.current) return { title: i.category, sub: 'Belum ada transaksi', amount: 0, note: `Lalu ${formatRupiah(i.previous)}`, tone: 'good', muted: true };
+      return { title: i.category, sub: pctText(i.pct), amount: i.current, note: `dari ${formatRupiah(i.previous)}`, tone: 'good' };
     case 'top_category':
-      return { text: `Terbesar: ${i.category}, ${i.share}% dari pengeluaran (${formatRupiah(i.current)}).`, tone: 'info' };
-    case 'projection':
+      return { title: i.category, sub: `Terbesar, ${i.share}% pengeluaran`, amount: i.current, note: 'Kategori teratas', tone: 'info', muted: true };
+    case 'projection': {
+      const over = !!i.income && i.projected > i.income;
       return {
-        text: `Dengan pola sekarang, pengeluaran bulan ini diperkirakan ${formatRupiah(i.projected)}${i.income ? (i.projected > i.income ? ' — melebihi pemasukan.' : ' — masih di bawah pemasukan.') : '.'}`,
-        tone: i.income && i.projected > i.income ? 'bad' : 'info',
+        title: 'Perkiraan bulan ini',
+        sub: i.income ? (over ? 'Melebihi pemasukan' : 'Di bawah pemasukan') : 'Sampai akhir bulan',
+        amount: i.projected,
+        note: over ? 'Perlu hemat' : 'Pola aman',
+        tone: over ? 'bad' : 'info',
+        muted: !over,
       };
+    }
   }
 }
 
 export function InsightCard({ items }: { items: Insight[] }) {
   const { colors } = useTheme();
   if (!items.length) return null;
-  const look: Record<Line['tone'], { Icon: LucideIcon; color: string }> = {
-    good: { Icon: TrendingDown, color: colors.income },
-    bad: { Icon: TrendingUp, color: colors.expense },
-    info: { Icon: Lightbulb, color: colors.primary },
+  const look: Record<Tone, { Icon: LucideIcon; color: string; bg: string }> = {
+    good: { Icon: TrendingDown, color: colors.income, bg: colors.incomeSoft },
+    bad: { Icon: TrendingUp, color: colors.expense, bg: colors.expenseSoft },
+    info: { Icon: Lightbulb, color: colors.transfer, bg: colors.transferSoft },
   };
   return (
-    <Card style={{ gap: spacing.md, marginBottom: spacing.lg }}>
-      <Text weight="600">Ringkasan otomatis</Text>
+    <View style={styles.list} accessibilityLabel="Ringkasan otomatis">
       {items.map((i, idx) => {
-        const l = lineOf(i);
-        const { Icon, color } = look[l.tone];
+        const r = rowOf(i);
+        const { Icon, color, bg } = look[r.tone];
         return (
-          <View key={idx} style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' }}>
-            <Icon size={16} color={color} style={{ marginTop: 3 }} />
-            <Text variant="caption" style={{ flex: 1 }}>
-              {l.text}
-            </Text>
+          <View key={idx} style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={[styles.icon, { backgroundColor: bg }]}>
+              <Icon size={18} color={color} />
+            </View>
+            <View style={styles.left}>
+              <Text weight="600" numberOfLines={1}>
+                {r.title}
+              </Text>
+              <Text variant="caption" color="textMuted" numberOfLines={1}>
+                {r.sub}
+              </Text>
+            </View>
+            <View style={styles.right}>
+              <Text weight="600" numberOfLines={1} style={styles.num}>
+                {formatRupiah(r.amount)}
+              </Text>
+              <Text variant="caption" weight="600" numberOfLines={1} style={[styles.num, { color: r.muted ? colors.textMuted : color }]}>
+                {r.note}
+              </Text>
+            </View>
           </View>
         );
       })}
-    </Card>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  list: { gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.lg },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 68, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: radius.lg, borderWidth: 1 },
+  icon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  left: { flex: 1, minWidth: 0, gap: 2 },
+  right: { alignItems: 'flex-end', gap: 2, flexShrink: 0, maxWidth: '50%' },
+  num: { fontVariant: ['tabular-nums'], textAlign: 'right' },
+});

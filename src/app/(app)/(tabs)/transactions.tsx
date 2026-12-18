@@ -298,7 +298,8 @@ function SummaryCell({ label, value, color }: { label: string; value: number; co
 const styles = StyleSheet.create({
   searchRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
   search: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.md },
-  count: { position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  // Angka di dalam batas tombol: kalau menonjol keluar, terpotong oleh kepala halaman di atasnya.
+  count: { position: 'absolute', top: 3, right: 3, minWidth: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   summary: { flexDirection: 'row', marginTop: spacing.md, paddingVertical: spacing.md, borderRadius: radius.md, borderWidth: 1 },
   dayHead: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, marginBottom: spacing.sm, paddingHorizontal: spacing.sm },
   pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.lg, marginTop: spacing.xl },
