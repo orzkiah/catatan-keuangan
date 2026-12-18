@@ -2,6 +2,7 @@
 // Setelah tambah/edit/hapus, panggil invalidate(['transactions', 'dashboard', ...]) dan semua layar
 // yang memakai kunci berawalan itu otomatis memuat ulang — dashboard, daftar, dan akun selalu sinkron.
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { readJSON, removeJSON, writeJSON } from './persist';
 
 type Entry = { data?: unknown; error?: unknown; updatedAt: number; version: number };
 
@@ -13,6 +14,46 @@ let globalVersion = 0;
 function emit() {
   globalVersion++;
   listeners.forEach((l) => l());
+}
+
+// Mode tanpa sinyal: data terakhir disimpan di HP dan ditampilkan saat aplikasi dibuka tanpa koneksi,
+// lalu dimuat ulang dari server begitu terhubung.
+const CACHE_FILE = 'cache';
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+function persistSoon() {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const out: Record<string, unknown> = {};
+    for (const [k, e] of cache) if (e.data !== undefined) out[k] = e.data;
+    void writeJSON(CACHE_FILE, out);
+  }, 1000);
+}
+
+/** Muat cache tersimpan (sekali saat aplikasi dibuka). Semua ditandai basi agar dimuat ulang bila online. */
+export async function hydrateCache() {
+  const saved = await readJSON<Record<string, unknown>>(CACHE_FILE);
+  if (!saved) return;
+  for (const [k, data] of Object.entries(saved)) if (!cache.has(k)) cache.set(k, { data, updatedAt: 0, version: -1 });
+  emit();
+}
+
+/** Status koneksi terakhir: false bila permintaan terakhir gagal karena jaringan. */
+let online = true;
+export function setOnline(v: boolean) {
+  if (online === v) return;
+  online = v;
+  emit();
+}
+export const isOnline = () => online;
+export function useOnline() {
+  useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => globalVersion,
+  );
+  return online;
 }
 
 /** Tandai kunci yang diawali salah satu prefix sebagai basi, lalu muat ulang di layar yang aktif. */
@@ -28,6 +69,7 @@ export function invalidate(prefixes: string[]) {
 
 export function clearCache() {
   cache.clear();
+  void removeJSON(CACHE_FILE);
   emit();
 }
 
@@ -60,7 +102,10 @@ export function useQuery<T>(key: string | null, fetcher: () => Promise<T>) {
     try {
       const data = await fetcherRef.current();
       cache.set(key, { data, updatedAt: Date.now(), version: 1 });
+      setOnline(true);
+      persistSoon();
     } catch (error) {
+      if ((error as { status?: number }).status === 0) setOnline(false);
       const prev = cache.get(key);
       cache.set(key, { data: prev?.data, error, updatedAt: Date.now(), version: 1 });
     } finally {

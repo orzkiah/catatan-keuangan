@@ -115,6 +115,7 @@ enum NotificationType {
   INSTALLMENT_UNPAID
   GOAL_BEHIND
   DAILY_REMINDER
+  MONTHLY_SUMMARY
 }
 
 model User {

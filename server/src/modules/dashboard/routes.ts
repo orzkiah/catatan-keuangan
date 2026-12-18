@@ -16,6 +16,7 @@ import { toDbDate } from '../../lib/serialize.ts';
 import { dailyNetChanges, incomeExpense, totalBalance } from '../../services/ledger.ts';
 import { serializeTx, txInclude } from '../transactions/service.ts';
 import { budgetStatus } from '../budgets/service.ts';
+import { periodInsights } from '../../services/insights.ts';
 
 const isoDateSchema = z.string().refine(isValidISODate, 'Tanggal tidak valid.');
 
@@ -102,6 +103,8 @@ export async function dashboardRoutes(app: FastifyInstance) {
     );
 
     // Anggaran bulan ini vs realisasi (rumus sama dengan halaman Anggaran)
+    const insights = await periodInsights(userId, q.from, q.to, today);
+
     const budgetSummary = budget.budget ? { month: budget.month, ...budget.budget } : null;
 
     const change = (now: number, before: number) => (before ? Math.round(((now - before) / before) * 1000) / 10 : null);
@@ -126,6 +129,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
       },
       charts: { monthly, categoryBreakdown, balanceTrend },
       recent: recent.map(serializeTx),
+      insights,
     };
   });
 }

@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import { AlertTriangle, BellOff, CalendarClock, CheckCheck, PencilLine, PiggyBank, Receipt, Settings2, Trash2, TrendingUp } from 'lucide-react-native';
+import { AlertTriangle, BarChart3, BellOff, CalendarClock, CheckCheck, PencilLine, PiggyBank, Receipt, Settings2, Trash2, TrendingUp } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { maskAmountsInText } from '@shared/money';
@@ -38,6 +38,8 @@ export default function NotificationsScreen() {
         return { tone: colors.expense, Icon: CalendarClock };
       case 'GOAL_BEHIND':
         return { tone: colors.saving, Icon: PiggyBank };
+      case 'MONTHLY_SUMMARY':
+        return { tone: colors.primary, Icon: BarChart3 };
       default:
         return { tone: colors.primary, Icon: PencilLine };
     }

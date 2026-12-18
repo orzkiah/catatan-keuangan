@@ -60,15 +60,24 @@ describe('login & sesi', () => {
     expect(fake.statusCode).toBe(401);
   });
 
-  it('refresh token dirotasi; token lama yang dipakai ulang mencabut semua sesi', async () => {
+  it('refresh token dirotasi; token lama boleh dipakai ulang sebentar (respons hilang), setelah itu mencabut semua sesi', async () => {
     const u = await registerUser(app);
     const r1 = await post('/auth/refresh', { refreshToken: u.refreshToken });
     expect(r1.statusCode).toBe(200);
     const newToken = r1.json().refreshToken;
     expect(newToken).not.toBe(u.refreshToken);
-    // Pakai ulang token lama → ditolak, dan token baru ikut dicabut
+    // Dalam masa tenggang (mis. HP tidak menerima respons): token lama masih diterima sekali lagi
+    expect((await post('/auth/refresh', { refreshToken: u.refreshToken })).statusCode).toBe(200);
+    // Lewat masa tenggang → dianggap dicuri: ditolak, dan token baru ikut dicabut
+    await prisma.session.updateMany({ where: { tokenHash: { not: '' }, revokedAt: { not: null } }, data: { revokedAt: new Date(Date.now() - 120_000) } });
     expect((await post('/auth/refresh', { refreshToken: u.refreshToken })).statusCode).toBe(401);
     expect((await post('/auth/refresh', { refreshToken: newToken })).statusCode).toBe(401);
+  });
+
+  it('token yang dicabut paksa (keluar semua perangkat) tidak mendapat masa tenggang', async () => {
+    const u = await registerUser(app);
+    expect((await app.inject({ method: 'POST', url: '/auth/logout-all', headers: { authorization: `Bearer ${u.token}` } })).statusCode).toBeLessThan(300);
+    expect((await post('/auth/refresh', { refreshToken: u.refreshToken })).statusCode).toBe(401);
   });
 
   it('logout mencabut refresh token', async () => {

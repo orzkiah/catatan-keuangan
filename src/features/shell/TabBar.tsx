@@ -35,16 +35,16 @@ export function TabBar({ state }: BottomTabBarProps) {
   const float = scheme === 'dark' ? undefined : '0px 8px 24px rgba(18,20,26,0.10)';
 
   return (
-    <View style={[styles.wrap, { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, spacing.md) }]} accessibilityRole="tablist">
+    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, spacing.md) }]} accessibilityRole="tablist" pointerEvents="box-none">
       <Pill items={LEFT} current={current} float={float} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Catat transaksi"
         testID="fab-add"
         onPress={() => router.push('/transaction/form')}
-        style={({ pressed }) => [styles.add, { backgroundColor: colors.surface, borderColor: colors.border, boxShadow: float, transform: [{ scale: pressed ? 0.94 : 1 }] }]}
+        style={({ pressed }) => [styles.add, { backgroundColor: pressed ? colors.primaryPressed : colors.primary, boxShadow: float, transform: [{ scale: pressed ? 0.94 : 1 }] }]}
       >
-        <Plus size={26} color={colors.primary} strokeWidth={2.4} />
+        <Plus size={26} color={colors.onPrimary} strokeWidth={2.4} />
       </Pressable>
       <Pill items={RIGHT} current={current} float={float} />
     </View>
@@ -95,10 +95,11 @@ function Pill({ items, current, float }: { items: Item[]; current: string; float
 }
 
 const styles = StyleSheet.create({
-  wrap: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingTop: spacing.sm, paddingHorizontal: spacing.lg },
+  // Melayang di atas isi layar tanpa latar; layar tab sudah menyisakan ruang bawah (Screen bottomInset).
+  wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingTop: spacing.sm, paddingHorizontal: spacing.lg },
   pill: { flex: 1, height: H, borderRadius: H / 2, borderWidth: 1, flexDirection: 'row', alignItems: 'center', padding: PAD },
   highlight: { position: 'absolute', left: PAD, top: PAD, height: H - PAD * 2 - 2, borderRadius: (H - PAD * 2 - 2) / 2 },
   tab: { flex: 1, height: H - PAD * 2 - 2, alignItems: 'center', justifyContent: 'center', gap: 2 },
   label: { fontSize: 10.5, lineHeight: 13 },
-  add: { width: H, height: H, borderRadius: H / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  add: { width: H, height: H, borderRadius: H / 2, alignItems: 'center', justifyContent: 'center' },
 });

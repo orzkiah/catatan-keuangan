@@ -2,9 +2,9 @@ import { router } from 'expo-router';
 import { Bell, PieChart, PiggyBank, Plus, Receipt, Scale, type LucideIcon } from 'lucide-react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { formatShort, formatWithDay, MONTHS_SHORT_ID, todayJakarta } from '@shared/dates';
+import { formatShort, formatWithDay, MONTHS_SHORT_ID, nowTimeJakarta, todayJakarta } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
 import { periodRange, type Period } from '@shared/periods';
 import { Button, Card, EmptyState, ErrorState, Loading, Screen, SectionHeader, Text, UserAvatar } from '@/components';
@@ -14,6 +14,9 @@ import { budgetColor } from '@/features/budgets/colors';
 import { BudgetChart } from '@/features/dashboard/BudgetChart';
 import { HeroCards } from '@/features/dashboard/HeroCards';
 import { QuickMenu } from '@/features/dashboard/QuickMenu';
+import { InsightCard } from '@/features/dashboard/InsightCard';
+import { updateWidget } from '@/features/widget';
+import { hasPin } from '@/lib/pin';
 import { useNotifications } from '@/features/data';
 import { PeriodPicker } from '@/features/shared/PeriodPicker';
 import { TxRow } from '@/features/transactions/TxRow';
@@ -29,6 +32,17 @@ export default function DashboardScreen() {
   const [period, setPeriod] = useState<Period>(() => periodRange('month', todayJakarta()));
   const key = `dashboard${qs({ from: period.from, to: period.to })}`;
   const { data, error, loading, refreshing, refetch } = useQuery(key, () => api<Dashboard>(`/dashboard${qs({ from: period.from, to: period.to })}`));
+  // Widget layar utama ikut diperbarui tiap data Beranda dimuat. Nominal disamarkan bila mode sembunyikan / kunci PIN aktif.
+  useEffect(() => {
+    if (!data) return;
+    hasPin().then((locked) =>
+      updateWidget({
+        balance: locked ? 'Rp ••••••' : formatRupiah(data.totalBalance),
+        expense: locked ? 'Rp ••••' : formatRupiah(data.thisMonth.expense),
+        updated: nowTimeJakarta(),
+      }),
+    );
+  }, [data]);
 
   const { colors } = useTheme();
   const { user } = useAuth();
@@ -129,6 +143,7 @@ function DashboardBody({ d, isDesktop, periodRow }: { d: Dashboard; isDesktop: b
       </Animated.View>
       {periodRow}
       <View style={{ height: spacing.md }} />
+      <InsightCard items={d.insights ?? []} />
 
       {isEmpty ? (
         <Card style={{ marginBottom: spacing.lg }}>

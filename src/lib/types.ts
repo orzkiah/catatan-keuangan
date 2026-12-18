@@ -111,6 +111,8 @@ export type Dashboard = {
     balanceTrend: { date: string; balance: number }[];
   };
   recent: Transaction[];
+  /** Ringkasan otomatis; bisa kosong (server lama/cache lama tidak mengirimnya). */
+  insights?: Insight[];
 };
 
 export type Mutation = {
@@ -178,7 +180,7 @@ export type BudgetStatus = {
 
 export type AppNotification = {
   id: string;
-  type: 'BUDGET_THRESHOLD' | 'BUDGET_EXCEEDED' | 'BILL_DUE' | 'INSTALLMENT_UNPAID' | 'GOAL_BEHIND' | 'DAILY_REMINDER';
+  type: 'BUDGET_THRESHOLD' | 'BUDGET_EXCEEDED' | 'BILL_DUE' | 'INSTALLMENT_UNPAID' | 'GOAL_BEHIND' | 'DAILY_REMINDER' | 'MONTHLY_SUMMARY';
   title: string;
   body: string;
   link: string | null;
@@ -371,6 +373,13 @@ export type Note = {
   updatedAt: string;
 };
 
+export type Insight =
+  | { kind: 'category_up' | 'category_down'; category: string; current: number; previous: number; pct: number }
+  | { kind: 'category_new'; category: string; current: number }
+  | { kind: 'expense_total'; current: number; previous: number; pct: number }
+  | { kind: 'projection'; projected: number; income: number }
+  | { kind: 'top_category'; category: string; current: number; share: number };
+
 export type NotificationPrefs = {
   budget: boolean;
   bills: boolean;
@@ -378,4 +387,5 @@ export type NotificationPrefs = {
   goals: boolean;
   dailyReminder: boolean;
   dailyReminderTime: string;
+  monthlySummary: boolean;
 };

@@ -77,7 +77,7 @@ describe('Jadwal notifikasi HP', () => {
     expect(items.every((n, i) => i === 0 || items[i - 1]!.at <= n.at)).toBe(true);
     const api = await u.call('GET', '/notifications/schedule');
     expect(api.statusCode).toBe(200);
-    await prisma.user.update({ where: { id: u.user.id }, data: { notificationPrefs: { dailyReminder: false, installments: false } } });
+    await prisma.user.update({ where: { id: u.user.id }, data: { notificationPrefs: { dailyReminder: false, installments: false, monthlySummary: false } } });
     expect(await upcomingSchedule(u.user.id, { today, now: '00:00' })).toEqual([]);
   });
 });

@@ -1,14 +1,18 @@
 import * as Crypto from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Clock, StickyNote, Tag as TagIcon, Trash2, X } from 'lucide-react-native';
+import { Camera, Clock, ImagePlus, ScanLine, Star, StickyNote, Tag as TagIcon, Trash2, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { isValidISODate, isValidTime, nowTimeJakarta, todayJakarta, type ISODate } from '@shared/dates';
 import { currencySymbol, formatRupiah, MAX_AMOUNT, parseRupiahInput, formatThousands } from '@shared/money';
 import { Button, Card, DateField, ErrorState, Loading, Screen, Segmented, Select, Text, TextField, useConfirm, useToast } from '@/components';
 import { accountOptions, categoryPick, categoryPickerOptions, refreshFinance, splitCategoryPick, useAccounts, useCategories } from '@/features/data';
-import { errorMessage, fieldErrors, useApi } from '@/lib/auth';
+import { errorMessage, fieldErrors, useApi, useAuth, useFetchRaw } from '@/lib/auth';
+import { uploadFile } from '@/lib/files';
+import { ocrSupported, scanReceipt, type ScanResult } from '@/lib/ocr';
 import { syncLocalNotifications } from '@/lib/localNotifications';
+import { enqueue, isNetworkError } from '@/lib/offline';
+import { FavoriteChips, readLastPick, saveLastPick, useFavorites } from '@/features/transactions/quickEntry';
 import { PAYMENT_METHOD_LABEL, type PaymentMethod, type Transaction, type TxStatus } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, radius, spacing } from '@/theme/tokens';
@@ -35,6 +39,7 @@ export default function TransactionForm() {
   const params = useLocalSearchParams<{ id?: string; date?: string; type?: string }>();
   const editId = params.id;
   const api = useApi();
+  const { user } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
   const { colors } = useTheme();
@@ -64,6 +69,66 @@ export default function TransactionForm() {
   const [loadError, setLoadError] = useState<string | null>(null);
   // Satu kunci idempotensi per form: tekan "Simpan" berkali-kali tetap hanya satu transaksi.
   const requestId = useRef(Crypto.randomUUID());
+
+  const favorites = useFavorites();
+  const fetchRaw = useFetchRaw();
+  const [receipt, setReceipt] = useState<ScanResult | null>(null);
+  const [scanning, setScanning] = useState(false);
+
+  // Foto struk → isi nominal, tanggal, dan nama toko otomatis; fotonya dilampirkan setelah transaksi tersimpan.
+  const scan = async (source: 'camera' | 'library') => {
+    setScanning(true);
+    try {
+      const r = await scanReceipt(source);
+      if (!r) return;
+      setReceipt(r);
+      setForm((f) => ({
+        ...f,
+        type: f.type === 'TRANSFER' ? 'EXPENSE' : f.type,
+        amount: r.amount ?? f.amount,
+        date: r.date ?? f.date,
+        name: f.name.trim() ? f.name : (r.merchant ?? f.name),
+      }));
+      const got = [r.amount && 'nominal', r.date && 'tanggal', r.merchant && 'nama toko'].filter(Boolean);
+      toast(got.length ? `Terbaca: ${got.join(', ')}. Periksa lagi sebelum menyimpan.` : 'Struk kurang jelas, isi manual ya. Foto tetap dilampirkan.', got.length ? 'success' : 'info');
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  // Catat lebih cepat: transaksi baru otomatis memakai akun/kategori terakhir untuk jenis yang sama.
+  useEffect(() => {
+    if (editId) return;
+    const type = form.type;
+    readLastPick(type).then((p) => {
+      if (!p) return;
+      setForm((f) =>
+        f.type !== type
+          ? f
+          : {
+              ...f,
+              accountId: f.accountId ?? p.accountId,
+              toAccountId: f.toAccountId ?? (type === 'TRANSFER' ? p.toAccountId : null),
+              categoryId: f.categoryId ?? (type === 'TRANSFER' ? null : p.categoryId),
+              subcategoryId: f.categoryId ? f.subcategoryId : type === 'TRANSFER' ? null : p.subcategoryId,
+              paymentMethod: f.paymentMethod ?? p.paymentMethod,
+            },
+      );
+    });
+  }, [form.type, editId]);
+
+  const pickOf = () => ({ accountId, toAccountId: form.toAccountId, categoryId: form.categoryId, subcategoryId: form.subcategoryId, paymentMethod: form.paymentMethod });
+
+  const addFavorite = () => {
+    if (!form.name.trim() || !form.amount || (form.type === 'TRANSFER' ? !form.toAccountId : !form.categoryId)) {
+      toast('Isi nominal, nama, dan kategori dulu, lalu simpan sebagai favorit.', 'info');
+      return;
+    }
+    favorites.add({ id: Crypto.randomUUID(), type: form.type, name: form.name.trim(), amount: form.amount, ...pickOf() });
+    toast(`"${form.name.trim()}" disimpan ke favorit.`, 'success');
+  };
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => {
     setForm((f) => ({ ...f, [k]: v }));
@@ -130,9 +195,13 @@ export default function TransactionForm() {
       subcategoryId: form.type === 'TRANSFER' ? null : form.subcategoryId,
       clientRequestId: editId ? undefined : requestId.current,
     };
+    if (!editId) void saveLastPick(form.type, pickOf());
     try {
       if (editId) await api(`/transactions/${editId}`, { method: 'PUT', body });
-      else await api('/transactions', { method: 'POST', body });
+      else {
+        const res = await api<{ transaction: Transaction }>('/transactions', { method: 'POST', body });
+        if (receipt) await uploadFile(fetchRaw, `/transactions/${res.transaction.id}/attachments`, receipt).catch(() => toast('Transaksi tersimpan, tapi foto struk gagal dilampirkan.', 'error'));
+      }
       refreshFinance();
       // Pengingat harian hari ini tidak perlu muncul lagi setelah ada transaksi.
       void syncLocalNotifications(api).catch(() => undefined);
@@ -142,6 +211,16 @@ export default function TransactionForm() {
         setForm((f) => ({ ...f, name: '', amount: null, note: '', tags: [], time: nowTimeJakarta() }));
       } else close();
     } catch (e) {
+      // Tanpa sinyal: transaksi baru disimpan di HP dan dikirim otomatis saat online (edit tetap butuh koneksi).
+      if (!editId && isNetworkError(e)) {
+        await enqueue({ id: requestId.current, path: '/transactions', body, label: body.name, owner: user?.id ?? '' });
+        toast('Tanpa sinyal — transaksi disimpan di HP dan dikirim otomatis saat online.', 'info');
+        if (addAnother) {
+          requestId.current = Crypto.randomUUID();
+          setForm((f) => ({ ...f, name: '', amount: null, note: '', tags: [], time: nowTimeJakarta() }));
+        } else close();
+        return;
+      }
       setErrors(fieldErrors(e));
       toast(errorMessage(e), 'error');
     } finally {
@@ -185,7 +264,13 @@ export default function TransactionForm() {
       back={close}
       maxWidth={640}
       bottomInset={false}
-      right={editId ? <Button title="Hapus" icon={Trash2} variant="ghost" size="sm" onPress={remove} /> : undefined}
+      right={
+        editId ? (
+          <Button title="Hapus" icon={Trash2} variant="ghost" size="sm" onPress={remove} />
+        ) : (
+          <Button title="Favorit" icon={Star} variant="ghost" size="sm" onPress={addFavorite} accessibilityLabel="Simpan isian ini sebagai favorit" />
+        )
+      }
       footer={
         <View style={{ flexDirection: 'row', gap: spacing.md }}>
           {!editId ? <Button title="Simpan & tambah lagi" variant="secondary" onPress={() => save(true)} disabled={saving} style={{ flex: 1 }} /> : null}
@@ -193,6 +278,26 @@ export default function TransactionForm() {
         </View>
       }
     >
+      {!editId && ocrSupported ? (
+        <View style={styles.scanRow}>
+          <ScanLine size={18} color={colors.primary} />
+          <Text variant="label" style={{ flex: 1 }}>
+            {scanning ? 'Membaca struk…' : receipt ? 'Struk terlampir' : 'Isi otomatis dari foto struk'}
+          </Text>
+          <Button title="Kamera" icon={Camera} size="sm" variant="secondary" onPress={() => scan('camera')} disabled={scanning} />
+          <Button title="Galeri" icon={ImagePlus} size="sm" variant="ghost" onPress={() => scan('library')} disabled={scanning} accessibilityLabel="Pilih foto struk dari galeri" />
+        </View>
+      ) : null}
+      {!editId ? (
+        <FavoriteChips
+          items={favorites.items}
+          onPick={(f) => {
+            setForm((x) => ({ ...x, type: f.type, name: f.name, amount: f.amount, accountId: f.accountId, toAccountId: f.toAccountId, categoryId: f.categoryId, subcategoryId: f.subcategoryId, paymentMethod: f.paymentMethod }));
+            setErrors({});
+          }}
+          onRemove={(f) => favorites.remove(f.id)}
+        />
+      ) : null}
       <Segmented
         value={form.type}
         onChange={(v) => {
@@ -355,6 +460,7 @@ export default function TransactionForm() {
 const styles = StyleSheet.create({
   amount: { fontSize: 36, maxWidth: 300, textAlign: 'left', paddingVertical: spacing.xs },
   two: { flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap' },
+  scanRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: -spacing.sm, marginBottom: spacing.lg },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.pill },
 });

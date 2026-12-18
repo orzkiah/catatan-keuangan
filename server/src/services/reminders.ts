@@ -1,6 +1,7 @@
 // Penjadwal pengingat: dijalankan berkala oleh server (lihat startScheduler) dan juga saat pengguna membuka notifikasi.
 // Setiap notifikasi punya dedupeKey unik per pengguna, sehingga menjalankan ulang tidak pernah membuat duplikat.
-import { addDays, formatDMY, nowTimeJakarta, todayJakarta } from '../../../shared/dates.ts';
+import { addDays, addMonths, endOfMonth, formatDMY, formatMonthYear, nowTimeJakarta, startOfMonth, todayJakarta } from '../../../shared/dates.ts';
+import { incomeExpense } from './ledger.ts';
 import { formatRupiah } from '../../../shared/money.ts';
 import type { Prisma } from '../../generated/prisma/client.ts';
 import { prisma } from '../db.ts';
@@ -15,8 +16,9 @@ export type NotificationPrefs = {
   goals: boolean;
   dailyReminder: boolean;
   dailyReminderTime: string;
+  monthlySummary: boolean;
 };
-export const DEFAULT_PREFS: NotificationPrefs = { budget: true, bills: true, installments: true, goals: true, dailyReminder: true, dailyReminderTime: '20:00' };
+export const DEFAULT_PREFS: NotificationPrefs = { budget: true, bills: true, installments: true, goals: true, dailyReminder: true, dailyReminderTime: '20:00', monthlySummary: true };
 export const prefsOf = (raw: unknown): NotificationPrefs => ({ ...DEFAULT_PREFS, ...((raw ?? {}) as Partial<NotificationPrefs>) });
 
 /** Tagihan diingatkan mulai H-3 sampai dibayar. */
@@ -112,6 +114,25 @@ export async function checkReminders(userId: string, opts: { today?: string; now
       });
   }
 
+  // Ringkasan bulan lalu: dibuat sekali di awal bulan (dedupe per bulan), bila bulan lalu ada transaksi.
+  if (prefs.monthlySummary) {
+    const prevStart = addMonths(startOfMonth(today), -1);
+    const before = addMonths(prevStart, -1);
+    const [m, b] = await Promise.all([incomeExpense(userId, prevStart, endOfMonth(prevStart)), incomeExpense(userId, before, endOfMonth(before))]);
+    if (m.count) {
+      const change = b.expense ? Math.round(((m.expense - b.expense) / b.expense) * 100) : null;
+      const vs = change === null ? '' : change === 0 ? ', sama dengan bulan sebelumnya' : `, ${change > 0 ? 'naik' : 'turun'} ${Math.abs(change)}% dari bulan sebelumnya`;
+      notes.push({
+        userId,
+        type: 'MONTHLY_SUMMARY',
+        title: `Ringkasan ${formatMonthYear(prevStart)}`,
+        body: `Pemasukan ${formatRupiah(m.income)}, pengeluaran ${formatRupiah(m.expense)}${vs}. Sisa ${formatRupiah(m.income - m.expense)}.`,
+        link: '/reports',
+        dedupeKey: `summary:${prevStart.slice(0, 7)}`,
+      });
+    }
+  }
+
   if (notes.length) await prisma.notification.createMany({ data: notes, skipDuplicates: true });
   return notes.map((n) => n.dedupeKey);
 }
@@ -169,6 +190,12 @@ export async function upcomingSchedule(userId: string, opts: { today?: string; n
       if (i === 0 && loggedToday) continue;
       if (future(d, t)) out.push({ id: `daily:${d}`, at: at(d, t), title: 'Sudah catat transaksi hari ini?', body: 'Catat pemasukan dan pengeluaran hari ini agar laporanmu tetap akurat.', link: '/transaction/form' });
     }
+  }
+
+  // Notifikasi HP tanggal 1 jam 08:00: ringkasan bulan lalu siap (isinya ada di daftar notifikasi).
+  if (prefs.monthlySummary) {
+    const first = addMonths(startOfMonth(today), 1);
+    out.push({ id: `summary:${first.slice(0, 7)}`, at: at(first, '08:00'), title: `Ringkasan ${formatMonthYear(startOfMonth(today))} sudah siap`, body: 'Lihat pemasukan, pengeluaran, dan kategori terbesar bulan lalu.', link: '/notifications' });
   }
 
   return out.filter((n) => n.at.slice(0, 10) <= end).sort((a, b) => a.at.localeCompare(b.at)).slice(0, 60);

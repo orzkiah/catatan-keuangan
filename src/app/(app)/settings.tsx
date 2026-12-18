@@ -1,16 +1,18 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { Banknote, CalendarDays, Check, Bell, CreditCard, DatabaseBackup, FileSpreadsheet, LogOut, MonitorSmartphone, RotateCcw, Shapes, Smartphone, Trash2, Upload } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { DATE_FORMATS, formatDMY, todayJakarta } from '@shared/dates';
 import { CURRENCIES } from '@shared/money';
 import { Badge, Button, Card, Divider, ErrorState, Loading, Screen, Segmented, Select, Text, useConfirm, useToast } from '@/components';
+import { PinSheet } from '@/features/lock/AppLock';
 import { PrefsSheet } from '@/features/notifications/PrefsSheet';
 import { ConfirmPasswordSheet, MenuRow } from '@/features/settings/parts';
 import { errorMessage, useAuth } from '@/lib/auth';
 import { downloadFromApi, readPickedText } from '@/lib/files';
+import { bioAvailable, bioEnabled, hasPin, setBioEnabled } from '@/lib/pin';
 import { clearCache, invalidateAll, useQuery } from '@/lib/query';
 import type { User } from '@/lib/types';
 import { CARD_THEME_IDS, CARD_THEMES } from '@/theme/cardThemes';
@@ -27,6 +29,15 @@ export default function SettingsScreen() {
   const confirm = useConfirm();
   const toast = useToast();
   const [prefsOpen, setPrefsOpen] = useState(false);
+  const [pinOn, setPinOn] = useState(false);
+  const [pinMode, setPinMode] = useState<'set' | 'change' | 'disable' | null>(null);
+  const [bioOk, setBioOk] = useState(false);
+  const [bioOn, setBioOn] = useState(false);
+  useEffect(() => {
+    hasPin().then(setPinOn);
+    bioAvailable().then(setBioOk);
+    bioEnabled().then(setBioOn);
+  }, []);
   const [busy, setBusy] = useState<string | null>(null);
   const [restore, setRestore] = useState<Pending | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -262,7 +273,52 @@ export default function SettingsScreen() {
           ]}
           testID="settings-hide-amounts"
         />
+        <Text weight="600" style={{ marginTop: spacing.md }}>
+          Kunci aplikasi dengan PIN
+        </Text>
+        <Text variant="caption" color="textMuted">
+          Diminta saat aplikasi dibuka dan setelah ditinggal lebih dari 1 menit.
+        </Text>
+        <Segmented
+          value={pinOn ? 'on' : 'off'}
+          onChange={(v) => (v === 'on') !== pinOn && setPinMode(v === 'on' ? 'set' : 'disable')}
+          options={[
+            { value: 'off', label: 'Mati' },
+            { value: 'on', label: 'Aktif' },
+          ]}
+          testID="settings-pin"
+        />
+        {pinOn && bioOk ? (
+          <>
+            <Text weight="600" style={{ marginTop: spacing.sm }}>
+              Buka dengan sidik jari / wajah
+            </Text>
+            <Segmented
+              value={bioOn ? 'on' : 'off'}
+              onChange={async (v) => {
+                await setBioEnabled(v === 'on');
+                setBioOn(v === 'on');
+              }}
+              options={[
+                { value: 'off', label: 'Mati' },
+                { value: 'on', label: 'Aktif' },
+              ]}
+              testID="settings-bio"
+            />
+          </>
+        ) : null}
+        {pinOn ? <Button title="Ubah PIN" variant="secondary" size="sm" onPress={() => setPinMode('change')} style={{ alignSelf: 'flex-start' }} /> : null}
       </Card>
+      <PinSheet
+        mode={pinMode}
+        onClose={() => setPinMode(null)}
+        onDone={(on) => {
+          setPinOn(on);
+          if (!on) setBioOn(false);
+          setPinMode(null);
+          toast(on ? 'Kunci PIN aktif.' : 'Kunci PIN dimatikan.', 'success');
+        }}
+      />
 
       <Group title="Notifikasi & kategori" />
       <Card padded={false}>

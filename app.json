@@ -48,12 +48,36 @@
       ],
       "expo-document-picker",
       [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Rupialog memakai Face ID untuk membuka kunci aplikasi."
+        }
+      ],
+      [
         "expo-notifications",
         {
           "icon": "./assets/images/android-icon-monochrome.png",
           "color": "#004aad",
           "defaultChannel": "default",
           "enableRemoteNotifications": false
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "Saldo",
+              "label": "Rupialog – Saldo",
+              "description": "Total saldo, pengeluaran bulan ini, dan tombol catat cepat.",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 0
+            }
+          ]
         }
       ]
     ],

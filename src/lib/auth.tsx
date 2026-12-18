@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError, rawRequest, request } from './api';
-import { clearCache } from './query';
+import { flushQueue, keepQueueFor, loadQueue } from './offline';
+import { readJSON, removeJSON, writeJSON } from './persist';
+import { clearCache, hydrateCache, setOnline } from './query';
+import { clearPin } from './pin';
 import { storage } from './storage';
 import type { AuthResponse, User } from './types';
 import { setDisplayDateFormat } from '@shared/dates';
@@ -10,6 +13,7 @@ import { setAmountsHidden, setDisplayCurrency } from '@shared/money';
 // Access token (berlaku 15 menit) hanya di memori dan diperbarui otomatis.
 const REFRESH_KEY = 'monex.refreshToken';
 const ONBOARDED_KEY = 'monex.onboarded';
+const USER_FILE = 'user';
 const HIDE_AMOUNTS_KEY = 'monex.hideAmounts';
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
@@ -44,6 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (u) {
       setDisplayCurrency(u.currency);
       setDisplayDateFormat(u.dateFormat);
+      void writeJSON(USER_FILE, u); // dipakai untuk membuka aplikasi tanpa sinyal
     }
     setUserState(u);
   }, []);
@@ -57,6 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshing = useRef<Promise<boolean> | null>(null);
 
   const applySession = useCallback(async (res: AuthResponse) => {
+    await keepQueueFor(res.user.id);
     accessToken.current = res.accessToken;
     await storage.set(REFRESH_KEY, res.refreshToken);
     setUser(res.user);
@@ -66,6 +72,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOutLocal = useCallback(async () => {
     accessToken.current = null;
     await storage.remove(REFRESH_KEY);
+    await clearPin(); // PIN milik akun ini; pengguna berikutnya di HP ini tidak mewarisinya.
+    await removeJSON(USER_FILE);
     clearCache();
     setUser(null);
     setStatus('signedOut');
@@ -96,10 +104,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (async () => {
       setOnboarded((await storage.get(ONBOARDED_KEY)) === '1');
       setHideAmounts((await storage.get(HIDE_AMOUNTS_KEY)) === '1');
+      await Promise.all([hydrateCache(), loadQueue()]);
       const ok = await refreshSession();
-      if (!ok) setStatus((s) => (s === 'loading' ? 'signedOut' : s));
+      if (ok) return;
+      // Tanpa sinyal tapi sesi masih tersimpan: buka dengan data terakhir, masuk ulang otomatis saat online.
+      const cachedUser = (await storage.get(REFRESH_KEY)) ? await readJSON<User>(USER_FILE) : null;
+      if (cachedUser) {
+        setOnline(false);
+        setUser(cachedUser);
+        setStatus((s) => (s === 'loading' ? 'signedIn' : s));
+      } else setStatus((s) => (s === 'loading' ? 'signedOut' : s));
     })();
-  }, [refreshSession, setHideAmounts]);
+  }, [refreshSession, setHideAmounts, setUser]);
 
   const api = useCallback<Api>(
     async (path, opts = {}) => {
@@ -148,6 +164,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await applySession(await request<AuthResponse>('/auth/register', { method: 'POST', body: { name, email, password } }));
       },
       logout: async () => {
+        // Kirim dulu transaksi yang dicatat offline agar tidak hilang saat keluar.
+        await flushQueue(api).catch(() => undefined);
         const token = await storage.get(REFRESH_KEY);
         if (token) await request('/auth/logout', { method: 'POST', body: { refreshToken: token } }).catch(() => undefined);
         await signOutLocal();

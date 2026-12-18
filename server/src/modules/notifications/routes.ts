@@ -10,6 +10,7 @@ const PrefsBody = z.object({
   installments: z.boolean(),
   goals: z.boolean(),
   dailyReminder: z.boolean(),
+  monthlySummary: z.boolean().default(true),
   dailyReminderTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Jam harus format HH:mm.'),
 });
 

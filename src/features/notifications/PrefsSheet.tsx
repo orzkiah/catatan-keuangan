@@ -15,6 +15,7 @@ const ROWS: { key: Exclude<keyof NotificationPrefs, 'dailyReminderTime'>; title:
   { key: 'bills', title: 'Tagihan', desc: 'H-3 sebelum jatuh tempo dan bila terlambat dibayar.' },
   { key: 'installments', title: 'Cicilan utang/piutang', desc: 'Cicilan yang mendekati jatuh tempo atau belum dibayar.' },
   { key: 'goals', title: 'Target tabungan', desc: 'Bila target tertinggal dari tenggatnya (maks. sebulan sekali).' },
+  { key: 'monthlySummary', title: 'Ringkasan bulanan', desc: 'Tiap tanggal 1: pemasukan, pengeluaran, dan perbandingan dengan bulan sebelumnya.' },
   { key: 'dailyReminder', title: 'Pengingat harian', desc: 'Bila belum ada transaksi tercatat hari ini setelah jam yang dipilih.' },
 ];
 

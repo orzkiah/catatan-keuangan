@@ -268,7 +268,7 @@ describe('Notifikasi & pengingat', () => {
     expect(await prisma.notification.count({ where: { userId: u.user.id } })).toBe(types.length);
 
     // Preferensi: matikan semua kecuali tagihan; pengingat harian belum lewat jamnya
-    const prefs = { budget: true, bills: true, installments: false, goals: false, dailyReminder: true, dailyReminderTime: '22:00' };
+    const prefs = { budget: true, bills: true, installments: false, goals: false, dailyReminder: true, dailyReminderTime: '22:00', monthlySummary: false };
     expect((await u.call('PUT', '/notifications/prefs', prefs)).statusCode).toBe(200);
     expect((await u.call('GET', '/notifications/prefs')).json().prefs).toEqual(prefs);
     expect((await u.call('PUT', '/notifications/prefs', { ...prefs, dailyReminderTime: '25:00' })).statusCode).toBe(400);
