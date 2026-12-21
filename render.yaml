@@ -9,7 +9,8 @@ services:
     # Server juga memakai folder ../shared, jadi build dijalankan dari root repo.
     buildCommand: cd server && npm ci --include=dev && npx prisma generate
     startCommand: cd server && npx prisma migrate deploy && npm start
-    healthCheckPath: /health
+    # /ping tidak menyentuh database: Render memeriksa tiap ±5 detik, /health akan membuat Neon tidak pernah tidur.
+    healthCheckPath: /ping
     autoDeployTrigger: commit
     envVars:
       - key: NODE_ENV
