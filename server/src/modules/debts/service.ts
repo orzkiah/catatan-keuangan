@@ -23,9 +23,14 @@ export async function getOwnedDebt(userId: string, id: string, db: Db = prisma) 
   return d;
 }
 
+/** Total yang harus dibayar: jadwal cicilan (bisa termasuk bunga) atau pokok. */
+function totalDue(d: DebtRow) {
+  return d.isInstallment && d.payments.length ? d.payments.reduce((s, p) => s + Number(p.amount), 0) : Number(d.principal);
+}
+
 function computeStatus(d: DebtRow, today: string) {
   const paid = d.payments.filter((p) => p.status === 'PAID').reduce((s, p) => s + Number(p.amount), 0);
-  const remaining = Math.max(0, Number(d.principal) - paid);
+  const remaining = Math.max(0, totalDue(d) - paid);
   const overdueInstallments = d.payments.filter((p) => p.status === 'SCHEDULED' && isoDate(p.dueDate) < today);
   let status: 'ACTIVE' | 'PAID' | 'OVERDUE' = 'ACTIVE';
   if (remaining === 0) status = 'PAID';
@@ -43,6 +48,7 @@ export async function settleDebt(db: Db, debtId: string) {
 export function serializeDebt(d: DebtRow, today = todayJakarta()) {
   const { paid, remaining, status, overdueInstallments } = computeStatus(d, today);
   const principal = Number(d.principal);
+  const total = totalDue(d);
   const next = d.payments.find((p) => p.status === 'SCHEDULED');
   return {
     id: d.id,
@@ -51,7 +57,12 @@ export function serializeDebt(d: DebtRow, today = todayJakarta()) {
     principal,
     paid,
     remaining,
-    percentage: principal > 0 ? Math.round((paid / principal) * 1000) / 10 : 0,
+    percentage: total > 0 ? Math.round((paid / total) * 1000) / 10 : 0,
+    total,
+    /** Bunga/biaya = total cicilan − pokok. */
+    interest: Math.max(0, total - principal),
+    provider: d.provider,
+    installmentAmount: d.installmentAmount === null ? null : Number(d.installmentAmount),
     startDate: isoDate(d.startDate),
     dueDate: isoDateOrNull(d.dueDate),
     isInstallment: d.isInstallment,
@@ -77,8 +88,9 @@ export function serializePayment(p: DebtRow['payments'][number]) {
   };
 }
 
-/** Jadwal cicilan bulanan: nominal dibagi rata, sisa pembulatan masuk cicilan terakhir. */
-export function buildSchedule(principal: number, count: number, firstDue: string) {
+/** Jadwal cicilan bulanan: nominal tetap (paylater, termasuk bunga) atau pokok dibagi rata dengan sisa pembulatan di cicilan terakhir. */
+export function buildSchedule(principal: number, count: number, firstDue: string, fixed?: number | null) {
+  if (fixed) return Array.from({ length: count }, (_, i) => ({ dueDate: addMonths(firstDue, i), amount: fixed }));
   const base = Math.floor(principal / count);
   return Array.from({ length: count }, (_, i) => ({
     dueDate: addMonths(firstDue, i),

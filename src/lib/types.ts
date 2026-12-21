@@ -12,6 +12,8 @@ export type User = {
   email: string;
   currency: string;
   dateFormat: string;
+  /** Tanggal gajian 1–28; tidak ada pada respons server versi lama. */
+  paydayDay?: number;
   theme: 'SYSTEM' | 'LIGHT' | 'DARK';
   /** Jalur relatif ke API, atau null bila belum ada foto */
   avatarUrl: string | null;
@@ -80,6 +82,17 @@ export type TransactionList = {
   summary: { income: number; expense: number; transfer: number; net: number };
 };
 
+export type SafeToSpend = {
+  amount: number;
+  daily: number;
+  spentToday: number;
+  balance: number;
+  bills: number;
+  payday: string;
+  days: number;
+  basis: 'SALARY' | 'MONTH_END';
+};
+
 export type Dashboard = {
   period: { from: string; to: string };
   previousPeriod: { from: string; to: string };
@@ -113,6 +126,8 @@ export type Dashboard = {
   recent: Transaction[];
   /** Ringkasan otomatis; bisa kosong (server lama/cache lama tidak mengirimnya). */
   insights?: Insight[];
+  /** Tidak ada pada respons server versi lama. */
+  safeToSpend?: SafeToSpend;
 };
 
 export type Mutation = {
@@ -225,6 +240,11 @@ export type Debt = {
   paid: number;
   remaining: number;
   percentage: number;
+  /** Total yang dibayar (pokok + bunga); tidak ada pada server versi lama. */
+  total?: number;
+  interest?: number;
+  provider?: string | null;
+  installmentAmount?: number | null;
   startDate: string;
   dueDate: string | null;
   isInstallment: boolean;
@@ -279,7 +299,7 @@ export type ImportResult = {
 // ---- Tahap 10: transaksi berulang, kalender, catatan, preferensi notifikasi ----
 export type Frequency = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
 export type RecurringMode = 'AUTO' | 'REMINDER';
-export type RecurringKind = 'SALARY' | 'BILL' | 'INSTALLMENT' | 'SUBSCRIPTION' | 'RENT' | 'OTHER';
+export type RecurringKind = 'SALARY' | 'BILL' | 'INSTALLMENT' | 'SUBSCRIPTION' | 'RENT' | 'OTHER' | 'ARISAN';
 export const FREQUENCY_LABEL: Record<Frequency, string> = { DAILY: 'Harian', WEEKLY: 'Mingguan', MONTHLY: 'Bulanan', YEARLY: 'Tahunan' };
 export const FREQUENCY_UNIT: Record<Frequency, string> = { DAILY: 'hari', WEEKLY: 'minggu', MONTHLY: 'bulan', YEARLY: 'tahun' };
 export const RECURRING_KIND_LABEL: Record<RecurringKind, string> = {
@@ -289,6 +309,7 @@ export const RECURRING_KIND_LABEL: Record<RecurringKind, string> = {
   SUBSCRIPTION: 'Langganan',
   RENT: 'Sewa',
   OTHER: 'Lainnya',
+  ARISAN: 'Arisan',
 };
 
 type Ref = { id: string; name: string; color?: string; icon?: string };
@@ -309,6 +330,8 @@ export type Recurring = {
   endDate: string | null;
   mode: RecurringMode;
   kind: RecurringKind;
+  arisanMembers?: number | null;
+  arisanTurn?: number | null;
   isActive: boolean;
   nextDate: string | null;
   unpaidDates: string[];

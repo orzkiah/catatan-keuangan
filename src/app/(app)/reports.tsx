@@ -120,7 +120,9 @@ export default function ReportsScreen() {
   const { colors } = useTheme();
   const { isDesktop } = useBreakpoint();
   const [type, setType] = useState<ReportType>('summary');
-  const [period, setPeriod] = useState<Period>(() => periodRange('month', todayJakarta()));
+  const [picked, setPeriod] = useState<Period>(() => periodRange('month', todayJakarta()));
+  // Preset dihitung ulang tiap tampil: ikut tanggal gajian terbaru dan pergantian hari.
+  const period = picked.preset === 'custom' ? picked : periodRange(picked.preset, todayJakarta());
   const [accountId, setAccountId] = useState<string | null>(null);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);

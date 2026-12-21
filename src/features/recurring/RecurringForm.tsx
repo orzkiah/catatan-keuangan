@@ -106,6 +106,9 @@ export function RecurringForm({
         endDate,
         mode,
         kind,
+        // Arisan diatur dari layar Arisan; di sini nilainya hanya diteruskan.
+        arisanMembers: item?.arisanMembers ?? null,
+        arisanTurn: item?.arisanTurn ?? null,
         isActive,
       };
       const r = item
@@ -167,7 +170,7 @@ export function RecurringForm({
         label="Jenis jadwal"
         value={kind}
         onChange={(v) => v && setKind(v)}
-        options={(Object.keys(RECURRING_KIND_LABEL) as RecurringKind[]).map((k) => ({ value: k, label: RECURRING_KIND_LABEL[k] }))}
+        options={(Object.keys(RECURRING_KIND_LABEL) as RecurringKind[]).filter((k) => k !== 'ARISAN' || item?.kind === 'ARISAN').map((k) => ({ value: k, label: RECURRING_KIND_LABEL[k] }))}
       />
       <Select label={type === 'TRANSFER' ? 'Dari akun' : 'Akun'} required value={acc} onChange={setAccountId} options={accountOptions(accounts.data?.items)} error={errors.accountId} />
       {type === 'TRANSFER' ? (

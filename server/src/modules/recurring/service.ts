@@ -31,7 +31,10 @@ export const RecurringBody = z
     startDate: isoDateSchema,
     endDate: isoDateSchema.nullish(),
     mode: z.enum(['AUTO', 'REMINDER']).default('AUTO'),
-    kind: z.enum(['SALARY', 'BILL', 'INSTALLMENT', 'SUBSCRIPTION', 'RENT', 'OTHER']).default('OTHER'),
+    kind: z.enum(['SALARY', 'BILL', 'INSTALLMENT', 'SUBSCRIPTION', 'RENT', 'OTHER', 'ARISAN']).default('OTHER'),
+    /** Arisan: jumlah anggota (= jumlah putaran) dan giliran pengguna menerima. */
+    arisanMembers: z.number().int().min(2, 'Anggota minimal 2.').max(200, 'Anggota maksimal 200.').nullish(),
+    arisanTurn: z.number().int().min(1).nullish(),
     isActive: z.boolean().default(true),
   })
   .superRefine((v, ctx) => {
@@ -39,6 +42,8 @@ export const RecurringBody = z
       if (!v.toAccountId) ctx.addIssue({ code: 'custom', path: ['toAccountId'], message: 'Akun tujuan wajib dipilih.' });
       else if (v.toAccountId === v.accountId) ctx.addIssue({ code: 'custom', path: ['toAccountId'], message: 'Akun tujuan harus berbeda dari akun asal.' });
     } else if (!v.categoryId) ctx.addIssue({ code: 'custom', path: ['categoryId'], message: 'Kategori wajib dipilih.' });
+    if (v.kind === 'ARISAN' && (!v.arisanMembers || !v.arisanTurn || v.arisanTurn > v.arisanMembers))
+      ctx.addIssue({ code: 'custom', path: ['arisanTurn'], message: 'Giliran harus antara 1 dan jumlah anggota.' });
     if (v.endDate && v.endDate < v.startDate) ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'Tanggal berakhir harus setelah tanggal mulai.' });
   });
 export type RecurringInput = z.infer<typeof RecurringBody>;
@@ -130,6 +135,8 @@ export function recurringData(v: RecurringInput) {
     endDate: v.endDate ? toDbDate(v.endDate) : null,
     mode: v.mode,
     kind: v.kind,
+    arisanMembers: v.kind === 'ARISAN' ? v.arisanMembers! : null,
+    arisanTurn: v.kind === 'ARISAN' ? v.arisanTurn! : null,
     isActive: v.isActive,
   };
 }
@@ -179,6 +186,8 @@ export async function serializeRecurring(r: Rec, today = todayJakarta()) {
     endDate: isoDateOrNull(r.endDate),
     mode: r.mode,
     kind: r.kind,
+    arisanMembers: r.arisanMembers,
+    arisanTurn: r.arisanTurn,
     isActive: r.isActive,
     nextDate: unpaid[0] ?? (dates.includes(today) && !paidSet.has(today) ? today : next),
     unpaidDates: unpaid,

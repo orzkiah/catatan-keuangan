@@ -7,6 +7,7 @@ import { clearPin } from './pin';
 import { storage } from './storage';
 import type { AuthResponse, User } from './types';
 import { setDisplayDateFormat } from '@shared/dates';
+import { setCycleDay } from '@shared/periods';
 import { setAmountsHidden, setDisplayCurrency } from '@shared/money';
 
 // Refresh token disimpan di SecureStore (Android/iOS) / localStorage (web).
@@ -48,6 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (u) {
       setDisplayCurrency(u.currency);
       setDisplayDateFormat(u.dateFormat);
+      setCycleDay(u.paydayDay);
       void writeJSON(USER_FILE, u); // dipakai untuk membuka aplikasi tanpa sinyal
     }
     setUserState(u);

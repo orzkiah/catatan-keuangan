@@ -16,6 +16,7 @@ import { HeroCards } from '@/features/dashboard/HeroCards';
 import { QuickMenu } from '@/features/dashboard/QuickMenu';
 import { DetectedBanner } from '@/features/autocapture/ui';
 import { InsightCard } from '@/features/dashboard/InsightCard';
+import { SafeToSpendCard } from '@/features/dashboard/SafeToSpendCard';
 import { updateWidget } from '@/features/widget';
 import { hasPin } from '@/lib/pin';
 import { useNotifications } from '@/features/data';
@@ -30,7 +31,9 @@ import { spacing } from '@/theme/tokens';
 export default function DashboardScreen() {
   const api = useApi();
   const { isDesktop } = useBreakpoint();
-  const [period, setPeriod] = useState<Period>(() => periodRange('month', todayJakarta()));
+  const [picked, setPeriod] = useState<Period>(() => periodRange('month', todayJakarta()));
+  // Preset dihitung ulang tiap tampil: ikut tanggal gajian terbaru dan pergantian hari.
+  const period = picked.preset === 'custom' ? picked : periodRange(picked.preset, todayJakarta());
   const key = `dashboard${qs({ from: period.from, to: period.to })}`;
   const { data, error, loading, refreshing, refetch } = useQuery(key, () => api<Dashboard>(`/dashboard${qs({ from: period.from, to: period.to })}`));
   // Widget layar utama ikut diperbarui tiap data Beranda dimuat. Nominal disamarkan bila mode sembunyikan / kunci PIN aktif.
@@ -142,6 +145,7 @@ function DashboardBody({ d, isDesktop, periodRow }: { d: Dashboard; isDesktop: b
       <Animated.View entering={FadeInDown.duration(450).delay(80)} style={{ marginBottom: spacing.xxl }}>
         <QuickMenu />
       </Animated.View>
+      {d.safeToSpend ? <SafeToSpendCard s={d.safeToSpend} /> : null}
       <DetectedBanner />
       {periodRow}
       <View style={{ height: spacing.md }} />

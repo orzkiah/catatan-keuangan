@@ -17,6 +17,8 @@ import { dailyNetChanges, incomeExpense, totalBalance } from '../../services/led
 import { serializeTx, txInclude } from '../transactions/service.ts';
 import { budgetStatus } from '../budgets/service.ts';
 import { periodInsights } from '../../services/insights.ts';
+import { safeToSpend } from '../../services/safeToSpend.ts';
+import { cycleEnd, cycleStart } from '../../../../shared/periods.ts';
 
 const isoDateSchema = z.string().refine(isValidISODate, 'Tanggal tidak valid.');
 
@@ -46,8 +48,10 @@ export async function dashboardRoutes(app: FastifyInstance) {
     const prevTo = addDays(q.from, -1);
     const prevFrom = addDays(prevTo, -(length - 1));
 
-    const monthStart = startOfMonth(today);
-    const monthEnd = endOfMonth(today);
+    // "Bulan ini" mengikuti tanggal gajian pengguna; anggaran tetap per bulan kalender.
+    const { paydayDay } = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { paydayDay: true } });
+    const monthStart = cycleStart(today, paydayDay);
+    const monthEnd = cycleEnd(today, paydayDay);
 
     const [current, previous, balanceNow, savings, thisMonth, budget, recent, byCategory] = await Promise.all([
       incomeExpense(userId, q.from, q.to),
@@ -55,7 +59,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
       totalBalance(userId, today),
       totalSavings(userId),
       incomeExpense(userId, monthStart, monthEnd),
-      budgetStatus(userId, monthStart.slice(0, 7)),
+      budgetStatus(userId, today.slice(0, 7)),
       prisma.transaction.findMany({
         where: { userId },
         include: txInclude,
@@ -103,7 +107,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
     );
 
     // Anggaran bulan ini vs realisasi (rumus sama dengan halaman Anggaran)
-    const insights = await periodInsights(userId, q.from, q.to, today);
+    const [insights, safe] = await Promise.all([periodInsights(userId, q.from, q.to, today), safeToSpend(userId, today, paydayDay)]);
 
     const budgetSummary = budget.budget ? { month: budget.month, ...budget.budget } : null;
 
@@ -130,6 +134,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
       charts: { monthly, categoryBreakdown, balanceTrend },
       recent: recent.map(serializeTx),
       insights,
+      safeToSpend: safe,
     };
   });
 }

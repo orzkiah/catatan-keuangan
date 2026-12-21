@@ -45,7 +45,7 @@ export default function SettingsScreen() {
   const [resetting, setResetting] = useState(false);
   const sessions = useQuery('sessions', () => api<{ items: SessionItem[] }>('/me/sessions'));
 
-  const savePref = async (body: Partial<Pick<User, 'currency' | 'dateFormat' | 'theme'>>) => {
+  const savePref = async (body: Partial<Pick<User, 'currency' | 'dateFormat' | 'theme' | 'paydayDay'>>) => {
     try {
       const r = await api<{ user: User }>('/me', { method: 'PATCH', body });
       setUser(r.user);
@@ -148,6 +148,7 @@ export default function SettingsScreen() {
 
   const currencyOptions = CURRENCIES.map((c) => ({ value: c.code, label: `${c.symbol} · ${c.label}`, description: c.code }));
   const dateOptions = DATE_FORMATS.map((f) => ({ value: f, label: f }));
+  const paydayOptions = Array.from({ length: 28 }, (_, i) => ({ value: String(i + 1), label: i ? `Tanggal ${i + 1}` : 'Tanggal 1 (bulan kalender)' }));
   const today = todayJakarta();
   const counts = restore?.summary.counts;
 
@@ -171,6 +172,16 @@ export default function SettingsScreen() {
           options={dateOptions}
           onChange={(v) => v && v !== user?.dateFormat && savePref({ dateFormat: v })}
           testID="settings-date-format"
+        />
+        <Divider />
+        {/* "Bulan ini" di Beranda & Laporan dihitung dari tanggal gajian sampai sehari sebelum gajian berikutnya. */}
+        <Select
+          label="Tanggal gajian"
+          rowIcon={Banknote}
+          value={String(user?.paydayDay ?? 1)}
+          options={paydayOptions}
+          onChange={(v) => v && Number(v) !== (user?.paydayDay ?? 1) && savePref({ paydayDay: Number(v) })}
+          testID="settings-payday"
         />
       </Card>
 

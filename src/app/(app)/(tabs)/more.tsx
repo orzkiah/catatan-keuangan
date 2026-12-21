@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { BarChart3, Bell, CalendarDays, ChevronRight, HandCoins, LogOut, NotebookPen, PieChart, PiggyBank, Repeat, Settings, Shapes, Wallet } from 'lucide-react-native';
+import { BarChart3, Bell, CalendarDays, ChevronRight, HandCoins, LogOut, NotebookPen, PieChart, PiggyBank, Moon, Repeat, Settings, Shapes, Wallet } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { formatLong } from '@shared/dates';
 import { Card, Screen, SectionHeader, Text, useConfirm, UserAvatar } from '@/components';
@@ -41,8 +41,9 @@ export default function MoreScreen() {
         <MenuRow boxed icon={BarChart3} label="Laporan & export" onPress={() => router.push('/reports')} />
         <MenuRow boxed icon={PieChart} label="Anggaran bulanan" onPress={() => router.push('/budget')} />
         <MenuRow boxed icon={PiggyBank} label="Target tabungan" onPress={() => router.push('/savings')} />
-        <MenuRow boxed icon={HandCoins} label="Utang & piutang" onPress={() => router.push('/debts')} />
+        <MenuRow boxed icon={HandCoins} label="Utang, cicilan & paylater" onPress={() => router.push('/debts')} />
         <MenuRow boxed icon={Repeat} label="Transaksi berulang & tagihan" onPress={() => router.push('/recurring')} />
+        <MenuRow boxed icon={Moon} label="Arisan, THR & zakat" onPress={() => router.push('/hari-raya')} />
         <MenuRow boxed icon={NotebookPen} label="Catatan keuangan" onPress={() => router.push('/notes')} />
         <MenuRow boxed icon={Bell} label="Notifikasi" onPress={() => router.push('/notifications')} />
       </View>

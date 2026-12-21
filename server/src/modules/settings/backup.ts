@@ -14,7 +14,7 @@ export const LEGACY_BACKUP_FORMATS = ['monex-backup'] as const;
 export const BACKUP_VERSION = 1;
 
 /** Kolom uang (BigInt) disimpan sebagai string di JSON agar tidak kehilangan presisi. */
-const MONEY = new Set(['amount', 'initialBalance', 'totalLimit', 'maxSpending', 'savingTarget', 'limit', 'targetAmount', 'principal']);
+const MONEY = new Set(['amount', 'initialBalance', 'totalLimit', 'maxSpending', 'savingTarget', 'limit', 'targetAmount', 'principal', 'installmentAmount']);
 
 function toJson<T extends object>(rows: T[], omit: string[] = ['userId']) {
   return rows.map((r) => {
@@ -53,7 +53,7 @@ export async function buildBackup(userId: string) {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
-    profile: { currency: user.currency, dateFormat: user.dateFormat, theme: user.theme, notificationPrefs: user.notificationPrefs },
+    profile: { currency: user.currency, dateFormat: user.dateFormat, paydayDay: user.paydayDay, theme: user.theme, notificationPrefs: user.notificationPrefs },
     counts: { accounts: accounts.length, categories: categories.length, transactions: transactions.length, notes: notes.length, attachmentsNotIncluded: attachments },
     data: {
       accounts: toJson(accounts),
@@ -83,6 +83,7 @@ export const BackupFile = z.object({
     .object({
       currency: z.string().length(3).optional(),
       dateFormat: z.enum(['DD/MM/YYYY', 'DD-MM-YYYY', 'YYYY-MM-DD']).optional(),
+      paydayDay: z.number().int().min(1).max(28).optional(),
       theme: z.enum(['SYSTEM', 'LIGHT', 'DARK']).optional(),
       notificationPrefs: z.record(z.string(), z.unknown()).optional(),
     })
@@ -175,8 +176,8 @@ export async function restoreBackup(userId: string, b: BackupInput) {
     tx: ['type', 'name', 'amount', 'date', 'time', 'paymentMethod', 'note', 'status', 'adjustmentSign', 'occurrenceDate', 'createdAt'],
     budget: ['month', 'totalLimit', 'maxSpending', 'savingTarget', 'createdAt'],
     goal: ['name', 'targetAmount', 'deadline', 'color', 'icon', 'status', 'createdAt'],
-    debt: ['kind', 'counterparty', 'principal', 'startDate', 'dueDate', 'isInstallment', 'installmentCount', 'note', 'status', 'createdAt'],
-    rec: ['name', 'type', 'amount', 'paymentMethod', 'note', 'frequency', 'interval', 'startDate', 'endDate', 'nextRunDate', 'mode', 'kind', 'isActive', 'createdAt'],
+    debt: ['kind', 'counterparty', 'principal', 'startDate', 'dueDate', 'isInstallment', 'installmentCount', 'provider', 'installmentAmount', 'note', 'status', 'createdAt'],
+    rec: ['name', 'type', 'amount', 'paymentMethod', 'note', 'frequency', 'interval', 'startDate', 'endDate', 'nextRunDate', 'mode', 'kind', 'arisanMembers', 'arisanTurn', 'isActive', 'createdAt'],
     note: ['title', 'content', 'kind', 'noteDate', 'createdAt'],
   };
 
@@ -246,10 +247,10 @@ export async function restoreBackup(userId: string, b: BackupInput) {
         await tx.note.createMany({ data: notes as CM<typeof tx.note> });
         await tx.noteTag.createMany({ data: noteTags });
         if (b.profile) {
-          const { currency, dateFormat, theme, notificationPrefs } = b.profile;
+          const { currency, dateFormat, paydayDay, theme, notificationPrefs } = b.profile;
           await tx.user.update({
             where: { id: userId },
-            data: { ...(currency ? { currency } : {}), ...(dateFormat ? { dateFormat } : {}), ...(theme ? { theme } : {}), ...(notificationPrefs ? { notificationPrefs: notificationPrefs as Prisma.InputJsonValue } : {}) },
+            data: { ...(currency ? { currency } : {}), ...(dateFormat ? { dateFormat } : {}), ...(paydayDay ? { paydayDay } : {}), ...(theme ? { theme } : {}), ...(notificationPrefs ? { notificationPrefs: notificationPrefs as Prisma.InputJsonValue } : {}) },
           });
         }
       },

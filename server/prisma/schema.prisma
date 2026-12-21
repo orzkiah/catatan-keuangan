@@ -98,6 +98,7 @@ enum RecurringKind {
   SUBSCRIPTION
   RENT
   OTHER
+  ARISAN
 }
 
 enum NoteKind {
@@ -126,6 +127,8 @@ model User {
   currency          String    @default("IDR") @db.Char(3)
   dateFormat        String    @default("DD/MM/YYYY") @map("date_format") @db.VarChar(20)
   theme             ThemeMode @default(SYSTEM)
+  /// Tanggal gajian: "bulan" dimulai tanggal ini (1 = bulan kalender biasa).
+  paydayDay         Int       @default(1) @map("payday_day") @db.SmallInt
   notificationPrefs Json      @default("{}") @map("notification_prefs")
   /// Foto profil (JPEG/PNG/WEBP). Tidak dimuat kecuali diminta (lihat omit di db.ts).
   avatar            Bytes?
@@ -424,6 +427,10 @@ model Debt {
   dueDate          DateTime?  @map("due_date") @db.Date
   isInstallment    Boolean    @default(false) @map("is_installment")
   installmentCount Int?       @map("installment_count")
+  /// Paylater/kartu kredit/leasing, mis. "shopee-paylater".
+  provider         String?    @db.VarChar(40)
+  /// Cicilan tetap per bulan termasuk bunga; kosong = pokok dibagi rata.
+  installmentAmount BigInt?   @map("installment_amount")
   accountId        String?    @map("account_id") @db.Uuid
   note             String?
   status           DebtStatus @default(ACTIVE)
@@ -474,6 +481,9 @@ model RecurringTransaction {
   nextRunDate   DateTime        @map("next_run_date") @db.Date
   mode          RecurringMode   @default(AUTO)
   kind          RecurringKind   @default(OTHER)
+  arisanMembers Int?            @map("arisan_members")
+  /// Giliran pengguna menerima arisan (1 = putaran pertama).
+  arisanTurn    Int?            @map("arisan_turn")
   isActive      Boolean         @default(true) @map("is_active")
   createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)

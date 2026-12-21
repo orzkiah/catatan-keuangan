@@ -9,6 +9,7 @@ import { shortDate } from '@/features/savings/GoalCard';
 import { errorMessage, fieldErrors, useApi } from '@/lib/auth';
 import type { Debt, DebtKind, DebtPayment } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
+import { PROVIDERS } from './providers';
 import { spacing } from '@/theme/tokens';
 
 export function DebtForm({
@@ -35,6 +36,8 @@ export function DebtForm({
   const [installment, setInstallment] = useState(false);
   const [count, setCount] = useState('');
   const [firstDue, setFirstDue] = useState<string | null>(null);
+  const [provider, setProvider] = useState<string | null>(null);
+  const [monthly, setMonthly] = useState<number | null>(null);
   const [dueDate, setDueDate] = useState<string | null>(null);
   const [accountId, setAccountId] = useState<string | null>(null);
   const [recordCashflow, setRecordCashflow] = useState(false);
@@ -53,6 +56,8 @@ export function DebtForm({
       setInstallment(debt?.isInstallment ?? false);
       setCount(debt?.installmentCount ? String(debt.installmentCount) : '');
       setFirstDue(null);
+      setProvider(null);
+      setMonthly(null);
       setDueDate(debt?.dueDate ?? null);
       setAccountId(debt?.account?.id ?? null);
       setRecordCashflow(false);
@@ -63,6 +68,7 @@ export function DebtForm({
 
   const n = Number(count) || 0;
   const perInstallment = installment && principal && n >= 2 ? Math.floor(principal / n) : null;
+  const interest = monthly && principal && n >= 2 ? monthly * n - principal : null;
   const payable = kind === 'PAYABLE';
 
   const save = async () => {
@@ -71,6 +77,7 @@ export function DebtForm({
     if (!principal) e.principal = 'Nominal harus lebih dari 0.';
     if (!debt && !startDate) e.startDate = 'Tanggal mulai wajib diisi.';
     if (!debt && installment && (n < 2 || n > 360)) e.installmentCount = 'Jumlah cicilan 2–360 kali.';
+    if (!debt && installment && monthly && principal && n >= 2 && monthly * n < principal) e.installmentAmount = 'Total cicilan lebih kecil dari pokok.';
     if (recordCashflow && !accountId) e.accountId = 'Pilih akun untuk mencatat arus kas.';
     if (Object.keys(e).length) return setErrors(e);
     setSaving(true);
@@ -97,6 +104,8 @@ export function DebtForm({
             isInstallment: installment,
             installmentCount: installment ? n : null,
             firstDueDate: installment ? firstDue : null,
+            provider: installment && payable ? provider : null,
+            installmentAmount: installment ? monthly : null,
             dueDate: installment ? null : dueDate,
             accountId,
             note: note.trim() || null,
@@ -173,6 +182,20 @@ export function DebtForm({
 
       {!debt && installment ? (
         <>
+          {payable ? (
+            <Select
+              label="Paylater / kartu kredit (opsional)"
+              value={provider}
+              onChange={(v) => {
+                setProvider(v);
+                const p = PROVIDERS.find((x) => x.id === v);
+                if (p && !counterparty.trim()) setCounterparty(p.label);
+              }}
+              options={PROVIDERS.map((p) => ({ value: p.id, label: p.label }))}
+              placeholder="Pilih bila dari paylater"
+              allowClear
+            />
+          ) : null}
           <TextField
             label="Jumlah cicilan"
             required
@@ -182,8 +205,15 @@ export function DebtForm({
             inputMode="numeric"
             placeholder="mis. 12"
             error={errors.installmentCount}
-            hint={perInstallment ? `± ${formatRupiah(perInstallment)} per bulan` : undefined}
+            hint={perInstallment && !monthly ? `± ${formatRupiah(perInstallment)} per bulan` : undefined}
             testID="debt-count"
+          />
+          <MoneyField
+            label="Cicilan per bulan (opsional)"
+            value={monthly}
+            onChange={setMonthly}
+            error={errors.installmentAmount}
+            hint={interest !== null && interest >= 0 ? `Sesuai tagihan, termasuk bunga. Total bunga ${formatRupiah(interest)}` : 'Isi sesuai tagihan bila ada bunga; kosongkan untuk membagi rata nominal'}
           />
           <DateField
             label="Cicilan pertama"

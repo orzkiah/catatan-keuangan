@@ -17,7 +17,7 @@ export const GOAL_ICONS = Object.fromEntries(
 
 const NEW_ACCOUNT = '__new__';
 
-export function GoalForm({ visible, onClose, goal }: { visible: boolean; onClose: () => void; goal?: SavingsGoal | null }) {
+export function GoalForm({ visible, onClose, goal, initial }: { visible: boolean; onClose: () => void; goal?: SavingsGoal | null; initial?: { name: string; target?: number | null } }) {
   const api = useApi();
   const toast = useToast();
   const accounts = useAccounts();
@@ -34,8 +34,8 @@ export function GoalForm({ visible, onClose, goal }: { visible: boolean; onClose
   if (visible !== lastOpen) {
     setLastOpen(visible);
     if (visible) {
-      setName(goal?.name ?? '');
-      setTarget(goal?.targetAmount ?? null);
+      setName(goal?.name ?? initial?.name ?? '');
+      setTarget(goal?.targetAmount ?? initial?.target ?? null);
       setDeadline(goal?.deadline ?? null);
       setAccountId(goal?.savingsAccount.id ?? NEW_ACCOUNT);
       setColor(goal?.color ?? '#7339D6');

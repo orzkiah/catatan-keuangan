@@ -17,6 +17,7 @@ export type PublicUser = {
   email: string;
   currency: string;
   dateFormat: string;
+  paydayDay: number;
   theme: 'SYSTEM' | 'LIGHT' | 'DARK';
   notificationPrefs: unknown;
   avatarUrl: string | null;
@@ -29,6 +30,7 @@ export function publicUser(u: {
   email: string;
   currency: string;
   dateFormat: string;
+  paydayDay: number;
   theme: 'SYSTEM' | 'LIGHT' | 'DARK';
   notificationPrefs: unknown;
   avatarUpdatedAt?: Date | null;
@@ -40,6 +42,7 @@ export function publicUser(u: {
     email: u.email,
     currency: u.currency,
     dateFormat: u.dateFormat,
+    paydayDay: u.paydayDay,
     theme: u.theme,
     notificationPrefs: u.notificationPrefs,
     avatarUrl: avatarUrl(u.id, u.avatarUpdatedAt ?? null),

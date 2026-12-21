@@ -92,7 +92,8 @@ export function TextField({ label, error, required, icon: Icon, prefix, right, h
           }}
           style={[
             styles.input,
-            { color: colors.text, fontFamily: fonts.regular, paddingTop: multiline ? 14 : 0, textAlignVertical: multiline ? 'top' : 'center' },
+            { color: colors.text, fontFamily: fonts.regular, // Android memberi jarak atas/bawah bawaan yang membuat teks tidak di tengah.
+              paddingTop: multiline ? 14 : 0, paddingBottom: 0, includeFontPadding: false, textAlignVertical: multiline ? 'top' : 'center' },
             // Hilangkan outline biru bawaan browser; fokus sudah ditandai oleh bingkai.
             { outlineStyle: 'none' } as object,
             style,

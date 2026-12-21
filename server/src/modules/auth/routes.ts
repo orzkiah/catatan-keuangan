@@ -28,6 +28,7 @@ const UpdateMeBody = z.object({
   email: email.optional(),
   currency: z.string().length(3).toUpperCase().optional(),
   dateFormat: z.enum(['DD/MM/YYYY', 'DD-MM-YYYY', 'YYYY-MM-DD']).optional(),
+  paydayDay: z.number().int().min(1, 'Tanggal gajian 1–28.').max(28, 'Tanggal gajian 1–28.').optional(),
   theme: z.enum(['SYSTEM', 'LIGHT', 'DARK']).optional(),
   notificationPrefs: z
     .object({

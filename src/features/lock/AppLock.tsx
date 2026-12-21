@@ -235,12 +235,15 @@ function PinFlow({ mode, onDone }: { mode: Mode; onDone: (on: boolean) => void }
 }
 
 const KEY = 72;
+/** Jarak antar tombol angka: mendatar lebih lega agar tidak mepet. */
+const GAP_X = 28;
+const GAP_Y = 20;
 const styles = StyleSheet.create({
   lock: { flex: 1, alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg },
   badge: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   pad: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
-  dots: { flexDirection: 'row', gap: spacing.lg, marginTop: spacing.sm },
+  dots: { flexDirection: 'row', gap: spacing.xl, marginTop: spacing.sm },
   dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2 },
-  keys: { flexDirection: 'row', flexWrap: 'wrap', width: KEY * 3 + spacing.lg * 2, gap: spacing.lg, justifyContent: 'center', marginTop: spacing.sm },
+  keys: { flexDirection: 'row', flexWrap: 'wrap', width: KEY * 3 + GAP_X * 2, columnGap: GAP_X, rowGap: GAP_Y, justifyContent: 'center', marginTop: spacing.md },
   key: { width: KEY, height: KEY, borderRadius: KEY / 2, alignItems: 'center', justifyContent: 'center' },
 });

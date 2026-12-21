@@ -37,6 +37,10 @@ const DebtBody = z
     isInstallment: z.boolean().default(false),
     installmentCount: z.number().int().min(2, 'Jumlah cicilan minimal 2 kali.').max(360, 'Jumlah cicilan maksimal 360 kali.').nullish(),
     firstDueDate: isoDateSchema.nullish(),
+    /** Paylater/kartu kredit/leasing, mis. "shopee-paylater". */
+    provider: z.string().trim().max(40).nullish(),
+    /** Cicilan tetap per bulan termasuk bunga (kosong = pokok dibagi rata). */
+    installmentAmount: amount('Cicilan per bulan').nullish(),
     accountId: z.uuid().nullish(),
     note: z.string().trim().max(1000).nullish(),
     /** Catat uang yang diterima (utang) / dipinjamkan (piutang) sebagai transaksi pada akun terpilih. */
@@ -47,6 +51,8 @@ const DebtBody = z
     if (v.isInstallment && !v.installmentCount) ctx.addIssue({ code: 'custom', path: ['installmentCount'], message: 'Jumlah cicilan wajib diisi.' });
     if (v.isInstallment && v.installmentCount && v.principal < v.installmentCount)
       ctx.addIssue({ code: 'custom', path: ['installmentCount'], message: 'Jumlah cicilan melebihi nominal.' });
+    if (v.isInstallment && v.installmentCount && v.installmentAmount && v.installmentAmount * v.installmentCount < v.principal)
+      ctx.addIssue({ code: 'custom', path: ['installmentAmount'], message: 'Total cicilan lebih kecil dari pokok.' });
     if (v.dueDate && v.dueDate < v.startDate) ctx.addIssue({ code: 'custom', path: ['dueDate'], message: 'Jatuh tempo tidak boleh sebelum tanggal mulai.' });
     if (v.firstDueDate && v.firstDueDate < v.startDate)
       ctx.addIssue({ code: 'custom', path: ['firstDueDate'], message: 'Cicilan pertama tidak boleh sebelum tanggal mulai.' });
@@ -106,7 +112,7 @@ export async function debtRoutes(app: FastifyInstance) {
       if (!acc) throw badRequest('Akun tidak ditemukan.');
     }
     const schedule =
-      v.isInstallment && v.installmentCount ? buildSchedule(v.principal, v.installmentCount, v.firstDueDate ?? addMonths(v.startDate, 1)) : [];
+      v.isInstallment && v.installmentCount ? buildSchedule(v.principal, v.installmentCount, v.firstDueDate ?? addMonths(v.startDate, 1), v.installmentAmount) : [];
     const dueDate = schedule.length ? schedule[schedule.length - 1]!.dueDate : (v.dueDate ?? null);
     const debt = await prisma.$transaction(async (tx) => {
       const d = await tx.debt.create({
@@ -119,6 +125,8 @@ export async function debtRoutes(app: FastifyInstance) {
           dueDate: dueDate ? toDbDate(dueDate) : null,
           isInstallment: v.isInstallment,
           installmentCount: v.isInstallment ? v.installmentCount! : null,
+          provider: v.provider || null,
+          installmentAmount: v.isInstallment && v.installmentAmount ? BigInt(v.installmentAmount) : null,
           accountId: v.accountId ?? null,
           note: v.note || null,
           payments: { create: schedule.map((s) => ({ dueDate: toDbDate(s.dueDate), amount: BigInt(s.amount) })) },

@@ -1,11 +1,14 @@
 import { router } from 'expo-router';
-import { AlertTriangle, ArrowDownLeft, ArrowUpRight, HandCoins, Plus } from 'lucide-react-native';
+import { AlertTriangle, ArrowDownLeft, ArrowUpRight, CreditCard, HandCoins, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { formatRupiah } from '@shared/money';
+import { cycleEnd } from '@shared/periods';
+import { todayJakarta } from '@shared/dates';
 import { Badge, Button, Card, EmptyState, ErrorState, Loading, ProgressBar, Screen, Segmented, Text } from '@/components';
 import { useDebts } from '@/features/data';
 import { DebtForm } from '@/features/debts/forms';
+import { providerLabel } from '@/features/debts/providers';
 import { shortDate } from '@/features/savings/GoalCard';
 import { DEBT_STATUS_LABEL, type Debt, type DebtKind } from '@/lib/types';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
@@ -45,6 +48,8 @@ export default function DebtsScreen() {
               <Summary icon={AlertTriangle} tone={colors.warning} label="Terlambat" value={`${data.summary.overdueCount} catatan`} />
             ) : null}
           </View>
+
+          <InstallmentSummary items={data.items} />
 
           <Segmented
             value={filter}
@@ -91,6 +96,48 @@ export default function DebtsScreen() {
   );
 }
 
+/** Ringkasan cicilan & paylater: tagihan periode ini, sisa, dan total bunga yang dibayar. */
+function InstallmentSummary({ items }: { items: Debt[] }) {
+  const { colors } = useTheme();
+  const active = items.filter((d) => d.kind === 'PAYABLE' && d.isInstallment && d.status !== 'PAID');
+  if (!active.length) return null;
+  const end = cycleEnd(todayJakarta());
+  const dueNow = active.reduce((s, d) => s + (d.nextPayment && d.nextPayment.dueDate <= end ? d.nextPayment.amount : 0), 0);
+  const remaining = active.reduce((s, d) => s + d.remaining, 0);
+  const interest = active.reduce((s, d) => s + (d.interest ?? 0), 0);
+  return (
+    <Card style={{ gap: spacing.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <View style={[styles.icon, { backgroundColor: colors.primarySoft }]}>
+          <CreditCard size={18} color={colors.primary} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text weight="600">Cicilan & paylater</Text>
+          <Text variant="caption" color="textMuted">
+            {active.length} cicilan berjalan
+          </Text>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: spacing.md }}>
+        {[
+          ['Tagihan s.d. ' + shortDate(end), dueNow],
+          ['Sisa semua', remaining],
+          ['Total bunga', interest],
+        ].map(([label, v]) => (
+          <View key={label as string} style={{ flex: 1, gap: 2 }}>
+            <Text variant="tiny" color="textMuted" numberOfLines={1}>
+              {label}
+            </Text>
+            <Text weight="600" numberOfLines={1} fitChars={12}>
+              {formatRupiah(v as number)}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </Card>
+  );
+}
+
 function Summary({ icon: Icon, tone, label, value }: { icon: typeof Plus; tone: string; label: string; value: string }) {
   return (
     <Card style={{ flex: 1, minWidth: 150, gap: spacing.sm }}>
@@ -130,7 +177,7 @@ function DebtCard({ d, style }: { d: Debt; style?: object }) {
             {d.counterparty}
           </Text>
           <Text variant="caption" color="textMuted">
-            {payable ? 'Utang' : 'Piutang'}
+            {providerLabel(d.provider ?? null) ?? (payable ? 'Utang' : 'Piutang')}
             {d.isInstallment ? ` · ${d.installmentsPaid}/${d.installmentCount} cicilan` : ''}
           </Text>
         </View>
@@ -146,7 +193,7 @@ function DebtCard({ d, style }: { d: Debt; style?: object }) {
           </Text>
         </View>
         <Text variant="caption" color="textMuted">
-          dari {formatRupiah(d.principal)}
+          dari {formatRupiah(d.total ?? d.principal)}
         </Text>
       </View>
       <ProgressBar value={d.percentage} color={tone} accessibilityLabel={`Pelunasan ${d.counterparty}`} />
