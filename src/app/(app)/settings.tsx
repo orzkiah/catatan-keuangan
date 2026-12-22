@@ -1,13 +1,13 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
-import { Banknote, CalendarDays, Check, Bell, CreditCard, DatabaseBackup, FileSpreadsheet, LogOut, MonitorSmartphone, RotateCcw, Shapes, Smartphone, Trash2, Upload } from 'lucide-react-native';
+import { Banknote, Bell, Briefcase, CalendarDays, Check, CreditCard, DatabaseBackup, FileSpreadsheet, LogOut, MonitorSmartphone, RotateCcw, Shapes, Smartphone, Trash2, Upload } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AutoCaptureSetting } from '@/features/autocapture/ui';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { DATE_FORMATS, formatDMY, todayJakarta } from '@shared/dates';
 import { CURRENCIES } from '@shared/money';
-import { Badge, Button, Card, Divider, ErrorState, Loading, Screen, Segmented, Select, Text, useConfirm, useToast } from '@/components';
+import { Badge, Button, Card, Divider, ErrorState, IconTile, Loading, Screen, Segmented, Select, SwitchRow, Text, useConfirm, useToast } from '@/components';
 import { PinSheet } from '@/features/lock/AppLock';
 import { PrefsSheet } from '@/features/notifications/PrefsSheet';
 import { ConfirmPasswordSheet, MenuRow } from '@/features/settings/parts';
@@ -44,6 +44,9 @@ export default function SettingsScreen() {
   const [deleting, setDeleting] = useState(false);
   const [resetting, setResetting] = useState(false);
   const sessions = useQuery('sessions', () => api<{ items: SessionItem[] }>('/me/sessions'));
+  // Perangkat ini di atas; sisanya dilipat supaya halaman tidak memanjang.
+  const [allDevices, setAllDevices] = useState(false);
+  const devices = [...(sessions.data?.items ?? [])].sort((a, b) => Number(b.current) - Number(a.current));
 
   const savePref = async (body: Partial<Pick<User, 'currency' | 'dateFormat' | 'theme' | 'paydayDay'>>) => {
     try {
@@ -146,7 +149,7 @@ export default function SettingsScreen() {
     await logout();
   };
 
-  const currencyOptions = CURRENCIES.map((c) => ({ value: c.code, label: `${c.symbol} · ${c.label}`, description: c.code }));
+  const currencyOptions = CURRENCIES.map((c) => ({ value: c.code, label: c.label, description: `${c.symbol} · ${c.code}` }));
   const dateOptions = DATE_FORMATS.map((f) => ({ value: f, label: f }));
   const paydayOptions = Array.from({ length: 28 }, (_, i) => ({ value: String(i + 1), label: i ? `Tanggal ${i + 1}` : 'Tanggal 1 (bulan kalender)' }));
   const today = todayJakarta();
@@ -177,7 +180,7 @@ export default function SettingsScreen() {
         {/* "Bulan ini" di Beranda & Laporan dihitung dari tanggal gajian sampai sehari sebelum gajian berikutnya. */}
         <Select
           label="Tanggal gajian"
-          rowIcon={Banknote}
+          rowIcon={Briefcase}
           value={String(user?.paydayDay ?? 1)}
           options={paydayOptions}
           onChange={(v) => v && Number(v) !== (user?.paydayDay ?? 1) && savePref({ paydayDay: Number(v) })}
@@ -276,50 +279,31 @@ export default function SettingsScreen() {
       <AutoCaptureSetting title={<Group title="Catat otomatis" />} />
 
       <Group title="Privasi" />
-      <Card style={{ gap: spacing.sm }}>
-        <Text weight="600">Nominal di layar</Text>
-        <Segmented
-          value={hideAmounts ? 'hide' : 'show'}
-          onChange={(v) => (v === 'hide') !== hideAmounts && toggleHideAmounts()}
-          options={[
-            { value: 'show', label: 'Tampilkan' },
-            { value: 'hide', label: 'Sembunyikan' },
-          ]}
-          testID="settings-hide-amounts"
-        />
-        <Text weight="600" style={{ marginTop: spacing.md }}>
-          Kunci aplikasi dengan PIN
-        </Text>
-        <Text variant="caption" color="textMuted">
-          Diminta saat aplikasi dibuka dan setelah ditinggal lebih dari 1 menit.
-        </Text>
-        <Segmented
-          value={pinOn ? 'on' : 'off'}
-          onChange={(v) => (v === 'on') !== pinOn && setPinMode(v === 'on' ? 'set' : 'disable')}
-          options={[
-            { value: 'off', label: 'Mati' },
-            { value: 'on', label: 'Aktif' },
-          ]}
-          testID="settings-pin"
-        />
+      <Card style={{ gap: spacing.lg }}>
+        <View style={{ gap: spacing.sm }}>
+          <Text weight="600">Nominal di layar</Text>
+          <Segmented
+            value={hideAmounts ? 'hide' : 'show'}
+            onChange={(v) => (v === 'hide') !== hideAmounts && toggleHideAmounts()}
+            options={[
+              { value: 'show', label: 'Tampilkan' },
+              { value: 'hide', label: 'Sembunyikan' },
+            ]}
+            testID="settings-hide-amounts"
+          />
+        </View>
+        <SwitchRow title="Kunci dengan PIN" hint="Diminta setiap kali aplikasi dibuka" value={pinOn} onChange={(v) => setPinMode(v ? 'set' : 'disable')} testID="settings-pin" />
         {pinOn && bioOk ? (
-          <>
-            <Text weight="600" style={{ marginTop: spacing.sm }}>
-              Buka dengan sidik jari / wajah
-            </Text>
-            <Segmented
-              value={bioOn ? 'on' : 'off'}
-              onChange={async (v) => {
-                await setBioEnabled(v === 'on');
-                setBioOn(v === 'on');
-              }}
-              options={[
-                { value: 'off', label: 'Mati' },
-                { value: 'on', label: 'Aktif' },
-              ]}
-              testID="settings-bio"
-            />
-          </>
+          <SwitchRow
+            title="Sidik jari atau wajah"
+            hint="Buka kunci tanpa mengetik PIN"
+            value={bioOn}
+            onChange={async (v) => {
+              await setBioEnabled(v);
+              setBioOn(v);
+            }}
+            testID="settings-bio"
+          />
         ) : null}
         {pinOn ? <Button title="Ubah PIN" variant="secondary" size="sm" onPress={() => setPinMode('change')} style={{ alignSelf: 'flex-start' }} /> : null}
       </Card>
@@ -350,11 +334,11 @@ export default function SettingsScreen() {
           testID="settings-backup"
         />
         <Divider />
-        <MenuRow icon={Upload} label={busy === 'pick' ? 'Membaca berkas…' : 'Restore data'} onPress={() => busy || pickBackup()} testID="settings-restore" />
+        <MenuRow icon={Upload} label={busy === 'pick' ? 'Membaca berkas…' : 'Pulihkan dari backup'} onPress={() => busy || pickBackup()} testID="settings-restore" />
         <Divider />
         <MenuRow
           icon={FileSpreadsheet}
-          label={busy === 'export' ? 'Menyiapkan Excel…' : 'Export seluruh data'}
+          label={busy === 'export' ? 'Menyiapkan Excel…' : 'Export semua ke Excel'}
           onPress={() => busy || download('export', '/me/export', `rupialog-semua-data-${today}.xlsx`, 'Export Excel diunduh.')}
           testID="settings-export"
         />
@@ -374,23 +358,22 @@ export default function SettingsScreen() {
         ) : !sessions.data ? (
           <Loading />
         ) : (
-          sessions.data.items.map((s) => (
+          (allDevices ? devices : devices.slice(0, 3)).map((s) => (
             <View key={s.id} style={styles.session} testID="session-row">
-              <View style={[styles.sessionIcon, { backgroundColor: colors.primarySoft }]}>
-                {/^(Aplikasi|.*(Android|iOS))/.test(s.device) ? <Smartphone size={18} color={colors.primary} /> : <MonitorSmartphone size={18} color={colors.primary} />}
-              </View>
+              <IconTile icon={/^(Aplikasi|.*(Android|iOS))/.test(s.device) ? Smartphone : MonitorSmartphone} color={colors.primaryText} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text weight="600" numberOfLines={1}>
                   {s.device}
                 </Text>
-                <Text variant="tiny" color="textMuted">
-                  Masuk {formatDMY(s.lastActiveAt.slice(0, 10))} · berlaku s.d. {formatDMY(s.expiresAt.slice(0, 10))}
+                <Text variant="tiny" weight="400" color="textMuted">
+                  Masuk {formatDMY(s.lastActiveAt.slice(0, 10))}
                 </Text>
               </View>
               {s.current ? <Badge label="Perangkat ini" tone="primary" /> : <Button title="Keluarkan" size="sm" variant="outline" onPress={() => revoke(s)} accessibilityLabel={`Keluarkan ${s.device}`} />}
             </View>
           ))
         )}
+        {devices.length > 3 ? <Button title={allDevices ? 'Tampilkan lebih sedikit' : `Lihat semua (${devices.length})`} variant="ghost" size="sm" onPress={() => setAllDevices(!allDevices)} style={{ marginBottom: spacing.sm }} /> : null}
         <Divider />
         <MenuRow icon={MonitorSmartphone} label="Keluar dari semua perangkat" onPress={logoutAll} />
         <Divider />
@@ -409,8 +392,8 @@ export default function SettingsScreen() {
         onClose={() => setRestore(null)}
         title="Pulihkan data dari backup?"
         message={`Berkas: ${restore?.name ?? ''}${restore?.summary.exportedAt ? ` (dibuat ${formatDMY(restore.summary.exportedAt.slice(0, 10))})` : ''}${
-          counts ? ` — ${counts.accounts ?? 0} akun, ${counts.transactions ?? 0} transaksi, ${counts.notes ?? 0} catatan.` : '.'
-        }\n\nSeluruh data Anda saat ini akan DIGANTI dengan isi backup, termasuk lampiran yang ada (lampiran tidak ikut dalam backup). Jika berkas tidak valid, data Anda tidak berubah.`}
+          counts ? `. Isinya ${counts.accounts ?? 0} akun, ${counts.transactions ?? 0} transaksi, dan ${counts.notes ?? 0} catatan.` : '.'
+        }\n\nSeluruh data Anda saat ini akan diganti dengan isi backup. Lampiran yang ada ikut terhapus karena tidak termasuk dalam backup.`}
         confirmLabel="Pulihkan data"
         danger
         onConfirm={doRestore}
@@ -419,9 +402,9 @@ export default function SettingsScreen() {
         visible={resetting}
         onClose={() => setResetting(false)}
         title="Reset semua data?"
-        message={`Semua transaksi, akun dompet, kategori buatan sendiri, anggaran, tabungan, utang, tagihan, catatan, dan lampiran akan dihapus. Setelah itu data kembali seperti akun baru: akun Uang Tunai dan kategori bawaan.
+        message={`Semua transaksi, akun, kategori buatan sendiri, anggaran, tabungan, utang, tagihan, catatan, dan lampiran akan dihapus. Profil, password, dan pengaturan tetap.
 
-Profil, email, password, dan pengaturan tetap. Tindakan ini tidak dapat dibatalkan, jadi unduh backup terlebih dahulu bila perlu.`}
+Tindakan ini tidak dapat dibatalkan. Unduh backup terlebih dahulu bila perlu.`}
         confirmLabel="Reset data"
         danger
         onConfirm={resetData}
@@ -449,7 +432,6 @@ const styles = StyleSheet.create({
   group: { marginTop: spacing.xl, marginBottom: spacing.sm, marginLeft: spacing.xs, letterSpacing: 0.6, textTransform: 'uppercase' },
   groupLabel: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xs },
   session: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, minHeight: 56 },
-  sessionIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });
 
 function Group({ title, first }: { title: string; first?: boolean }) {

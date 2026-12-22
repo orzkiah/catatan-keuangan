@@ -96,11 +96,11 @@ function MonthCalendar({
   return (
     <View>
       <View style={styles.nav}>
-        <IconButton icon={ChevronLeft} accessibilityLabel="Bulan sebelumnya" onPress={() => onCursor(addMonths(cursor, -1))} size={36} variant="plain" />
+        <IconButton icon={ChevronLeft} accessibilityLabel="Bulan sebelumnya" onPress={() => onCursor(addMonths(cursor, -1))} variant="plain" />
         <Text variant="subheading" style={{ flex: 1 }} align="center">
           {formatMonthYear(cursor)}
         </Text>
-        <IconButton icon={ChevronRight} accessibilityLabel="Bulan berikutnya" onPress={() => onCursor(addMonths(cursor, 1))} size={36} variant="plain" />
+        <IconButton icon={ChevronRight} accessibilityLabel="Bulan berikutnya" onPress={() => onCursor(addMonths(cursor, 1))} variant="plain" />
       </View>
       <View style={styles.week}>
         {WEEK_HEADER.map((d) => (
@@ -139,13 +139,13 @@ function MonthCalendar({
                   aria-disabled={!!disabled}
                   disabled={!!disabled}
                   onPress={() => onPick(d)}
-                  style={[styles.day, end && { backgroundColor: colors.primary }]}
+                  style={({ pressed }) => [styles.day, (pressed || end) && { backgroundColor: end ? colors.primary : colors.surfaceAlt }]}
                 >
                   <Text
                     variant="label"
                     weight={end || d === today ? '700' : '500'}
                     style={{
-                      color: end ? colors.onPrimary : disabled ? colors.border : d === today ? colors.primary : inMonth ? colors.text : colors.textFaint,
+                      color: end ? colors.onPrimary : disabled ? colors.border : d === today ? colors.primaryText : inMonth ? colors.text : colors.textFaint,
                     }}
                   >
                     {Number(d.slice(8))}
@@ -169,9 +169,9 @@ export function DateRangeCalendar({ from, to, onChange }: { from: ISODate | null
     else onChange(from, d);
   };
   return (
-    <View style={{ gap: spacing.md }}>
-      <Text variant="caption" color="textMuted" align="center">
-        {from ? formatDMY(from) : 'Pilih tanggal awal'} – {to ? formatDMY(to) : from ? 'pilih tanggal akhir' : '…'}
+    <View style={{ gap: spacing.sm }}>
+      <Text variant="label" color={from && to ? 'text' : 'textMuted'} align="center">
+        {!from ? 'Ketuk tanggal awal' : !to ? `Mulai ${formatDMY(from)}, lalu ketuk tanggal akhir` : `${formatDMY(from)} – ${formatDMY(to)}`}
       </Text>
       <MonthCalendar cursor={cursor} onCursor={setCursor} from={from} to={to ?? from} onPick={pick} />
     </View>

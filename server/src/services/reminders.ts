@@ -108,7 +108,7 @@ export async function checkReminders(userId: string, opts: { today?: string; now
         userId,
         type: 'DAILY_REMINDER',
         title: 'Sudah catat transaksi hari ini?',
-        body: 'Belum ada transaksi tercatat hari ini. Catat sekarang agar laporanmu tetap akurat.',
+        body: 'Belum ada transaksi tercatat hari ini. Catat sekarang agar laporan Anda tetap akurat.',
         link: '/transaction/form',
         dedupeKey: `daily:${today}`,
       });
@@ -188,7 +188,7 @@ export async function upcomingSchedule(userId: string, opts: { today?: string; n
     for (let i = 0; i < 7; i++) {
       const d = addDays(today, i);
       if (i === 0 && loggedToday) continue;
-      if (future(d, t)) out.push({ id: `daily:${d}`, at: at(d, t), title: 'Sudah catat transaksi hari ini?', body: 'Catat pemasukan dan pengeluaran hari ini agar laporanmu tetap akurat.', link: '/transaction/form' });
+      if (future(d, t)) out.push({ id: `daily:${d}`, at: at(d, t), title: 'Sudah catat transaksi hari ini?', body: 'Catat pemasukan dan pengeluaran hari ini agar laporan Anda tetap akurat.', link: '/transaction/form' });
     }
   }
 

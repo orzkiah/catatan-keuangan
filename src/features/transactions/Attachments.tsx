@@ -81,7 +81,7 @@ export function Attachments({ transactionId, noteId, onChange }: { transactionId
   return (
     <Card style={{ gap: spacing.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        <Paperclip size={18} color={colors.primary} />
+        <Paperclip size={18} color={colors.primaryText} />
         <Text variant="subheading" style={{ flex: 1 }}>
           Lampiran {items.length ? `(${items.length})` : ''}
         </Text>
@@ -94,7 +94,7 @@ export function Attachments({ transactionId, noteId, onChange }: { transactionId
       ) : null}
       {data && items.length === 0 ? (
         <Text variant="caption" color="textMuted">
-          Simpan foto struk, nota, atau invoice (JPG, PNG, WEBP, HEIC, PDF · maks. 5 MB).
+          Foto struk atau nota, maksimal 5 MB.
         </Text>
       ) : null}
 
@@ -107,7 +107,7 @@ export function Attachments({ transactionId, noteId, onChange }: { transactionId
                   <Image source={{ uri: `${API_URL}${a.url}` }} style={styles.thumb} resizeMode="cover" accessibilityIgnoresInvertColors />
                 ) : (
                   <View style={[styles.thumb, { alignItems: 'center', justifyContent: 'center' }]}>
-                    <FileText size={30} color={colors.primary} />
+                    <FileText size={30} color={colors.primaryText} />
                     <Text variant="tiny" color="textMuted">
                       {a.mimeType === 'application/pdf' ? 'PDF' : 'HEIC'}
                     </Text>

@@ -1,4 +1,4 @@
-// Grafik "Anggaran vs realisasi" di Beranda: satu bilah progres total + batang horizontal per kategori.
+// Grafik "Anggaran terpakai" di Beranda: satu bilah progres total + batang horizontal per kategori.
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { formatRupiah, formatRupiahShort } from '@shared/money';
@@ -14,7 +14,7 @@ const MAX_ROWS = 5;
 export function BudgetChart({ budget }: { budget: NonNullable<Dashboard['budget']> }) {
   const { colors } = useTheme();
   const used = budgetColor(budget.percentage, colors);
-  const budgetTint = colors.primary + '38';
+  const budgetTint = colors.primaryText + '38';
   const over = budget.remaining < 0;
   const cats = [...budget.categories].sort((a, b) => b.percentage - a.percentage);
   const shown = cats.slice(0, MAX_ROWS);
@@ -22,21 +22,17 @@ export function BudgetChart({ budget }: { budget: NonNullable<Dashboard['budget'
 
   return (
     <View style={{ gap: spacing.lg }}>
-      <View style={{ gap: spacing.md }}>
+      <View style={{ gap: spacing.sm }}>
         <View style={styles.stat}>
-          <Text variant="caption" color="textMuted">
-            Terpakai
-          </Text>
-          <Text variant="subheading" style={{ color: used }}>
+          <Text variant="label">{`${formatRupiah(budget.spent)} dari ${formatRupiah(budget.limit)}`}</Text>
+          <Text variant="label" weight="600" style={{ color: used }}>
             {budget.percentage.toLocaleString('id-ID')}%
           </Text>
         </View>
-        <ProgressBar value={budget.percentage} color={used} height={8} />
-        <View style={styles.stats}>
-          <Stat label="Anggaran" value={formatRupiah(budget.limit)} />
-          <Stat label="Realisasi" value={formatRupiah(budget.spent)} color={used} />
-          <Stat label={over ? 'Melebihi' : 'Sisa'} value={formatRupiah(Math.abs(budget.remaining))} color={over ? colors.expense : colors.income} />
-        </View>
+        <ProgressBar value={budget.percentage} color={used} />
+        <Text variant="caption" color={over ? 'expense' : 'textMuted'}>
+          {over ? 'Melebihi anggaran' : 'Sisa'} {formatRupiah(Math.abs(budget.remaining))}
+        </Text>
       </View>
 
       {shown.length ? (
@@ -45,8 +41,8 @@ export function BudgetChart({ budget }: { budget: NonNullable<Dashboard['budget'
             <Text variant="label">Per kategori</Text>
             <Legend
               items={[
-                { label: 'Anggaran', color: budgetTint },
-                { label: 'Realisasi', color: colors.primary },
+                { label: 'Batas', color: budgetTint },
+                { label: 'Terpakai', color: colors.primaryText },
               ]}
             />
           </View>
@@ -87,21 +83,7 @@ export function BudgetChart({ budget }: { budget: NonNullable<Dashboard['budget'
   );
 }
 
-function Stat({ label, value, color }: { label: string; value: string; color?: string }) {
-  return (
-    <View style={styles.stat}>
-      <Text variant="caption" color="textMuted">
-        {label}
-      </Text>
-      <Text variant="label" numberOfLines={1} style={color ? { color } : undefined}>
-        {value}
-      </Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  stats: { gap: spacing.sm },
   stat: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.sm },
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   rowHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

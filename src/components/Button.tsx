@@ -4,7 +4,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 import { Text } from './Text';
 
-type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+/** danger = konfirmasi hapus; dangerSoft = tombol hapus di halaman (tidak menyaingi tombol utama). */
+type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'dangerSoft';
 
 export function Button({
   title,
@@ -36,13 +37,14 @@ export function Button({
 
   const palette: Record<Variant, { bg: string; bgPressed: string; fg: string; border?: string }> = {
     primary: { bg: colors.primary, bgPressed: colors.primaryPressed, fg: colors.onPrimary },
-    secondary: { bg: colors.primarySoft, bgPressed: colors.border, fg: colors.primary },
-    outline: { bg: 'transparent', bgPressed: colors.surfaceAlt, fg: colors.text, border: colors.border },
-    ghost: { bg: 'transparent', bgPressed: colors.surfaceAlt, fg: colors.primary },
-    danger: { bg: colors.expense, bgPressed: colors.expense, fg: '#FFFFFF' },
+    secondary: { bg: colors.primarySoft, bgPressed: colors.primaryTint, fg: colors.primaryText },
+    outline: { bg: colors.surface, bgPressed: colors.surfaceAlt, fg: colors.text, border: colors.fieldBorder },
+    ghost: { bg: 'transparent', bgPressed: colors.surfaceAlt, fg: colors.primaryText },
+    danger: { bg: colors.danger, bgPressed: '#B3202C', fg: '#FFFFFF' },
+    dangerSoft: { bg: colors.expenseSoft, bgPressed: colors.expense + '33', fg: colors.expense },
   };
   const p = palette[variant];
-  const height = size === 'sm' ? 36 : size === 'lg' ? 54 : 46;
+  const height = size === 'sm' ? 40 : size === 'lg' ? 52 : 48;
 
   return (
     <Pressable
@@ -52,11 +54,12 @@ export function Button({
       aria-disabled={inactive} aria-busy={loading}
       disabled={inactive}
       onPress={onPress}
+      hitSlop={size === 'sm' ? 4 : undefined}
       style={({ pressed }) => [
         styles.base,
         {
           height,
-          paddingHorizontal: size === 'sm' ? spacing.md : spacing.xl,
+          paddingHorizontal: size === 'sm' ? spacing.md : spacing.lg,
           backgroundColor: pressed ? p.bgPressed : p.bg,
           borderColor: p.border ?? 'transparent',
           borderWidth: p.border ? 1 : 0,
@@ -71,7 +74,7 @@ export function Button({
       ) : (
         <View style={styles.row}>
           {Icon ? <Icon size={size === 'sm' ? 16 : 18} color={p.fg} strokeWidth={2.2} /> : null}
-          <Text variant={size === 'sm' ? 'label' : 'body'} weight="700" style={{ color: p.fg }}>
+          <Text variant={size === 'sm' ? 'label' : 'body'} weight="700" align="center" numberOfLines={1} style={{ color: p.fg, flexShrink: 1 }}>
             {title}
           </Text>
         </View>
@@ -85,24 +88,27 @@ export function IconButton({
   onPress,
   accessibilityLabel,
   variant = 'soft',
-  size = 40,
+  size = 44,
   color,
+  badge,
   disabled,
   testID,
 }: {
   icon: LucideIcon;
   onPress?: () => void;
   accessibilityLabel: string;
-  /** surface = lingkaran putih bergaris tepi + bayangan halus (mis. tombol kembali di atas latar abu) */
+  /** soft = di dalam kartu/panel; surface = di atas latar halaman (bergaris tepi, mis. tombol kembali) */
   variant?: 'soft' | 'plain' | 'primary' | 'surface';
   size?: number;
   color?: string;
+  /** Angka kecil di pojok, mis. jumlah filter aktif (0 = tidak tampil). */
+  badge?: number;
   disabled?: boolean;
   testID?: string;
 }) {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const bg = variant === 'primary' ? colors.primary : variant === 'soft' ? colors.surfaceAlt : variant === 'surface' ? colors.surface : 'transparent';
-  const surface = variant === 'surface' ? { borderWidth: 1, borderColor: colors.border, boxShadow: scheme === 'dark' ? undefined : '0px 2px 8px rgba(27, 37, 89, 0.08)' } : null;
+  const surface = variant === 'surface' ? { borderWidth: 1, borderColor: colors.border } : null;
   const fg = color ?? (variant === 'primary' ? colors.onPrimary : colors.text);
   return (
     <Pressable
@@ -114,13 +120,22 @@ export function IconButton({
       hitSlop={6}
       style={({ pressed }) => [styles.icon, { width: size, height: size, backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }, surface]}
     >
-      <Icon size={Math.round(size * 0.48)} color={fg} strokeWidth={2.2} />
+      <Icon size={Math.min(20, Math.round(size * 0.48))} color={fg} strokeWidth={2.2} />
+      {badge ? (
+        <View style={[styles.badge, { backgroundColor: colors.danger }]}>
+          <Text variant="tiny" style={{ color: '#FFFFFF' }}>
+            {badge}
+          </Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   base: { borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, maxWidth: '100%' },
   icon: { borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  // Di dalam batas tombol: kalau menonjol keluar, terpotong oleh kepala halaman di atasnya.
+  badge: { position: 'absolute', top: 2, right: 2, minWidth: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
 });

@@ -59,7 +59,7 @@ export default function DetectedScreen() {
           const brand = BRANDS.find((b) => b.key === d.brand);
           const x = draftOf(d, accounts.data?.items ?? [], categories.data?.items ?? []);
           const income = x.type === 'INCOME';
-          const tone = x.type === 'TRANSFER' ? colors.transfer : income ? colors.income : colors.expense;
+          const transfer = x.type === 'TRANSFER';
           const catName = categories.data?.items.find((c) => c.id === x.categoryId)?.name;
           return (
             <Card key={d.id} style={{ gap: spacing.md }}>
@@ -70,12 +70,12 @@ export default function DetectedScreen() {
                     {x.name}
                   </Text>
                   <Text variant="caption" color="textMuted" numberOfLines={1}>
-                    {x.type === 'TRANSFER' ? 'Transfer antar-akun' : (catName ?? 'Pilih kategori')} · {d.time}
+                    {d.time} · {transfer ? 'Transfer antar-akun' : (catName ?? 'Pilih kategori')}
                   </Text>
                 </View>
-                <Text weight="600" style={{ color: tone, fontVariant: ['tabular-nums'] }}>
-                  {x.type === 'TRANSFER' ? '' : income ? '+' : '−'}
-                  {formatRupiah(d.amount)}
+                {/* Warna & tanda sama dengan daftar transaksi. */}
+                <Text weight="600" color={transfer ? 'textMuted' : income ? 'income' : 'text'} style={{ fontVariant: ['tabular-nums'] }}>
+                  {transfer ? formatRupiah(d.amount) : formatRupiah(income ? d.amount : -d.amount, { sign: true })}
                 </Text>
               </View>
               <Text variant="caption" color="textMuted" numberOfLines={2}>
@@ -108,7 +108,7 @@ export default function DetectedScreen() {
                 {BRANDS.find((b) => b.key === brandForPackage(l.pkg))?.name ?? l.pkg} · {l.result === 'saved' ? 'terdeteksi' : l.result === 'dupe' ? 'sudah ada' : 'dilewati (bukan transaksi)'}
               </Text>
               <Text variant="caption" color="textMuted" numberOfLines={3}>
-                {l.title} — {l.text}
+                {l.title}: {l.text}
               </Text>
             </View>
           ))}

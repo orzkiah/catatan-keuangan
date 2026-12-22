@@ -1,11 +1,11 @@
 import * as Crypto from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Camera, Clock, ImagePlus, ScanLine, Star, StickyNote, Tag as TagIcon, Trash2, X } from 'lucide-react-native';
+import { Camera, ChevronDown, ChevronUp, Clock, ImagePlus, ScanLine, Star, StickyNote, Tag as TagIcon, Trash2, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { isValidISODate, isValidTime, nowTimeJakarta, todayJakarta, type ISODate } from '@shared/dates';
-import { currencySymbol, formatRupiah, MAX_AMOUNT, parseRupiahInput, formatThousands } from '@shared/money';
-import { Button, Card, DateField, ErrorState, Loading, Screen, Segmented, Select, Text, TextField, useConfirm, useToast } from '@/components';
+import { currencySymbol, MAX_AMOUNT, parseRupiahInput, formatThousands } from '@shared/money';
+import { Button, Card, DateField, ErrorState, IconButton, Loading, Screen, Segmented, Select, Text, TextField, useConfirm, useToast } from '@/components';
 import { accountOptions, categoryPick, categoryPickerOptions, refreshFinance, splitCategoryPick, useAccounts, useCategories } from '@/features/data';
 import { errorMessage, fieldErrors, useApi, useAuth, useFetchRaw } from '@/lib/auth';
 import { uploadFile } from '@/lib/files';
@@ -78,6 +78,7 @@ export default function TransactionForm() {
     tags: [],
   });
   const [tagInput, setTagInput] = useState('');
+  const [moreOpen, setMoreOpen] = useState(false);
   const [errors, setErrors] = useState<Record<string, string | null | undefined>>({});
   const [saving, setSaving] = useState(false);
   const [loadingTx, setLoadingTx] = useState(!!editId);
@@ -171,6 +172,7 @@ export default function TransactionForm() {
           note: t.note ?? '',
           tags: t.tags,
         });
+        setMoreOpen(!!t.note || t.tags.length > 0 || t.status === 'PENDING');
       })
       .catch((e) => setLoadError(errorMessage(e)))
       .finally(() => setLoadingTx(false));
@@ -273,9 +275,16 @@ export default function TransactionForm() {
   };
 
   const typeColor = form.type === 'INCOME' ? colors.income : form.type === 'EXPENSE' ? colors.expense : colors.transfer;
+  // Isian yang tersembunyi tetap terlihat ringkasannya, supaya metode bayar yang terisi otomatis tidak luput.
+  const extras = [
+    form.paymentMethod && PAYMENT_METHOD_LABEL[form.paymentMethod],
+    form.status === 'PENDING' && 'Tertunda',
+    form.note.trim() && 'Ada catatan',
+    form.tags.length > 0 && `${form.tags.length} tag`,
+  ].filter(Boolean);
 
-  if (loadingTx) return <Screen title="Edit Transaksi" back bottomInset={false}><Loading /></Screen>;
-  if (loadError) return <Screen title="Edit Transaksi" back bottomInset={false}><ErrorState message={loadError} /></Screen>;
+  if (loadingTx) return <Screen title="Edit transaksi" back bottomInset={false}><Loading /></Screen>;
+  if (loadError) return <Screen title="Edit transaksi" back bottomInset={false}><ErrorState message={loadError} /></Screen>;
 
   return (
     <Screen
@@ -285,26 +294,26 @@ export default function TransactionForm() {
       bottomInset={false}
       right={
         editId ? (
-          <Button title="Hapus" icon={Trash2} variant="ghost" size="sm" onPress={remove} />
+          <IconButton icon={Trash2} variant="surface" color={colors.expense} accessibilityLabel="Hapus transaksi" onPress={remove} />
         ) : (
           <Button title="Favorit" icon={Star} variant="ghost" size="sm" onPress={addFavorite} accessibilityLabel="Simpan isian ini sebagai favorit" />
         )
       }
       footer={
         <View style={{ flexDirection: 'row', gap: spacing.md }}>
-          {!editId ? <Button title="Simpan & tambah lagi" variant="secondary" onPress={() => save(true)} disabled={saving} style={{ flex: 1 }} /> : null}
-          <Button title={editId ? 'Simpan perubahan' : 'Simpan'} onPress={() => save(false)} loading={saving} style={{ flex: 1 }} size="lg" testID="tx-save" />
+          {!editId ? <Button title="Simpan & baru" accessibilityLabel="Simpan lalu tambah transaksi lagi" variant="secondary" onPress={() => save(true)} disabled={saving} style={{ flex: 1 }} /> : null}
+          <Button title={editId ? 'Simpan perubahan' : 'Simpan'} onPress={() => save(false)} loading={saving} style={{ flex: 1 }} testID="tx-save" />
         </View>
       }
     >
       {!editId && ocrSupported ? (
         <View style={styles.scanRow}>
-          <ScanLine size={18} color={colors.primary} />
+          <ScanLine size={18} color={colors.primaryText} />
           <Text variant="label" style={{ flex: 1 }}>
             {scanning ? 'Membaca struk…' : receipt ? 'Struk terlampir' : 'Isi otomatis dari foto struk'}
           </Text>
-          <Button title="Kamera" icon={Camera} size="sm" variant="secondary" onPress={() => scan('camera')} disabled={scanning} />
-          <Button title="Galeri" icon={ImagePlus} size="sm" variant="ghost" onPress={() => scan('library')} disabled={scanning} accessibilityLabel="Pilih foto struk dari galeri" />
+          <IconButton icon={Camera} variant="surface" onPress={() => scan('camera')} disabled={scanning} accessibilityLabel="Foto struk dengan kamera" />
+          <IconButton icon={ImagePlus} variant="surface" onPress={() => scan('library')} disabled={scanning} accessibilityLabel="Pilih foto struk dari galeri" />
         </View>
       ) : null}
       {!editId ? (
@@ -378,7 +387,7 @@ export default function TransactionForm() {
           label="Kategori"
           required
           searchable
-          placeholder="Pilih kategori, mis. Listrik atau Gaji"
+          placeholder="Pilih kategori"
           value={categoryPick(form.categoryId, form.subcategoryId)}
           onChange={(v) => setForm((f) => ({ ...f, ...splitCategoryPick(v) }))}
           options={categoryPickerOptions(categories.data?.items, form.type)}
@@ -415,62 +424,75 @@ export default function TransactionForm() {
         </View>
       </View>
 
-      <View style={styles.two}>
-        <View style={{ flex: 1 }}>
-          <Select
-            label="Metode pembayaran"
-            value={form.paymentMethod}
-            onChange={(v) => set('paymentMethod', v)}
-            allowClear
-            clearLabel="Tidak ditentukan"
-            placeholder="Opsional"
-            options={(Object.keys(PAYMENT_METHOD_LABEL) as PaymentMethod[]).map((m) => ({ value: m, label: PAYMENT_METHOD_LABEL[m] }))}
+      <Pressable
+        accessibilityRole="button"
+        aria-expanded={moreOpen}
+        onPress={() => setMoreOpen(!moreOpen)}
+        style={({ pressed }) => [styles.more, { backgroundColor: pressed ? colors.surfaceAlt : colors.surface, borderColor: colors.border }]}
+        testID="tx-more"
+      >
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text weight="600">Detail lainnya</Text>
+          <Text variant="caption" color="textMuted" numberOfLines={1}>
+            {extras.length ? extras.join(', ') : 'Metode bayar, status, catatan, tag'}
+          </Text>
+        </View>
+        {moreOpen ? <ChevronUp size={20} color={colors.textMuted} /> : <ChevronDown size={20} color={colors.textMuted} />}
+      </Pressable>
+
+      {moreOpen ? (
+        <>
+          <View style={styles.two}>
+            <View style={{ flex: 1 }}>
+              <Select
+                label="Metode bayar"
+                value={form.paymentMethod}
+                onChange={(v) => set('paymentMethod', v)}
+                allowClear
+                clearLabel="Tidak ditentukan"
+                placeholder="Opsional"
+                options={(Object.keys(PAYMENT_METHOD_LABEL) as PaymentMethod[]).map((m) => ({ value: m, label: PAYMENT_METHOD_LABEL[m] }))}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Select
+                label="Status"
+                value={form.status}
+                onChange={(v) => set('status', v ?? 'COMPLETED')}
+                options={[
+                  { value: 'COMPLETED', label: 'Selesai', description: 'Dihitung ke saldo & laporan' },
+                  { value: 'PENDING', label: 'Tertunda', description: 'Belum memengaruhi saldo' },
+                ]}
+              />
+            </View>
+          </View>
+
+          <TextField label="Catatan" icon={StickyNote} value={form.note} onChangeText={(v) => set('note', v)} placeholder="Opsional" multiline maxLength={1000} />
+
+          <TextField
+            label="Tag"
+            icon={TagIcon}
+            value={tagInput}
+            onChangeText={(v) => (v.endsWith(',') ? (setTagInput(v.slice(0, -1)), setTimeout(addTag, 0)) : setTagInput(v))}
+            onSubmitEditing={addTag}
+            onBlur={addTag}
+            placeholder="Ketik lalu tekan Enter, mis. kantor"
+            hint={form.tags.length ? undefined : 'Maksimal 10 tag.'}
+            maxLength={40}
           />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Select
-            label="Status"
-            value={form.status}
-            onChange={(v) => set('status', v ?? 'COMPLETED')}
-            options={[
-              { value: 'COMPLETED', label: 'Selesai', description: 'Dihitung ke saldo & laporan' },
-              { value: 'PENDING', label: 'Tertunda', description: 'Belum memengaruhi saldo' },
-            ]}
-          />
-        </View>
-      </View>
-
-      <TextField label="Catatan" icon={StickyNote} value={form.note} onChangeText={(v) => set('note', v)} placeholder="Opsional" multiline maxLength={1000} />
-
-      <TextField
-        label="Tag"
-        icon={TagIcon}
-        value={tagInput}
-        onChangeText={(v) => (v.endsWith(',') ? (setTagInput(v.slice(0, -1)), setTimeout(addTag, 0)) : setTagInput(v))}
-        onSubmitEditing={addTag}
-        onBlur={addTag}
-        placeholder="Ketik lalu tekan Enter, mis. kantor"
-        hint={form.tags.length ? undefined : 'Maksimal 10 tag.'}
-        maxLength={40}
-      />
-      {form.tags.length ? (
-        <View style={styles.tags}>
-          {form.tags.map((t) => (
-            <Pressable key={t} accessibilityRole="button" accessibilityLabel={`Hapus tag ${t}`} hitSlop={10} onPress={() => set('tags', form.tags.filter((x) => x !== t))} style={[styles.tag, { backgroundColor: colors.primarySoft }]}>
-              <Text variant="label" color="primary">
-                #{t}
-              </Text>
-              <X size={14} color={colors.primary} />
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-
-      {form.amount ? (
-        <Text variant="caption" color="textMuted" align="center" style={{ marginTop: spacing.sm }}>
-          {form.type === 'INCOME' ? 'Menambah' : form.type === 'EXPENSE' ? 'Mengurangi' : 'Memindahkan'} {formatRupiah(form.amount)}
-          {form.status === 'PENDING' ? ' (setelah ditandai selesai)' : ''}
-        </Text>
+          {form.tags.length ? (
+            <View style={styles.tags}>
+              {form.tags.map((t) => (
+                <Pressable key={t} accessibilityRole="button" accessibilityLabel={`Hapus tag ${t}`} hitSlop={4} onPress={() => set('tags', form.tags.filter((x) => x !== t))} style={({ pressed }) => [styles.tag, { backgroundColor: pressed ? colors.primaryTint : colors.primarySoft }]}>
+                  <Text variant="label" color="primary">
+                    #{t}
+                  </Text>
+                  <X size={14} color={colors.primaryText} />
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+        </>
       ) : null}
     </Screen>
   );
@@ -480,6 +502,7 @@ const styles = StyleSheet.create({
   amount: { fontSize: 36, maxWidth: 300, textAlign: 'left', paddingVertical: spacing.xs },
   two: { flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap' },
   scanRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
+  more: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderWidth: 1, borderRadius: radius.lg, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, marginBottom: spacing.lg },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: -spacing.sm, marginBottom: spacing.lg },
-  tag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.pill },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.md, minHeight: 40, borderRadius: radius.pill },
 });

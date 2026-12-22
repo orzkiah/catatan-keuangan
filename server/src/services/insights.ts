@@ -1,6 +1,7 @@
 // Ringkasan otomatis: perbandingan pengeluaran per kategori dengan periode sebelumnya yang sama panjang.
 // Angka dikirim mentah (bukan kalimat) agar aplikasi bisa memformat & menyamarkan nominal sesuai setelan.
-import { addDays, diffDays, endOfMonth, startOfMonth } from '../../../shared/dates.ts';
+import { addDays, diffDays } from '../../../shared/dates.ts';
+import { cycleEnd, cycleStart, previousRange } from '../../../shared/periods.ts';
 import { prisma } from '../db.ts';
 import { toDbDate } from '../lib/serialize.ts';
 import { incomeExpense } from './ledger.ts';
@@ -26,19 +27,19 @@ const pct = (now: number, before: number) => Math.round(((now - before) / before
 const MIN_DIFF = 50_000;
 const MIN_PCT = 15;
 
-export async function periodInsights(userId: string, from: string, to: string, today: string): Promise<Insight[]> {
+export async function periodInsights(userId: string, from: string, to: string, today: string, paydayDay = 1): Promise<Insight[]> {
   const length = diffDays(from, to) + 1;
-  const prevTo = addDays(from, -1);
-  const prevFrom = addDays(prevTo, -(length - 1));
-  // Periode berjalan dibandingkan sampai hari ini saja (mis. 1–18 Des vs 1–18 Nov), bukan bulan penuh.
+  const prev = previousRange(from, to);
+  // Periode berjalan dibandingkan sampai hari yang sama saja (mis. 1–18 Des vs 1–18 Nov), periode yang sudah lewat secara utuh.
   const cut = to > today && from <= today ? today : to;
-  const cutPrev = addDays(prevFrom, diffDays(from, cut));
+  const sameDay = addDays(prev.from, diffDays(from, cut));
+  const cutPrev = cut < to && sameDay < prev.to ? sameDay : prev.to;
 
   const [now, before, totals, totalsPrev] = await Promise.all([
     expenseByCategory(userId, from, cut),
-    expenseByCategory(userId, prevFrom, cutPrev),
+    expenseByCategory(userId, prev.from, cutPrev),
     incomeExpense(userId, from, cut),
-    incomeExpense(userId, prevFrom, cutPrev),
+    incomeExpense(userId, prev.from, cutPrev),
   ]);
   const ids = [...new Set([...now.keys(), ...before.keys()])];
   const cats = new Map((await prisma.category.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((c) => [c.id, c.name]));
@@ -56,8 +57,8 @@ export async function periodInsights(userId: string, from: string, to: string, t
   if (up) out.push(up.prev ? { kind: 'category_up', category: cats.get(up.id)!, current: up.cur, previous: up.prev, pct: pct(up.cur, up.prev) } : { kind: 'category_new', category: cats.get(up.id)!, current: up.cur });
   if (down) out.push({ kind: 'category_down', category: cats.get(down.id)!, current: down.cur, previous: down.prev, pct: pct(down.cur, down.prev) });
 
-  // Proyeksi hanya untuk bulan kalender yang sedang berjalan dan setelah minimal 5 hari data.
-  if (from === startOfMonth(today) && to === endOfMonth(today)) {
+  // Proyeksi hanya untuk periode bulanan yang sedang berjalan (mulai tanggal gajian) dan setelah minimal 5 hari data.
+  if (from === cycleStart(today, paydayDay) && to === cycleEnd(today, paydayDay)) {
     const elapsed = diffDays(from, today) + 1;
     if (elapsed >= 5 && totals.expense > 0) {
       const projected = Math.round((totals.expense / elapsed) * length);

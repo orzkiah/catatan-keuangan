@@ -1,16 +1,15 @@
 import { router } from 'expo-router';
-import { Bell, PieChart, PiggyBank, Plus, Receipt, Scale, type LucideIcon } from 'lucide-react-native';
+import { Bell, ChevronRight, PieChart, PiggyBank, Plus, Receipt, Scale, type LucideIcon } from 'lucide-react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { formatShort, formatWithDay, MONTHS_SHORT_ID, nowTimeJakarta, todayJakarta } from '@shared/dates';
+import { formatMonthYear, formatShort, formatWithDay, MONTHS_SHORT_ID, nowTimeJakarta, todayJakarta } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
 import { periodRange, type Period } from '@shared/periods';
-import { Button, Card, EmptyState, ErrorState, Loading, Screen, SectionHeader, Text, UserAvatar } from '@/components';
+import { Badge, Button, Card, EmptyState, ErrorState, IconTile, Loading, Screen, SectionHeader, Text, UserAvatar } from '@/components';
 import { GroupedBarChart, Legend } from '@/components/Charts';
 import { BalanceTrend } from '@/features/dashboard/BalanceTrend';
-import { budgetColor } from '@/features/budgets/colors';
 import { BudgetChart } from '@/features/dashboard/BudgetChart';
 import { HeroCards } from '@/features/dashboard/HeroCards';
 import { QuickMenu } from '@/features/dashboard/QuickMenu';
@@ -147,45 +146,53 @@ function DashboardBody({ d, isDesktop, periodRow }: { d: Dashboard; isDesktop: b
       </Animated.View>
       {d.safeToSpend ? <SafeToSpendCard s={d.safeToSpend} /> : null}
       <DetectedBanner />
+      {/* Transaksi terbaru tidak bergantung pada periode, jadi tampil sebelum Ringkasan. */}
+      <View style={{ marginBottom: spacing.xxl }}>
+        {isEmpty ? (
+          <Card>
+            <EmptyState
+              icon={Receipt}
+              title="Belum ada transaksi"
+              message="Catat pemasukan atau pengeluaran pertama Anda. Grafik dan laporan akan terisi otomatis."
+              actionLabel="Catat transaksi"
+              onAction={() => router.push('/transaction/form')}
+            />
+          </Card>
+        ) : (
+          <>
+            <SectionHeader tight title="Transaksi terbaru" action={<Button title="Lihat semua" variant="ghost" size="sm" onPress={() => router.navigate('/transactions')} />} />
+            <View style={{ gap: spacing.sm }}>
+              {d.recent.slice(0, isDesktop ? 6 : 4).map((t) => (
+                <TxRow key={t.id} t={t} boxed />
+              ))}
+            </View>
+          </>
+        )}
+      </View>
       {periodRow}
       <View style={{ height: spacing.md }} />
-      <InsightCard items={d.insights ?? []} />
-
-      {isEmpty ? (
-        <Card style={{ marginBottom: spacing.lg }}>
-          <EmptyState
-            icon={Receipt}
-            title="Belum ada transaksi"
-            message="Mulai catat pemasukan atau pengeluaran pertamamu. Dashboard, grafik, dan laporan akan terisi otomatis."
-            actionLabel="Tambah transaksi pertama"
-            onAction={() => router.push('/transaction/form')}
-          />
-        </Card>
-      ) : null}
+      <InsightCard items={d.insights ?? []} running={d.period.to > todayJakarta()} />
 
       <Animated.View entering={FadeInDown.delay(120).duration(450)} style={[styles.grid, { gap: spacing.md }]}>
         <StatTile
-          label="Sisa anggaran bulan ini"
+          label="Sisa anggaran"
           value={d.budget ? formatRupiah(d.budget.remaining) : 'Belum diatur'}
-          pill={d.budget ? `${d.budget.percentage.toLocaleString('id-ID')}%` : undefined}
-          bar={d.budget ? { pct: d.budget.percentage, color: budgetColor(d.budget.percentage, colors) } : undefined}
-          sub={d.budget ? `Terpakai ${d.budget.percentage.toLocaleString('id-ID')}%` : 'Ketuk untuk mengatur'}
+          // Anggaran selalu per bulan kalender, bukan periode terpilih: sebut nama bulannya.
+          sub={d.budget ? `${d.budget.percentage.toLocaleString('id-ID')}% terpakai, ${MONTHS_SHORT_ID[Number(d.budget.month.slice(5)) - 1]}` : 'Ketuk untuk mengatur'}
           onPress={() => router.push('/budget')}
           isDesktop={isDesktop}
           icon={PieChart}
         />
-        <StatTile label="Total tabungan" value={formatRupiah(d.totalSavings)} sub="Lihat target tabungan" onPress={() => router.push('/savings')} isDesktop={isDesktop} icon={PiggyBank} />
+        <StatTile label="Total tabungan" value={formatRupiah(d.totalSavings)} sub="Dari semua target" onPress={() => router.push('/savings')} isDesktop={isDesktop} icon={PiggyBank} />
         <StatTile
-          label="Pengeluaran / pemasukan"
+          label="Rasio pengeluaran"
           value={ratio === null ? '–' : `${ratio.toLocaleString('id-ID')}%`}
-          pill={ratio === null ? undefined : ratio <= 80 ? 'Sehat' : ratio <= 100 ? 'Waspada' : 'Defisit'}
-          pillTone={ratio === null ? undefined : ratio <= 80 ? 'good' : 'bad'}
-          bar={ratio === null ? undefined : { pct: ratio, color: ratio <= 80 ? colors.income : colors.expense }}
-          sub={ratio === null ? 'Belum ada pemasukan' : ratio > 100 ? 'Pengeluaran melebihi pemasukan' : 'Di bawah 80% pemasukan itu sehat'}
+          badge={ratio === null ? undefined : ratio <= 80 ? <Badge label="Sehat" tone="income" /> : ratio <= 100 ? <Badge label="Waspada" tone="warning" /> : <Badge label="Defisit" tone="expense" />}
+          sub={ratio === null ? 'Belum ada pemasukan' : 'Dari total pemasukan'}
           isDesktop={isDesktop}
           icon={Scale}
         />
-        <StatTile label="Jumlah transaksi" value={String(d.transactionCount)} pill="Periode ini" sub={`Bulan ini ${d.thisMonth.count}`} isDesktop={isDesktop} icon={Receipt} />
+        <StatTile label="Jumlah transaksi" value={String(d.transactionCount)} sub="Pada periode ini" isDesktop={isDesktop} icon={Receipt} />
       </Animated.View>
 
       <View style={[styles.charts, isDesktop && styles.chartsDesktop]}>
@@ -195,12 +202,15 @@ function DashboardBody({ d, isDesktop, periodRow }: { d: Dashboard; isDesktop: b
           <View style={{ height: spacing.md }} />
           <GroupedBarChart
             series={[{ label: 'Pemasukan', color: colors.income }, { label: 'Pengeluaran', color: colors.expense }]}
-            data={d.charts.monthly.map((m) => ({ label: MONTHS_SHORT_ID[Number(m.month.slice(5)) - 1]!, values: [m.income, m.expense] }))}
+            data={d.charts.monthly.map((m) => ({
+              label: m.from && !m.from.endsWith('-01') ? formatShort(m.from) : MONTHS_SHORT_ID[Number(m.month.slice(5)) - 1]!,
+              values: [m.income, m.expense],
+            }))}
           />
         </Card>
 
         <Card style={[styles.chartCard, isDesktop && styles.chartCardDesktop]}>
-          <ChartTitle title="Pengeluaran per kategori" subtitle={`Total ${formatRupiah(d.expense)} dalam periode terpilih`} />
+          <ChartTitle title="Pengeluaran per kategori" subtitle={`Total ${formatRupiah(d.expense)} pada periode ini`} />
           {d.charts.categoryBreakdown.length === 0 ? (
             <Text color="textMuted" style={{ paddingVertical: spacing.xl }}>
               Belum ada pengeluaran pada periode ini.
@@ -221,8 +231,8 @@ function DashboardBody({ d, isDesktop, periodRow }: { d: Dashboard; isDesktop: b
                       {formatRupiah(c.total)}
                     </Text>
                   </View>
-                  <View style={[styles.catTrack, { backgroundColor: colors.surfaceAlt }]}>
-                    <View style={[styles.catFill, { width: `${Math.min(100, c.percentage)}%`, backgroundColor: i === 0 ? colors.primary : colors.textFaint }]} />
+                  <View style={[styles.catTrack, { backgroundColor: colors.border }]}>
+                    <View style={[styles.catFill, { width: `${Math.min(100, c.percentage)}%`, backgroundColor: i === 0 ? colors.primaryText : colors.textFaint }]} />
                   </View>
                 </View>
               ))}
@@ -235,7 +245,7 @@ function DashboardBody({ d, isDesktop, periodRow }: { d: Dashboard; isDesktop: b
         </Animated.View>
 
         <Card style={[styles.chartCard, isDesktop && styles.chartCardDesktop]}>
-          <ChartTitle title="Anggaran vs realisasi" subtitle="Bulan ini" action={d.budget ? <Button title="Detail" variant="ghost" size="sm" onPress={() => router.push('/budget')} /> : undefined} />
+          <ChartTitle title="Anggaran terpakai" subtitle={d.budget ? formatMonthYear(`${d.budget.month}-01`) : 'Bulan ini'} action={d.budget ? <Button title="Detail" variant="ghost" size="sm" onPress={() => router.push('/budget')} /> : undefined} />
           {d.budget ? (
             <BudgetChart budget={d.budget} />
           ) : (
@@ -246,79 +256,30 @@ function DashboardBody({ d, isDesktop, periodRow }: { d: Dashboard; isDesktop: b
           )}
         </Card>
       </View>
-
-      {!isEmpty ? (
-        <>
-          <SectionHeader title="Transaksi terbaru" action={<Button title="Lihat semua" variant="ghost" size="sm" onPress={() => router.navigate('/transactions')} />} />
-          <View style={{ gap: spacing.sm }}>
-            {d.recent.map((t) => (
-              <TxRow key={t.id} t={t} boxed />
-            ))}
-          </View>
-        </>
-      ) : null}
     </View>
   );
 }
 
-/** Kartu ringkasan putih: ikon warna tema di lingkaran lembut, label kecil di kanan atas, angka, bar opsional. */
-function StatTile({
-  label,
-  value,
-  pill,
-  pillTone,
-  bar,
-  sub,
-  onPress,
-  isDesktop,
-  icon: Icon,
-}: {
-  label: string;
-  value: string;
-  pill?: string;
-  /** good = hijau, bad = merah; tanpa nilai = netral. */
-  pillTone?: 'good' | 'bad';
-  bar?: { pct: number; color: string };
-  sub?: string;
-  onPress?: () => void;
-  isDesktop: boolean;
-  icon: LucideIcon;
-}) {
+/** Kartu ringkasan: ikon, label, angka, keterangan. Susunannya sama di semua kartu supaya label & angka sebaris. */
+function StatTile({ label, value, badge, sub, onPress, isDesktop, icon }: { label: string; value: string; badge?: React.ReactNode; sub: string; onPress?: () => void; isDesktop: boolean; icon: LucideIcon }) {
   const { colors } = useTheme();
-  const pillBg = pillTone === 'good' ? colors.income + '1F' : pillTone === 'bad' ? colors.expense + '1F' : colors.surfaceAlt;
-  const pillFg = pillTone === 'good' ? colors.income : pillTone === 'bad' ? colors.expense : colors.textMuted;
   return (
-    <Card style={[styles.tile, { flexBasis: isDesktop ? '23%' : '47%' }]} onPress={onPress} accessibilityLabel={onPress ? `${label}: ${value}` : undefined}>
+    <Card style={[styles.tile, { flexBasis: isDesktop ? '23%' : '47%' }]} onPress={onPress} accessibilityLabel={onPress ? `${label}: ${value}, ${sub}` : undefined}>
       <View style={styles.tileTop}>
-        <View style={[styles.tileIcon, { backgroundColor: colors.primarySoft }]}>
-          <Icon size={18} color={colors.primary} strokeWidth={2.2} />
-        </View>
-        {pill ? (
-          <View style={[styles.pill, { backgroundColor: pillBg }]}>
-            <Text variant="tiny" weight="600" style={{ color: pillFg }} numberOfLines={1}>
-              {pill}
-            </Text>
-          </View>
-        ) : null}
+        <IconTile icon={icon} color={colors.primaryText} />
+        {badge ?? (onPress ? <ChevronRight size={18} color={colors.textFaint} /> : null)}
       </View>
-      <View style={{ marginTop: 'auto', gap: 2 }}>
-        <Text variant="caption" color="textMuted" numberOfLines={2}>
+      <View style={{ gap: 2 }}>
+        <Text variant="caption" color="textMuted" numberOfLines={1}>
           {label}
         </Text>
         <Text variant="subheading" numberOfLines={1} fitChars={12}>
           {value}
         </Text>
-      </View>
-      {bar ? (
-        <View style={[styles.catTrack, { height: 6, borderRadius: 3, backgroundColor: colors.surfaceAlt }]}>
-          <View style={{ height: 6, borderRadius: 3, width: `${Math.min(100, Math.max(0, bar.pct))}%`, backgroundColor: bar.color }} />
-        </View>
-      ) : null}
-      {sub ? (
         <Text variant="tiny" color="textMuted" numberOfLines={2}>
           {sub}
         </Text>
-      ) : null}
+      </View>
     </Card>
   );
 }
@@ -332,7 +293,7 @@ function ChartTitle({ title, subtitle, action }: { title: string; subtitle: stri
           {subtitle}
         </Text>
       </View>
-      {action}
+      {action ? <View style={{ marginRight: -spacing.md }}>{action}</View> : null}
     </View>
   );
 }
@@ -346,12 +307,12 @@ function NotificationBell({ onColor }: { onColor?: boolean }) {
       accessibilityRole="button"
       accessibilityLabel={n ? `Notifikasi, ${n} belum dibaca` : 'Notifikasi'}
       onPress={() => router.push('/notifications')}
-      style={[styles.bell, onColor ? styles.bellOnColor : { backgroundColor: colors.surface, borderColor: colors.border }]}
+      style={({ pressed }) => [styles.bell, onColor ? styles.bellOnColor : { backgroundColor: colors.surface, borderColor: colors.border }, pressed && { opacity: 0.7 }]}
       testID="bell"
     >
       <Bell size={20} color={onColor ? '#fff' : colors.text} />
       {n ? (
-        <View style={[styles.badge, { backgroundColor: colors.expense }]}>
+        <View style={[styles.badge, { backgroundColor: colors.danger }]}>
           <Text variant="tiny" weight="600" style={{ color: '#fff' }}>
             {n > 9 ? '9+' : n}
           </Text>
@@ -370,13 +331,11 @@ const styles = StyleSheet.create({
   // Pita menembus padding samping layar dan berhenti di tengah kartu saldo.
   band: { position: 'absolute', top: 0, left: -spacing.lg, right: -spacing.lg, height: 200, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' },
   bandRing: { position: 'absolute', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
-  tileTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, flexShrink: 1 },
+  tileTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
   badge: { position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', gap: spacing.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  tile: { flexGrow: 1, gap: spacing.md, minHeight: 168 },
-  tileIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  tile: { flexGrow: 1, gap: spacing.md },
   charts: { gap: spacing.md, marginTop: spacing.md },
   chartsDesktop: { flexDirection: 'row', flexWrap: 'wrap' },
   chartCard: { minWidth: 0 },

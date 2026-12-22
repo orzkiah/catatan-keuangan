@@ -1,9 +1,10 @@
-import { Check, ChevronDown, Search, type LucideIcon } from 'lucide-react-native';
+import { Check, ChevronDown, type LucideIcon } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
-import { fonts, fontSize, radius, spacing } from '@/theme/tokens';
-import { FieldError, FieldFrame, FieldLabel } from './Input';
+import { radius, spacing } from '@/theme/tokens';
+import { FieldError, FieldFrame, FieldLabel, SearchField } from './Input';
+import { IconTile } from './Misc';
 import { Sheet } from './Sheet';
 import { Text } from './Text';
 
@@ -81,13 +82,11 @@ export function Select<V extends string | number>({
       >
         {RowIcon ? (
           <>
-            <View style={[styles.rowIcon, { backgroundColor: colors.surfaceAlt }]}>
-              <RowIcon size={18} color={colors.textMuted} />
-            </View>
+            <IconTile icon={RowIcon} color={colors.primaryText} />
             <Text weight="600" numberOfLines={1}>
               {label}
             </Text>
-            <Text weight="600" color="textMuted" numberOfLines={1} style={{ flex: 1, textAlign: 'right' }}>
+            <Text variant="caption" color="textMuted" numberOfLines={1} style={{ flex: 1, textAlign: 'right' }}>
               {shown}
             </Text>
             <ChevronDown size={16} color={colors.textMuted} />
@@ -106,16 +105,8 @@ export function Select<V extends string | number>({
 
       <Sheet visible={open} onClose={() => setOpen(false)} title={label ?? 'Pilih'}>
         {searchable ? (
-          <View style={[styles.search, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-            <Search size={16} color={colors.textFaint} />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Cari..."
-              placeholderTextColor={colors.textFaint}
-              accessibilityLabel="Cari pilihan"
-              style={[{ flex: 1, color: colors.text, fontSize: fontSize.md, minHeight: 42, fontFamily: fonts.regular }, { outlineStyle: 'none' } as object]}
-            />
+          <View style={{ marginBottom: spacing.md }}>
+            <SearchField value={query} onChange={setQuery} placeholder={`Cari ${(label ?? 'pilihan').toLowerCase()}`} />
           </View>
         ) : null}
         {allowClear ? (
@@ -126,8 +117,8 @@ export function Select<V extends string | number>({
           return (
             <View key={String(o.value)}>
               {showGroup ? (
-                <Text variant="tiny" color="textFaint" style={styles.group}>
-                  {o.group!.toUpperCase()}
+                <Text variant="label" color="textMuted" style={styles.group}>
+                  {o.group}
                 </Text>
               ) : null}
               <OptionRow
@@ -179,13 +170,14 @@ function OptionRow({
         styles.option,
         {
           backgroundColor: active ? colors.primarySoft : pressed ? colors.surfaceAlt : 'transparent',
-          paddingLeft: indent ? spacing.xxxl : spacing.md,
+          // Subpilihan sejajar dengan teks induknya (setelah ikon).
+          paddingLeft: indent ? spacing.md * 2 + 30 : spacing.md,
         },
       ]}
     >
       {Icon ? (
         <View style={[styles.optIcon, { backgroundColor: (color ?? colors.primary) + '22' }]}>
-          <Icon size={16} color={color ?? colors.primary} />
+          <Icon size={16} color={color ?? colors.primaryText} />
         </View>
       ) : null}
       <View style={{ flex: 1 }}>
@@ -219,9 +211,11 @@ export function Segmented<V extends string>({
   onChange: (v: V) => void;
   testID?: string;
 }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  // Jalur sedikit lebih gelap dari latar, pilihan aktif lebih terang dari jalur, di kedua mode.
+  const [track, thumb] = scheme === 'dark' ? [colors.surfaceAlt, colors.fieldBorder] : [colors.border, colors.surface];
   return (
-    <View testID={testID} accessibilityRole="tablist" style={[styles.seg, { backgroundColor: colors.surfaceAlt }]}>
+    <View testID={testID} accessibilityRole="tablist" style={[styles.seg, { backgroundColor: track }]}>
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -230,12 +224,13 @@ export function Segmented<V extends string>({
             accessibilityRole="tab"
             aria-selected={active}
             onPress={() => onChange(o.value)}
-            style={[
+            style={({ pressed }) => [
               styles.segItem,
-              active && { backgroundColor: colors.surface, boxShadow: '0px 2px 6px rgba(27,37,89,0.12)' },
+              active && { backgroundColor: thumb, boxShadow: '0px 1px 3px rgba(18,20,26,0.12)' },
+              pressed && !active && { opacity: 0.6 },
             ]}
           >
-            <Text variant="label" color={active ? 'primary' : 'textMuted'} weight={active ? '700' : '600'}>
+            <Text variant="label" color={active ? (scheme === 'dark' ? 'text' : 'primary') : 'textMuted'} weight={active ? '600' : '500'} numberOfLines={1}>
               {o.label}
             </Text>
           </Pressable>
@@ -247,17 +242,7 @@ export function Segmented<V extends string>({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, minHeight: 60 },
-  rowIcon: { width: 36, height: 36, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    marginBottom: spacing.md,
-  },
-  group: { marginTop: spacing.md, marginBottom: spacing.xs, marginLeft: spacing.md, letterSpacing: 0.6 },
+  group: { marginTop: spacing.md, marginBottom: spacing.xs, marginLeft: spacing.md },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -270,5 +255,6 @@ const styles = StyleSheet.create({
   optIcon: { width: 30, height: 30, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   check: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   seg: { flexDirection: 'row', borderRadius: radius.md, padding: 4, gap: 4 },
-  segItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.sm, borderRadius: radius.sm, minHeight: 36 },
+  // Lebar mengikuti panjang label supaya "Pengeluaran" tidak berhimpitan dengan tetangganya di HP sempit.
+  segItem: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xs, borderRadius: radius.sm, minHeight: 40 },
 });

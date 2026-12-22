@@ -1,6 +1,7 @@
 import {
   addDays,
   addMonths,
+  diffDays,
   endOfWeek,
   endOfYear,
   formatDMY,
@@ -41,6 +42,31 @@ export function cycleStart(date: ISODate, day = cycleDay): ISODate {
 
 export function cycleEnd(date: ISODate, day = cycleDay): ISODate {
   return addDays(addMonths(cycleStart(date, day), 1), -1);
+}
+
+/** Jumlah bulan bila rentang tepat kelipatan bulan (5 Okt – 4 Jan → 3), selain itu 0. */
+function wholeMonths(from: ISODate, to: ISODate): number {
+  const next = addDays(to, 1);
+  const n = (Number(next.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(next.slice(5, 7)) - Number(from.slice(5, 7));
+  return n > 0 && addMonths(from, n) === next ? n : 0;
+}
+
+/** Periode pembanding: rentang bulanan (kalender atau gajian) → jumlah bulan yang sama sebelumnya; selain itu rentang sama panjang tepat sebelumnya. */
+export function previousRange(from: ISODate, to: ISODate): { from: ISODate; to: ISODate } {
+  const n = wholeMonths(from, to);
+  return { from: n ? addMonths(from, -n) : addDays(from, -diffDays(from, to) - 1), to: addDays(from, -1) };
+}
+
+/** Potongan per bulan: rentang bulanan dipotong dari tanggal awalnya (periode gajian), selain itu per bulan kalender. */
+export function monthSlices(from: ISODate, to: ISODate): { start: ISODate; from: ISODate; to: ISODate }[] {
+  const first = wholeMonths(from, to) ? from : startOfMonth(from);
+  const out: { start: ISODate; from: ISODate; to: ISODate }[] = [];
+  for (let i = 0; addMonths(first, i) <= to; i++) {
+    const start = addMonths(first, i);
+    const end = addDays(addMonths(first, i + 1), -1);
+    out.push({ start, from: start < from ? from : start, to: end > to ? to : end });
+  }
+  return out;
 }
 
 /** Rentang tanggal sebuah preset, relatif terhadap "hari ini" (Asia/Jakarta). */

@@ -65,6 +65,14 @@ describe('Laporan', () => {
     expect(yr.table.totals).toMatchObject({ income: 18_000_000, expense: 3_050_000 });
   });
 
+  it('rata-rata pada rentang yang dirinci harian disebut per hari, walau lebih dari sebulan', async () => {
+    const u = await registerUser(app);
+    await u.call('POST', '/transactions', { type: 'EXPENSE', name: 'Belanja', amount: 610_000, date: '2026-11-10', time: '09:00', tags: [], accountId: u.cash.id, categoryId: u.category('Kebutuhan Pokok').id });
+    // 1 Nov – 31 Des = 61 hari.
+    const r = await report(u, 'expense', 'from=2026-11-01&to=2026-12-31');
+    expect(item(r, 'avg')).toMatchObject({ value: 10_000, label: 'Rata-rata per hari' });
+  });
+
   it('arus kas, per kategori, saldo, per akun, pemasukan/pengeluaran — transfer tidak dihitung', async () => {
     const u = await registerUser(app);
     const { bank } = await seed(u);
@@ -75,12 +83,14 @@ describe('Laporan', () => {
     expect(cf.table.totals).toMatchObject({ income: 10_000_000, expense: 2_050_000 });
 
     const ex = await report(u, 'expense');
-    expect(item(ex, 'total')).toMatchObject({ value: 2_050_000, previous: 1_000_000 });
+    // Kuncinya menentukan warna naik/turun: pengeluaran yang naik harus merah, yang turun hijau.
+    expect(item(ex, 'expense')).toMatchObject({ value: 2_050_000, previous: 1_000_000 });
+    expect(item(await report(u, 'income'), 'income').value).toBe(10_000_000);
     expect(ex.table.rows[0]).toMatchObject({ category: 'Kebutuhan Pokok', total: 2_000_000, previous: 1_000_000, change: 100 });
 
     // filter kategori
     const exFood = await report(u, 'expense', `from=${mStart}&to=${mEnd}&categoryId=${u.category('Makanan dan Minuman').id}`);
-    expect(item(exFood, 'total').value).toBe(50_000);
+    expect(item(exFood, 'expense').value).toBe(50_000);
 
     const cat = await report(u, 'category');
     expect(cat.chart.items[0]).toMatchObject({ label: 'Kebutuhan Pokok', value: 2_000_000 });
@@ -119,7 +129,7 @@ describe('Laporan', () => {
     expect(csv.statusCode).toBe(200);
     expect(csv.headers['content-type']).toContain('text/csv');
     expect(csv.headers['content-disposition']).toContain('.csv');
-    expect(csv.body).toContain('Laporan Bulanan & Tahunan');
+    expect(csv.body).toContain('Laporan bulanan & tahunan');
     expect(csv.body).toContain('Total pemasukan;10000000');
     const xlsx = await u.call('GET', `/reports/expense/export?format=xlsx&from=${mStart}&to=${mEnd}`);
     expect(xlsx.statusCode).toBe(200);

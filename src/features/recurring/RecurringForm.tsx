@@ -1,12 +1,11 @@
 // Form transaksi berulang / tagihan (buat & ubah).
 import { useState } from 'react';
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 import { todayJakarta } from '@shared/dates';
-import { Button, DateField, MoneyField, Segmented, Select, Sheet, Text, TextField, useToast } from '@/components';
+import { Button, DateField, MoneyField, Segmented, Select, Sheet, SwitchRow, Text, TextField, useToast } from '@/components';
 import { accountOptions, categoryOptions, refreshFinance, useAccounts, useCategories } from '@/features/data';
 import { errorMessage, fieldErrors, useApi } from '@/lib/auth';
 import { FREQUENCY_LABEL, FREQUENCY_UNIT, RECURRING_KIND_LABEL, type Frequency, type Recurring, type RecurringKind, type RecurringMode } from '@/lib/types';
-import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
 
 type TxType = Recurring['type'];
@@ -30,7 +29,6 @@ export function RecurringForm({
 }) {
   const api = useApi();
   const toast = useToast();
-  const { colors } = useTheme();
   const accounts = useAccounts();
   const categories = useCategories();
 
@@ -131,7 +129,7 @@ export function RecurringForm({
       visible={visible}
       onClose={onClose}
       title={item ? 'Ubah jadwal' : 'Transaksi berulang baru'}
-      subtitle={item ? 'Perubahan berlaku untuk jadwal mulai hari ini; transaksi yang sudah tercatat tidak berubah.' : undefined}
+      subtitle={item ? 'Transaksi yang sudah tercatat tidak ikut berubah.' : undefined}
       footer={<Button title="Simpan" style={{ flex: 1 }} loading={saving} onPress={save} testID="rec-save" />}
     >
       <View style={{ marginBottom: spacing.lg, gap: spacing.sm }}>
@@ -140,14 +138,12 @@ export function RecurringForm({
           onChange={setMode}
           testID="rec-mode"
           options={[
-            { value: 'AUTO', label: 'Otomatis dicatat' },
-            { value: 'REMINDER', label: 'Tagihan (tandai bayar)' },
+            { value: 'AUTO', label: 'Catat otomatis' },
+            { value: 'REMINDER', label: 'Ingatkan saya' },
           ]}
         />
-        <Text variant="tiny" color="textMuted">
-          {mode === 'AUTO'
-            ? 'Transaksi dibuat otomatis setiap jadwal tiba, mis. gaji atau langganan auto-debet.'
-            : 'Jadwal muncul di kalender & notifikasi. Transaksi baru dicatat saat Anda menandai "Bayar".'}
+        <Text variant="caption" color="textMuted">
+          {mode === 'AUTO' ? 'Dicatat sendiri setiap jadwal tiba, mis. gaji atau langganan.' : 'Anda diingatkan dulu. Transaksi dicatat setelah Anda menekan "Bayar".'}
         </Text>
       </View>
       <View style={{ marginBottom: spacing.lg }}>
@@ -201,15 +197,8 @@ export function RecurringForm({
         </View>
       </View>
       <TextField label="Catatan" value={note} onChangeText={setNote} multiline maxLength={1000} placeholder="Opsional" />
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
-        <View style={{ flex: 1 }}>
-          <Text weight="600">Aktif</Text>
-          <Text variant="tiny" color="textMuted">
-            Jadwal nonaktif tidak dibuat & tidak diingatkan.
-          </Text>
-        </View>
-        <Switch value={isActive} onValueChange={setIsActive} trackColor={{ true: colors.primary, false: colors.surfaceAlt }} accessibilityLabel="Jadwal aktif" />
-      </View>
+      {/* Jadwal baru selalu aktif; saklar baru berguna saat mengubah. */}
+      {item ? <SwitchRow title="Jadwal aktif" hint="Matikan untuk menghentikan sementara" value={isActive} onChange={setIsActive} /> : null}
     </Sheet>
   );
 }

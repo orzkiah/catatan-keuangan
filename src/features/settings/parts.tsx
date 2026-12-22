@@ -2,7 +2,7 @@
 import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Button, PasswordField, Sheet, Text, TextField, useToast } from '@/components';
+import { Button, IconTile, PasswordField, Sheet, Text, TextField, useToast } from '@/components';
 import { PasswordChecklist } from '@/features/auth/PasswordChecklist';
 import { validateEmail, validatePassword } from '@/features/auth/validation';
 import { errorMessage, useAuth } from '@/lib/auth';
@@ -43,9 +43,7 @@ export function MenuRow({
         { backgroundColor: pressed || hovered ? colors.surfaceAlt : boxed ? colors.surface : 'transparent' },
       ]}
     >
-      <View style={[styles.rowIcon, { backgroundColor: danger ? colors.expenseSoft : colors.primarySoft }]}>
-        <Icon size={18} color={danger ? colors.expense : colors.primary} />
-      </View>
+      <IconTile icon={Icon} color={danger ? colors.expense : colors.primaryText} />
       <View style={{ flex: 1, minWidth: 0, paddingVertical: spacing.sm }}>
         <Text weight="600" color={danger ? 'expense' : 'text'}>
           {label}
@@ -57,7 +55,7 @@ export function MenuRow({
         ) : null}
       </View>
       {value ? (
-        <Text variant="caption" color="textMuted" numberOfLines={1} style={{ maxWidth: '45%' }}>
+        <Text variant="caption" color="textMuted" align="right" numberOfLines={1} style={{ maxWidth: '45%' }}>
           {value}
         </Text>
       ) : null}
@@ -99,7 +97,7 @@ export function ProfileSheet({ visible, onClose }: { visible: boolean; onClose: 
     }
   };
   return (
-    <Sheet visible={visible} onClose={onClose} title="Ubah Profil" footer={<Button title="Simpan" style={{ flex: 1 }} loading={saving} onPress={save} testID="profile-save" />}>
+    <Sheet visible={visible} onClose={onClose} title="Ubah profil" footer={<Button title="Simpan" style={{ flex: 1 }} loading={saving} onPress={save} testID="profile-save" />}>
       <TextField label="Nama pengguna" value={name} onChangeText={setName} error={errors.name} maxLength={100} testID="profile-name" />
       <TextField label="Email" value={email} onChangeText={setEmail} error={errors.email} keyboardType="email-address" autoCapitalize="none" testID="profile-email" />
     </Sheet>
@@ -134,7 +132,7 @@ export function PasswordSheet({ visible, onClose }: { visible: boolean; onClose:
     <Sheet
       visible={visible}
       onClose={onClose}
-      title="Ubah Password"
+      title="Ubah password"
       subtitle="Setelah diubah, semua perangkat lain akan dikeluarkan."
       footer={<Button title="Simpan password" style={{ flex: 1 }} loading={saving} onPress={save} />}
     >
@@ -212,5 +210,4 @@ export function ConfirmPasswordSheet({
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, minHeight: 56 },
   boxed: { borderWidth: 1, borderRadius: radius.lg, paddingVertical: spacing.sm, minHeight: 64 },
-  rowIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });

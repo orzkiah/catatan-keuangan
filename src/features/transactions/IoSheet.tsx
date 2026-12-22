@@ -103,24 +103,26 @@ export function IoSheet({ visible, onClose, exportQuery, filtered }: { visible: 
         ) : undefined
       }
     >
-      <Text variant="subheading">Export transaksi</Text>
-      <Text variant="caption" color="textMuted">
-        {filtered ? 'Mengikuti filter, pencarian, dan jenis yang sedang aktif.' : 'Semua transaksi Anda.'} Berkas Excel/CSV memakai kolom yang sama dengan format impor.
-      </Text>
-      <View style={styles.row}>
-        <Button title="Excel (.xlsx)" icon={FileSpreadsheet} variant="secondary" style={{ flex: 1 }} loading={busy === 'xlsx'} disabled={!!busy} onPress={() => download('xlsx', `/transactions/export${exportQuery}${exportQuery ? '&' : '?'}format=xlsx`, 'transaksi.xlsx')} />
-        <Button title="CSV" icon={Table2} variant="secondary" style={{ flex: 1 }} loading={busy === 'csv'} disabled={!!busy} onPress={() => download('csv', `/transactions/export${exportQuery}${exportQuery ? '&' : '?'}format=csv`, 'transaksi.csv')} />
+      <View style={styles.part}>
+        <Text weight="600">Export transaksi</Text>
+        <Text variant="caption" color="textMuted">
+          {filtered ? 'Mengikuti filter, pencarian, dan jenis yang sedang aktif.' : 'Semua transaksi Anda.'}
+        </Text>
+        <View style={styles.row}>
+          <Button title="Excel" icon={FileSpreadsheet} variant="secondary" style={{ flex: 1 }} loading={busy === 'xlsx'} disabled={!!busy} onPress={() => download('xlsx', `/transactions/export${exportQuery}${exportQuery ? '&' : '?'}format=xlsx`, 'transaksi.xlsx')} />
+          <Button title="CSV" icon={Table2} variant="secondary" style={{ flex: 1 }} loading={busy === 'csv'} disabled={!!busy} onPress={() => download('csv', `/transactions/export${exportQuery}${exportQuery ? '&' : '?'}format=csv`, 'transaksi.csv')} />
+        </View>
       </View>
 
       <Divider />
 
-      <Text variant="subheading">Impor dari CSV</Text>
-      <Text variant="caption" color="textMuted">
-        Kolom wajib: Tanggal (DD/MM/YYYY), Jenis (Pemasukan/Pengeluaran/Transfer), Nama, Nominal, Akun. Nama akun & kategori harus sudah ada di Rupialog. Baris yang sama persis dengan transaksi yang sudah ada (tanggal, jenis, nominal, nama, akun) dilewati agar tidak dobel.
-      </Text>
-      <View style={styles.row}>
-        <Button title="Unduh template" icon={Download} variant="ghost" style={{ flex: 1 }} loading={busy === 'tpl'} disabled={!!busy} onPress={() => download('tpl', '/transactions/import/template', 'template-impor-rupialog.csv')} />
-        <Button title="Pilih berkas CSV" icon={FileUp} style={{ flex: 1 }} loading={busy === 'pick'} disabled={!!busy} onPress={pick} testID="import-pick" />
+      <View style={styles.part}>
+        <Text weight="600">Impor dari CSV</Text>
+        <Text variant="caption" color="textMuted">
+          Isi template lalu pilih berkasnya. Kolom wajib: tanggal (DD/MM/YYYY), jenis, nama, nominal, dan akun. Nama akun & kategori harus sudah ada di Rupialog. Transaksi yang sama persis dilewati agar tidak dobel.
+        </Text>
+        <Button title="Unduh template" icon={Download} variant="outline" loading={busy === 'tpl'} disabled={!!busy} onPress={() => download('tpl', '/transactions/import/template', 'template-impor-rupialog.csv')} />
+        <Button title="Pilih berkas CSV" icon={FileUp} loading={busy === 'pick'} disabled={!!busy} onPress={pick} testID="import-pick" />
       </View>
 
       {result ? (
@@ -147,8 +149,8 @@ export function IoSheet({ visible, onClose, exportQuery, filtered }: { visible: 
           ) : null}
           {preview?.preview?.length ? (
             <View style={{ gap: 2 }}>
-              <Text variant="tiny" color="textMuted" weight="700">
-                CONTOH BARIS YANG AKAN DIIMPOR
+              <Text variant="caption" color="textMuted" weight="600">
+                Contoh baris yang akan diimpor
               </Text>
               {preview.preview.slice(0, 8).map((p) => (
                 <View key={p.row} style={styles.previewRow}>
@@ -185,7 +187,8 @@ function Stat({ icon: Icon, color, label, value }: { icon: typeof Copy; color: s
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
+  part: { gap: spacing.md, paddingVertical: spacing.lg },
+  row: { flexDirection: 'row', gap: spacing.sm },
   stats: { flexDirection: 'row', gap: spacing.sm },
   stat: { flex: 1, borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, gap: 2 },
   previewRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },

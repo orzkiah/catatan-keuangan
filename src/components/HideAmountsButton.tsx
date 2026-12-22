@@ -9,7 +9,6 @@ export function HideAmountsButton() {
     <IconButton
       icon={hideAmounts ? EyeOff : Eye}
       variant="surface"
-      size={46}
       onPress={toggleHideAmounts}
       accessibilityLabel={hideAmounts ? 'Tampilkan nominal' : 'Sembunyikan nominal'}
       testID="toggle-hide-amounts"

@@ -1,9 +1,10 @@
-import { AlertCircle, Inbox, type LucideIcon } from 'lucide-react-native';
+import { AlertCircle, ChevronRight, Inbox, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing, type ThemeColors } from '@/theme/tokens';
 import { Button } from './Button';
+import { Card } from './Card';
 import { Text } from './Text';
 
 export function ProgressBar({
@@ -25,9 +26,9 @@ export function ProgressBar({
       accessibilityRole="progressbar"
       accessibilityLabel={accessibilityLabel}
       accessibilityValue={{ min: 0, max: 100, now: Math.round(value) }}
-      style={{ height, borderRadius: height, backgroundColor: colors.surfaceAlt, overflow: 'hidden' }}
+      style={{ height, borderRadius: height, backgroundColor: colors.border, overflow: 'hidden' }}
     >
-      <View style={{ width: `${pct}%`, height: '100%', borderRadius: height, backgroundColor: color ?? colors.primary }} />
+      <View style={{ width: `${pct}%`, height: '100%', borderRadius: height, backgroundColor: color ?? colors.primaryText }} />
     </View>
   );
 }
@@ -47,17 +48,17 @@ export function toneColors(colors: ThemeColors, tone: Tone) {
     case 'saving':
       return { fg: colors.saving, bg: colors.savingSoft };
     case 'primary':
-      return { fg: colors.primary, bg: colors.primarySoft };
+      return { fg: colors.primaryText, bg: colors.primarySoft };
     default:
       return { fg: colors.textMuted, bg: colors.surfaceAlt };
   }
 }
 
-export function Badge({ label, tone = 'neutral', icon: Icon, dot }: { label: string; tone?: Tone; icon?: LucideIcon; dot?: boolean }) {
+export function Badge({ label, tone = 'neutral', icon: Icon, dot, style }: { label: string; tone?: Tone; icon?: LucideIcon; dot?: boolean; style?: StyleProp<ViewStyle> }) {
   const { colors } = useTheme();
   const c = toneColors(colors, tone);
   return (
-    <View style={[styles.badge, { backgroundColor: c.bg }]}>
+    <View style={[styles.badge, { backgroundColor: c.bg }, style]}>
       {dot ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.fg }} /> : null}
       {Icon ? <Icon size={12} color={c.fg} strokeWidth={2.5} /> : null}
       <Text variant="tiny" weight="700" style={{ color: c.fg }}>
@@ -67,11 +68,75 @@ export function Badge({ label, tone = 'neutral', icon: Icon, dot }: { label: str
   );
 }
 
-export function IconCircle({ icon: Icon, color, size = 42 }: { icon: LucideIcon; color: string; size?: number }) {
+/** Kotak ikon di awal baris/kartu: ukuran & sudut sama di semua layar. */
+export function IconTile({ icon: Icon, color }: { icon: LucideIcon; color: string }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color + '1F', alignItems: 'center', justifyContent: 'center' }}>
-      <Icon size={Math.round(size * 0.46)} color={color} strokeWidth={2.2} />
+    <View style={[styles.tile, { backgroundColor: color + '1F' }]}>
+      <Icon size={18} color={color} strokeWidth={2} />
     </View>
+  );
+}
+
+/** Baris hidup/mati: judul, keterangan singkat, dan saklar di kanan. */
+export function SwitchRow({ title, hint, value, onChange, testID }: { title: string; hint?: string; value: boolean; onChange: (v: boolean) => void; testID?: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.switchRow}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text weight="600">{title}</Text>
+        {hint ? (
+          <Text variant="caption" color="textMuted">
+            {hint}
+          </Text>
+        ) : null}
+      </View>
+      <Switch
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ true: colors.primary, false: colors.fieldBorder }}
+        thumbColor="#FFFFFF"
+        // Di web, warna tombol saat hidup diatur terpisah (bawaannya hijau toska).
+        {...(Platform.OS === 'web' ? ({ activeThumbColor: '#FFFFFF' } as object) : null)}
+        accessibilityLabel={title}
+        testID={testID}
+      />
+    </View>
+  );
+}
+
+export type InfoItem = { label: string; value: ReactNode; sub?: string; tone?: Tone; subTone?: Tone; onPress?: () => void };
+
+/** Rincian "label · nilai" dalam satu kartu ringkas (detail transaksi, utang, tabungan, jadwal). Baris kosong dilewati. */
+export function InfoList({ items, children }: { items: (InfoItem | null | false | undefined | '')[]; children?: ReactNode }) {
+  const { colors } = useTheme();
+  const rows = items.filter((i): i is InfoItem => !!i);
+  if (!rows.length && !children) return null;
+  return (
+    <Card style={{ paddingVertical: spacing.xs }}>
+      {rows.map((i, k) => (
+        <Pressable key={i.label} disabled={!i.onPress} onPress={i.onPress} accessibilityRole={i.onPress ? 'button' : undefined} style={({ pressed }) => [styles.info, k > 0 && { borderTopWidth: 1, borderColor: colors.border }, pressed && { opacity: 0.6 }]}>
+          <Text variant="caption" color="textMuted" style={{ lineHeight: 22, maxWidth: '45%' }}>
+            {i.label}
+          </Text>
+          <View style={{ flex: 1, gap: 2 }}>
+            {typeof i.value === 'string' ? (
+              <Text weight="600" align="right" style={i.tone ? { color: toneColors(colors, i.tone).fg } : undefined}>
+                {i.value}
+              </Text>
+            ) : (
+              i.value
+            )}
+            {i.sub ? (
+              <Text variant="tiny" color="textMuted" align="right" style={i.subTone ? { color: toneColors(colors, i.subTone).fg } : undefined}>
+                {i.sub}
+              </Text>
+            ) : null}
+          </View>
+          {i.onPress ? <ChevronRight size={18} color={colors.textFaint} style={{ marginTop: 2 }} /> : null}
+        </Pressable>
+      ))}
+      {children}
+    </Card>
   );
 }
 
@@ -92,7 +157,7 @@ export function EmptyState({
   return (
     <View style={styles.empty}>
       <View style={[styles.emptyIcon, { backgroundColor: colors.primarySoft }]}>
-        <Icon size={28} color={colors.primary} />
+        <Icon size={28} color={colors.primaryText} />
       </View>
       <Text variant="subheading" align="center">
         {title}
@@ -102,7 +167,7 @@ export function EmptyState({
           {message}
         </Text>
       ) : null}
-      {actionLabel && onAction ? <Button title={actionLabel} onPress={onAction} size="sm" style={{ marginTop: spacing.sm }} /> : null}
+      {actionLabel && onAction ? <Button title={actionLabel} onPress={onAction} style={{ marginTop: spacing.sm }} /> : null}
     </View>
   );
 }
@@ -117,7 +182,7 @@ export function Loading({ label = 'Memuat...' }: { label?: string }) {
   const { colors } = useTheme();
   return (
     <View style={styles.loading} accessibilityLabel={label}>
-      <ActivityIndicator color={colors.primary} />
+      <ActivityIndicator color={colors.primaryText} />
       <Text variant="caption" color="textMuted">
         {label}
       </Text>
@@ -130,13 +195,15 @@ export function Divider({ style }: { style?: StyleProp<ViewStyle> }) {
   return <View style={[{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border }, style]} />;
 }
 
-export function SectionHeader({ title, action }: { title: string; action?: ReactNode }) {
+/** Judul bagian. `tight` = di dalam wadah ber-gap: jarak atasnya sudah dari gap itu. */
+export function SectionHeader({ title, action, tight }: { title: string; action?: ReactNode; tight?: boolean }) {
   return (
-    <View style={styles.section}>
+    <View style={[styles.section, tight && { marginTop: spacing.xs }]}>
       <Text variant="subheading" accessibilityRole="header" style={{ flex: 1 }}>
         {title}
       </Text>
-      {action}
+      {/* Tombol teks punya padding sendiri: digeser supaya tulisannya rata dengan tepi kartu. */}
+      {action ? <View style={{ marginRight: -spacing.md }}>{action}</View> : null}
     </View>
   );
 }
@@ -150,5 +217,8 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xxxl, paddingHorizontal: spacing.xl },
   emptyIcon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
   loading: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.xxxl },
-  section: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.xl, marginBottom: spacing.md },
+  section: { flexDirection: 'row', alignItems: 'center', minHeight: 32, marginTop: spacing.xxl, marginBottom: spacing.sm },
+  tile: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, minHeight: 48 },
+  info: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.md, paddingVertical: spacing.md },
 });

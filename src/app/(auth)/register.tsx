@@ -42,8 +42,8 @@ export default function Register() {
 
   return (
     <AuthShell
-      title="Buat Akun Baru"
-      subtitle="Data keuanganmu tersimpan aman dan hanya bisa diakses olehmu."
+      title="Buat akun baru"
+      subtitle="Data Anda tersimpan aman dan hanya bisa dibuka oleh Anda."
       footer={
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 4 }}>
           <Text color="textMuted">Sudah punya akun?</Text>

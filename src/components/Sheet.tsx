@@ -86,7 +86,7 @@ export function Sheet({
                   </Text>
                 ) : null}
               </View>
-              <IconButton icon={X} onPress={onClose} accessibilityLabel="Tutup" size={36} />
+              <IconButton icon={X} onPress={onClose} accessibilityLabel="Tutup" size={40} />
             </View>
           ) : null}
           <Body
@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
     gap: spacing.md,
   },
-  body: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing.md },
+  body: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, paddingBottom: spacing.lg },
   footer: {
     flexDirection: 'row',
     gap: spacing.md,

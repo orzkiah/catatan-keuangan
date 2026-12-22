@@ -65,7 +65,8 @@ export function BalanceTrend({ points }: { points: { label: string; value: numbe
   const span = maxV - minV || Math.max(1, Math.abs(maxV) * 0.1);
   const lo = minV - span * 0.2;
   const hi = maxV + span * 0.2;
-  const x = (i: number) => (points.length === 1 ? width / 2 : (i / (points.length - 1)) * width);
+  // Sisakan ruang di kanan supaya titik terakhir tidak terpotong tepi grafik.
+  const x = (i: number) => (points.length === 1 ? width / 2 : (i / (points.length - 1)) * (width - 9));
   const y = (v: number) => 10 + (1 - (v - lo) / (hi - lo)) * (H - 20);
   const pts = points.map((p, i) => [x(i), y(p.value)] as [number, number]);
   const line = smooth(pts);
@@ -117,7 +118,7 @@ export function BalanceTrend({ points }: { points: { label: string; value: numbe
                       <Stop offset="1" stopColor={LINE} stopOpacity={0} />
                     </LinearGradient>
                   </Defs>
-                  <Path d={`${line} L${width},${H} L0,${H} Z`} fill="url(#trendFill)" />
+                  <Path d={`${line} L${x(points.length - 1)},${H} L${x(0)},${H} Z`} fill="url(#trendFill)" />
                   <Path d={line} stroke={LINE} strokeWidth={3} fill="none" strokeLinecap="round" />
                   <Line x1={ax} x2={ax} y1={0} y2={H} stroke="#fff" strokeOpacity={0.25} strokeDasharray="3 4" />
                   <Circle cx={ax} cy={y(points[a]!.value)} r={9} fill={LINE} fillOpacity={0.25} />

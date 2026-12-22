@@ -11,20 +11,20 @@ import { spacing } from '@/theme/tokens';
 const SLIDES = [
   {
     key: 'catat',
-    title: 'Catat Setiap Pengeluaran',
-    body: 'Catat pemasukan dan pengeluaran dalam hitungan detik, lengkap dengan kategori, akun, dan catatan.',
+    title: 'Catat setiap pengeluaran',
+    body: 'Catat pemasukan dan pengeluaran dalam hitungan detik.',
     Art: IllustrationNotes,
   },
   {
     key: 'kelola',
-    title: 'Kelola Uang dengan Mudah',
-    body: 'Atur anggaran bulanan, pindahkan dana antar-akun, dan siapkan target tabungan tanpa repot.',
+    title: 'Kelola uang dengan mudah',
+    body: 'Atur anggaran bulanan, pindahkan dana antar-akun, dan siapkan target tabungan.',
     Art: IllustrationManage,
   },
   {
     key: 'pantau',
-    title: 'Pantau & Analisis',
-    body: 'Lihat ke mana uangmu pergi lewat grafik dan laporan yang selalu diperbarui otomatis.',
+    title: 'Pantau ke mana uang pergi',
+    body: 'Grafik dan laporan diperbarui otomatis dari catatan Anda.',
     Art: IllustrationAnalyze,
   },
 ];
@@ -92,12 +92,12 @@ export default function Onboarding() {
 
       <View style={styles.dots} accessibilityLabel={`Halaman ${index + 1} dari ${SLIDES.length}`}>
         {SLIDES.map((s, i) => (
-          <View key={s.key} style={[styles.dot, { backgroundColor: i === index ? colors.primary : colors.border, width: i === index ? 24 : 8 }]} />
+          <View key={s.key} style={[styles.dot, { backgroundColor: i === index ? colors.primaryText : colors.border, width: i === index ? 24 : 8 }]} />
         ))}
       </View>
 
       <View style={{ width: pageWidth, paddingHorizontal: spacing.xxl, gap: spacing.md }}>
-        <Button title={index === SLIDES.length - 1 ? 'Mulai Sekarang' : 'Lanjut'} size="lg" fullWidth onPress={next} testID="onboarding-next" />
+        <Button title={index === SLIDES.length - 1 ? 'Mulai sekarang' : 'Lanjut'} size="lg" fullWidth onPress={next} testID="onboarding-next" />
         <Button title="Sudah punya akun? Masuk" variant="ghost" fullWidth onPress={() => finish('/login')} />
       </View>
     </View>

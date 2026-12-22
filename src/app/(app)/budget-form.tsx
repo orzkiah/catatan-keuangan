@@ -20,12 +20,12 @@ export default function BudgetFormScreen() {
   const api = useApi();
   const { data, error, loading, refetch } = useQuery(`budgets/${month}`, () => api<BudgetStatus>(`/budgets/${month}`));
 
+  // Form dipasang setelah data ada, sehingga nilai awal langsung terisi tanpa efek.
+  if (data) return <BudgetForm month={month} initial={data} />;
   return (
-    <Screen title={data?.budget ? 'Ubah Anggaran' : 'Buat Anggaran'} subtitle={formatMonthYear(`${month}-01`)} back maxWidth={720} bottomInset={false}>
-      {loading && !data ? <Loading /> : null}
-      {error && !data ? <ErrorState message={error.message} onRetry={refetch} /> : null}
-      {/* Form dipasang setelah data ada, sehingga nilai awal langsung terisi tanpa efek. */}
-      {data ? <BudgetForm month={month} initial={data} /> : null}
+    <Screen title="Anggaran" subtitle={formatMonthYear(`${month}-01`)} back maxWidth={720} bottomInset={false}>
+      {loading ? <Loading /> : null}
+      {error ? <ErrorState message={error.message} onRetry={refetch} /> : null}
     </Screen>
   );
 }
@@ -81,20 +81,27 @@ function BudgetForm({ month, initial }: { month: string; initial: BudgetStatus }
   const used = new Set(lines.map((l) => l.categoryId));
 
   return (
-    <View>
-      <Card style={{ marginBottom: spacing.lg }}>
+    <Screen
+      title={b ? 'Ubah anggaran' : 'Buat anggaran'}
+      subtitle={formatMonthYear(`${month}-01`)}
+      back
+      maxWidth={720}
+      bottomInset={false}
+      footer={<Button title="Simpan" loading={busy} onPress={save} testID="budget-save" />}
+    >
+      <Card style={{ paddingBottom: 0 }}>
         <MoneyField label="Anggaran total bulan ini" required value={total} onChange={setTotal} error={errors.total} hint={prevTotal ? `Pengeluaran bulan lalu: ${formatRupiah(prevTotal)}` : undefined} testID="budget-total" />
         <MoneyField
           label="Pengeluaran maksimal"
           value={max}
           onChange={setMax}
           error={errors.max}
-          hint="Opsional. Batas keras di atas anggaran; Anda diberi tahu bila terlewati."
+          hint="Opsional. Anda diberi tahu bila batas ini terlewati."
         />
-        <MoneyField label="Target tabungan" value={saving} onChange={setSaving} error={errors.saving} hint="Opsional. Dihitung dari pemasukan dikurangi pengeluaran bulan ini." />
+        <MoneyField label="Target tabungan" value={saving} onChange={setSaving} error={errors.saving} hint="Opsional. Pemasukan dikurangi pengeluaran bulan ini." />
       </Card>
 
-      <SectionHeader title="Batas per Kategori" />
+      <SectionHeader title="Batas per kategori" />
       <Card style={{ gap: spacing.sm }}>
         {lines.length === 0 ? (
           <Text color="textMuted" style={{ marginBottom: spacing.sm }}>
@@ -123,7 +130,7 @@ function BudgetForm({ month, initial }: { month: string; initial: BudgetStatus }
                 />
               </View>
               <View style={{ marginTop: 26 }}>
-                <IconButton icon={Trash2} accessibilityLabel="Hapus baris" variant="plain" color={colors.expense} onPress={() => setLines(lines.filter((x) => x.key !== l.key))} />
+                <IconButton icon={Trash2} accessibilityLabel="Hapus baris" variant="plain" color={colors.textMuted} onPress={() => setLines(lines.filter((x) => x.key !== l.key))} />
               </View>
             </View>
           );
@@ -140,7 +147,7 @@ function BudgetForm({ month, initial }: { month: string; initial: BudgetStatus }
         />
         <View style={styles.alloc}>
           <Text variant="caption" color="textMuted">
-            Teralokasi
+            Sudah dibagi
           </Text>
           <Text variant="label" style={{ color: overAllocated ? colors.expense : colors.text }}>
             {formatRupiah(allocated)} {total ? `dari ${formatRupiah(total)}` : ''}
@@ -153,15 +160,14 @@ function BudgetForm({ month, initial }: { month: string; initial: BudgetStatus }
         ) : null}
       </Card>
 
-      <Text variant="caption" color="textMuted" align="center" style={{ marginVertical: spacing.lg }}>
-        Anda akan menerima notifikasi saat pemakaian mencapai 50%, 75%, 90%, dan 100%. Transfer antar-akun tidak dihitung sebagai pengeluaran.
+      <Text variant="caption" color="textMuted" align="center" style={{ marginTop: spacing.lg }}>
+        Anda diberi tahu saat pemakaian mencapai 50%, 75%, 90%, dan 100%.
       </Text>
-      <Button title="Simpan anggaran" size="lg" loading={busy} onPress={save} testID="budget-save" />
-    </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  line: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm, alignItems: 'flex-start', paddingBottom: spacing.sm, marginBottom: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
+  line: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm, alignItems: 'flex-start', paddingBottom: spacing.sm, marginBottom: spacing.sm, borderBottomWidth: 1 },
   alloc: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.sm },
 });

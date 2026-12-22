@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
-import { ChevronLeft, ChevronRight, FileDown, Plus, Search, SlidersHorizontal, X } from 'lucide-react-native';
+import { CalendarRange, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, FileDown, Plus, SlidersHorizontal } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { formatWithDay, type ISODate } from '@shared/dates';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { formatDMY, formatWithDay, type ISODate } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
-import { Badge, Button, Card, DateRangeCalendar, EmptyState, ErrorState, FieldLabel, HideAmountsButton, IconButton, Loading, Screen, Segmented, Select, Sheet, Text } from '@/components';
+import { Button, Card, DateRangeCalendar, EmptyState, ErrorState, FieldFrame, FieldLabel, HideAmountsButton, IconButton, Loading, Screen, SearchField, Segmented, Select, Sheet, Text } from '@/components';
 import { accountOptions, categoryOptions, useAccounts, useCategories } from '@/features/data';
 import { IoSheet } from '@/features/transactions/IoSheet';
 import { TxRow } from '@/features/transactions/TxRow';
@@ -13,7 +13,7 @@ import { qs, useQuery } from '@/lib/query';
 import { DetectedBanner } from '@/features/autocapture/ui';
 import type { Transaction, TransactionList, TxStatus } from '@/lib/types';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
-import { fonts, fontSize, radius, spacing } from '@/theme/tokens';
+import { radius, spacing } from '@/theme/tokens';
 
 type TypeFilter = 'ALL' | 'INCOME' | 'EXPENSE' | 'TRANSFER';
 type Sort = 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc';
@@ -37,6 +37,7 @@ export default function TransactionsScreen() {
   const [filters, setFilters] = useState<Filters>(EMPTY);
   const [draft, setDraft] = useState<Filters>(EMPTY);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [datesOpen, setDatesOpen] = useState(false);
   const [ioOpen, setIoOpen] = useState(false);
   const [page, setPage] = useState(1);
   const accounts = useAccounts(true);
@@ -88,50 +89,29 @@ export default function TransactionsScreen() {
       right={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           <HideAmountsButton />
+          <IconButton icon={FileDown} variant="surface" accessibilityLabel="Export & impor transaksi" onPress={() => setIoOpen(true)} testID="tx-io" />
           {isDesktop ? <Button title="Tambah" icon={Plus} onPress={() => router.push('/transaction/form')} /> : null}
         </View>
       }
     >
       <DetectedBanner />
       <View style={styles.searchRow}>
-        <View style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Search size={18} color={colors.textFaint} />
-          <TextInput
-            value={searchInput}
-            onChangeText={setSearchInput}
-            placeholder="Cari transaksi"
-            placeholderTextColor={colors.textFaint}
-            accessibilityLabel="Cari transaksi"
-            style={[{ flex: 1, color: colors.text, fontFamily: fonts.regular, fontSize: fontSize.md, minHeight: 44 }, { outlineStyle: 'none' } as object]}
-            testID="tx-search"
-          />
-          {searchInput ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Hapus pencarian" onPress={() => setSearchInput('')} hitSlop={8}>
-              <X size={18} color={colors.textMuted} />
-            </Pressable>
-          ) : null}
+        <View style={{ flex: 1 }}>
+          <SearchField value={searchInput} onChange={setSearchInput} placeholder="Cari transaksi" testID="tx-search" />
         </View>
-        <IconButton icon={FileDown} accessibilityLabel="Export & impor transaksi" onPress={() => setIoOpen(true)} size={48} variant="soft" testID="tx-io" />
-        <View>
-          <IconButton
-            icon={SlidersHorizontal}
-            accessibilityLabel={`Filter${activeCount ? `, ${activeCount} aktif` : ''}`}
-            onPress={() => {
-              setDraft(filters);
-              setFilterOpen(true);
-            }}
-            size={48}
-            variant={activeCount ? 'primary' : 'soft'}
-            testID="tx-filter"
-          />
-          {activeCount ? (
-            <View style={[styles.count, { backgroundColor: colors.expense }]}>
-              <Text variant="tiny" style={{ color: '#fff' }}>
-                {activeCount}
-              </Text>
-            </View>
-          ) : null}
-        </View>
+        <IconButton
+          icon={SlidersHorizontal}
+          accessibilityLabel={`Filter${activeCount ? `, ${activeCount} aktif` : ''}`}
+          onPress={() => {
+            setDraft(filters);
+            setDatesOpen(false);
+            setFilterOpen(true);
+          }}
+          size={48}
+          variant={activeCount ? 'primary' : 'surface'}
+          badge={activeCount}
+          testID="tx-filter"
+        />
       </View>
 
       <Segmented
@@ -209,7 +189,7 @@ export default function TransactionsScreen() {
       <Sheet
         visible={filterOpen}
         onClose={() => setFilterOpen(false)}
-        title="Filter & Urutkan"
+        title="Filter & urutkan"
         footer={
           <>
             <Button title="Reset" variant="outline" style={{ flex: 1 }} onPress={() => setDraft(EMPTY)} />
@@ -227,6 +207,12 @@ export default function TransactionsScreen() {
           </>
         }
       >
+        <Select
+          label="Urutkan"
+          value={draft.sort}
+          onChange={(v) => setDraft({ ...draft, sort: v ?? 'date_desc' })}
+          options={(Object.keys(SORT_LABEL) as Sort[]).map((s) => ({ value: s, label: SORT_LABEL[s] }))}
+        />
         <Select
           label="Kategori"
           value={draft.categoryId}
@@ -253,26 +239,31 @@ export default function TransactionsScreen() {
             { value: 'PENDING', label: 'Tertunda' },
           ]}
         />
-        <View style={{ marginBottom: spacing.sm }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <FieldLabel label="Rentang tanggal" />
-            {draft.from || draft.to ? (
-              <Pressable onPress={() => setDraft({ ...draft, from: null, to: null })} accessibilityRole="button" hitSlop={8}>
-                <Text variant="label" color="primary">
-                  Hapus
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
-          <DateRangeCalendar from={draft.from} to={draft.to} onChange={(from, to) => setDraft({ ...draft, from, to })} />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <FieldLabel label="Rentang tanggal" />
+          {draft.from || draft.to ? (
+            <Pressable onPress={() => setDraft({ ...draft, from: null, to: null })} accessibilityRole="button" accessibilityLabel="Hapus rentang tanggal" hitSlop={12}>
+              <Text variant="label" color="primary">
+                Hapus
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
-        <Select
-          label="Urutkan"
-          value={draft.sort}
-          onChange={(v) => setDraft({ ...draft, sort: v ?? 'date_desc' })}
-          options={(Object.keys(SORT_LABEL) as Sort[]).map((s) => ({ value: s, label: SORT_LABEL[s] }))}
-        />
-        {activeCount ? <Badge label={`${activeCount} filter aktif`} tone="primary" /> : null}
+        {/* Kalender tertutup dulu: panelnya jadi pendek dan pilihan lain tidak terdorong ke bawah. */}
+        <Pressable accessibilityRole="button" aria-expanded={datesOpen} onPress={() => setDatesOpen(!datesOpen)} testID="filter-dates">
+          <FieldFrame focused={datesOpen}>
+            <CalendarRange size={18} color={colors.textFaint} />
+            <Text color={draft.from ? 'text' : 'textFaint'} numberOfLines={1} style={{ flex: 1 }}>
+              {draft.from ? `${formatDMY(draft.from)} – ${draft.to ? formatDMY(draft.to) : '…'}` : 'Semua tanggal'}
+            </Text>
+            {datesOpen ? <ChevronUp size={18} color={colors.textMuted} /> : <ChevronDown size={18} color={colors.textMuted} />}
+          </FieldFrame>
+        </Pressable>
+        {datesOpen ? (
+          <View style={{ marginTop: spacing.md }}>
+            <DateRangeCalendar from={draft.from} to={draft.to} onChange={(from, to) => setDraft({ ...draft, from, to })} />
+          </View>
+        ) : null}
       </Sheet>
       <IoSheet visible={ioOpen} onClose={() => setIoOpen(false)} exportQuery={exportQuery} filtered={exportQuery !== ''} />
     </Screen>
@@ -299,10 +290,7 @@ function SummaryCell({ label, value, color }: { label: string; value: number; co
 
 const styles = StyleSheet.create({
   searchRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
-  search: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.md },
-  // Angka di dalam batas tombol: kalau menonjol keluar, terpotong oleh kepala halaman di atasnya.
-  count: { position: 'absolute', top: 3, right: 3, minWidth: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  summary: { flexDirection: 'row', marginTop: spacing.md, paddingVertical: spacing.md, borderRadius: radius.md, borderWidth: 1 },
+  summary: { flexDirection: 'row', marginTop: spacing.md, paddingVertical: spacing.md, borderRadius: radius.lg, borderWidth: 1 },
   dayHead: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, marginBottom: spacing.sm, paddingHorizontal: spacing.sm },
   pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.lg, marginTop: spacing.xl },
 });

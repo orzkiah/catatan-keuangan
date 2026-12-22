@@ -11,7 +11,7 @@ import { request } from '@/lib/api';
 import { errorMessage } from '@/lib/auth';
 import { spacing } from '@/theme/tokens';
 
-/** "Buat Password Baru" — dibuka dari tautan email (?token=...) atau dengan menempel kode reset. */
+/** "Buat password baru": dibuka dari tautan email (?token=...) atau dengan menempel kode reset. */
 export default function ResetPassword() {
   const params = useLocalSearchParams<{ token?: string }>();
   const [token, setToken] = useState(params.token ?? '');
@@ -42,7 +42,7 @@ export default function ResetPassword() {
 
   if (done) {
     return (
-      <AuthShell title="Password Diperbarui!" subtitle="Password Anda berhasil diubah. Semua perangkat telah dikeluarkan demi keamanan.">
+      <AuthShell title="Password diperbarui" subtitle="Demi keamanan, semua perangkat telah dikeluarkan. Silakan masuk lagi.">
         <View style={{ alignItems: 'center', marginBottom: spacing.xxl }}>
           <IllustrationSuccess size={180} />
         </View>
@@ -52,7 +52,7 @@ export default function ResetPassword() {
   }
 
   return (
-    <AuthShell title="Buat Password Baru" subtitle="Password baru harus berbeda dari password sebelumnya." back>
+    <AuthShell title="Buat password baru" subtitle="Password baru harus berbeda dari password sebelumnya." back>
       {!params.token ? (
         <TextField label="Kode reset" icon={KeyRound} value={token} onChangeText={setToken} placeholder="Tempel kode dari email" autoCapitalize="none" autoCorrect={false} error={errors.token} />
       ) : null}

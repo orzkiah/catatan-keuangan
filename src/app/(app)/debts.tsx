@@ -1,18 +1,18 @@
 import { router } from 'expo-router';
 import { AlertTriangle, ArrowDownLeft, ArrowUpRight, CreditCard, HandCoins, Plus } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { formatRupiah } from '@shared/money';
 import { cycleEnd } from '@shared/periods';
-import { todayJakarta } from '@shared/dates';
-import { Badge, Button, Card, EmptyState, ErrorState, Loading, ProgressBar, Screen, Segmented, Text } from '@/components';
+import { formatShort, todayJakarta } from '@shared/dates';
+import { Badge, Button, Card, EmptyState, ErrorState, IconTile, Loading, ProgressBar, Screen, Segmented, Text } from '@/components';
 import { useDebts } from '@/features/data';
 import { DebtForm } from '@/features/debts/forms';
 import { providerLabel } from '@/features/debts/providers';
 import { shortDate } from '@/features/savings/GoalCard';
 import { DEBT_STATUS_LABEL, type Debt, type DebtKind } from '@/lib/types';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
-import { radius, spacing } from '@/theme/tokens';
+import { spacing } from '@/theme/tokens';
 
 type Filter = 'ALL' | DebtKind | 'DONE';
 
@@ -29,7 +29,7 @@ export default function DebtsScreen() {
 
   return (
     <Screen
-      title="Utang & Piutang"
+      title="Utang & piutang"
       back
       bottomInset={false}
       refreshing={refreshing}
@@ -42,8 +42,8 @@ export default function DebtsScreen() {
       {data ? (
         <View style={{ gap: spacing.lg }}>
           <View style={[{ gap: spacing.md }, isDesktop ? { flexDirection: 'row' } : { flexDirection: 'row', flexWrap: 'wrap' }]}>
-            <Summary icon={ArrowUpRight} tone={colors.expense} label="Sisa utang saya" value={formatRupiah(data.summary.payableRemaining)} />
-            <Summary icon={ArrowDownLeft} tone={colors.income} label="Piutang belum kembali" value={formatRupiah(data.summary.receivableRemaining)} />
+            <Summary icon={ArrowUpRight} tone={colors.expense} label="Sisa utang" value={formatRupiah(data.summary.payableRemaining)} />
+            <Summary icon={ArrowDownLeft} tone={colors.income} label="Sisa piutang" value={formatRupiah(data.summary.receivableRemaining)} />
             {data.summary.overdueCount > 0 ? (
               <Summary icon={AlertTriangle} tone={colors.warning} label="Terlambat" value={`${data.summary.overdueCount} catatan`} />
             ) : null}
@@ -108,19 +108,17 @@ function InstallmentSummary({ items }: { items: Debt[] }) {
   return (
     <Card style={{ gap: spacing.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <View style={[styles.icon, { backgroundColor: colors.primarySoft }]}>
-          <CreditCard size={18} color={colors.primary} />
-        </View>
+        <IconTile icon={CreditCard} color={colors.primaryText} />
         <View style={{ flex: 1 }}>
           <Text weight="600">Cicilan & paylater</Text>
           <Text variant="caption" color="textMuted">
-            {active.length} cicilan berjalan
+            {active.length} cicilan berjalan · tagihan s.d. {formatShort(end)}
           </Text>
         </View>
       </View>
       <View style={{ flexDirection: 'row', gap: spacing.md }}>
         {[
-          ['Tagihan s.d. ' + shortDate(end), dueNow],
+          ['Tagihan', dueNow],
           ['Sisa semua', remaining],
           ['Total bunga', interest],
         ].map(([label, v]) => (
@@ -128,7 +126,7 @@ function InstallmentSummary({ items }: { items: Debt[] }) {
             <Text variant="tiny" color="textMuted" numberOfLines={1}>
               {label}
             </Text>
-            <Text weight="600" numberOfLines={1} fitChars={12}>
+            <Text variant="label" weight="600" numberOfLines={1} fitChars={13}>
               {formatRupiah(v as number)}
             </Text>
           </View>
@@ -138,16 +136,14 @@ function InstallmentSummary({ items }: { items: Debt[] }) {
   );
 }
 
-function Summary({ icon: Icon, tone, label, value }: { icon: typeof Plus; tone: string; label: string; value: string }) {
+function Summary({ icon, tone, label, value }: { icon: typeof Plus; tone: string; label: string; value: string }) {
   return (
     <Card style={{ flex: 1, minWidth: 150, gap: spacing.sm }}>
-      <View style={[styles.icon, { backgroundColor: tone + '1F' }]}>
-        <Icon size={18} color={tone} />
-      </View>
+      <IconTile icon={icon} color={tone} />
       <Text variant="caption" color="textMuted">
         {label}
       </Text>
-      <Text weight="800" variant="subheading" numberOfLines={1} fitChars={14}>
+      <Text variant="subheading" numberOfLines={1} fitChars={14}>
         {value}
       </Text>
     </Card>
@@ -158,7 +154,6 @@ function DebtCard({ d, style }: { d: Debt; style?: object }) {
   const { colors } = useTheme();
   const payable = d.kind === 'PAYABLE';
   const tone = d.status === 'PAID' ? colors.income : d.status === 'OVERDUE' ? colors.expense : payable ? colors.expense : colors.income;
-  const Icon = payable ? ArrowUpRight : ArrowDownLeft;
   const detail = d.status === 'PAID'
     ? 'Lunas'
     : d.nextPayment
@@ -169,9 +164,7 @@ function DebtCard({ d, style }: { d: Debt; style?: object }) {
   return (
     <Card onPress={() => router.push({ pathname: '/debt/[id]', params: { id: d.id } })} style={[{ gap: spacing.sm }, style]} accessibilityLabel={`${payable ? 'Utang ke' : 'Piutang dari'} ${d.counterparty}, sisa ${formatRupiah(d.remaining)}`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <View style={[styles.icon, { backgroundColor: (payable ? colors.expense : colors.income) + '1F' }]}>
-          <Icon size={18} color={payable ? colors.expense : colors.income} />
-        </View>
+        <IconTile icon={payable ? ArrowUpRight : ArrowDownLeft} color={payable ? colors.expense : colors.income} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text weight="700" numberOfLines={1}>
             {d.counterparty}
@@ -204,7 +197,3 @@ function DebtCard({ d, style }: { d: Debt; style?: object }) {
     </Card>
   );
 }
-
-const styles = StyleSheet.create({
-  icon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-});

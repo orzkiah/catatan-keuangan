@@ -60,15 +60,16 @@ export function Screen({
     title || back || right ? (
       <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
         <View style={[styles.headerInner, { maxWidth }]}>
-          {back ? <IconButton icon={ChevronLeft} accessibilityLabel="Kembali" onPress={goBack} variant="surface" size={42} /> : null}
+          {back ? <IconButton icon={ChevronLeft} accessibilityLabel="Kembali" onPress={goBack} variant="surface" /> : null}
           <View style={{ flex: 1 }}>
             {title ? (
-              <Text variant={isDesktop ? 'title' : 'heading'} accessibilityRole="header" numberOfLines={1}>
+              // Judul yang nyaris muat dikecilkan sedikit di samping tombol; yang jauh lebih panjang tetap dipotong.
+              <Text variant={isDesktop ? 'title' : 'heading'} accessibilityRole="header" numberOfLines={1} fitChars={back && right && !isDesktop && title.length <= 20 ? 16 : undefined}>
                 {title}
               </Text>
             ) : null}
             {subtitle ? (
-              <Text variant="caption" color="textMuted" numberOfLines={2}>
+              <Text variant="caption" color="textMuted" numberOfLines={1}>
                 {subtitle}
               </Text>
             ) : null}
@@ -94,7 +95,7 @@ export function Screen({
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={32}
           onScroll={topColor ? (e) => setScrolled(e.nativeEvent.contentOffset.y > 140) : undefined}
-          refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.primary} /> : undefined}
+          refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.primaryText} /> : undefined}
         >
           {inner}
         </ScrollView>

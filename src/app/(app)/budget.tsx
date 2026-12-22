@@ -1,10 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Copy, Pencil, PiggyBank, Plus, Target, Trash2, Wallet } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Copy, Pencil, Target, Trash2, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { addMonths, formatMonthYear, todayJakarta } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
-import { Badge, Button, Card, EmptyState, ErrorState, IconButton, Loading, ProgressBar, Screen, SectionHeader, Text, useConfirm, useToast } from '@/components';
+import { Badge, Button, Card, EmptyState, ErrorState, IconButton, IconTile, InfoList, Loading, ProgressBar, Screen, SectionHeader, Text, useConfirm, useToast } from '@/components';
 import { budgetColor, budgetLabel } from '@/features/budgets/colors';
 import { refreshFinance } from '@/features/data';
 import { RingStatCard } from '@/features/shared/RingStatCard';
@@ -14,7 +14,7 @@ import { iconByName } from '@/lib/icons';
 import { useQuery } from '@/lib/query';
 import type { BudgetStatus } from '@/lib/types';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
-import { radius, spacing } from '@/theme/tokens';
+import { spacing } from '@/theme/tokens';
 
 const isMonth = (m?: string) => !!m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
 
@@ -93,18 +93,18 @@ export default function BudgetScreen() {
 function MonthNav({ month, onPrev, onNext, onToday }: { month: string; onPrev: () => void; onNext: () => void; onToday?: () => void }) {
   return (
     <View style={styles.monthNav}>
-      <IconButton icon={ChevronLeft} accessibilityLabel="Bulan sebelumnya" onPress={onPrev} />
+      <IconButton icon={ChevronLeft} variant="surface" accessibilityLabel="Bulan sebelumnya" onPress={onPrev} />
       <View style={{ flex: 1, alignItems: 'center' }}>
         <Text variant="subheading">{formatMonthYear(`${month}-01`)}</Text>
         {onToday ? (
           <Pressable accessibilityRole="button" onPress={onToday} hitSlop={8}>
-            <Text variant="caption" color="primary" weight="600">
+            <Text variant="label" color="primary">
               Kembali ke bulan ini
             </Text>
           </Pressable>
         ) : null}
       </View>
-      <IconButton icon={ChevronRight} accessibilityLabel="Bulan berikutnya" onPress={onNext} />
+      <IconButton icon={ChevronRight} variant="surface" accessibilityLabel="Bulan berikutnya" onPress={onNext} />
     </View>
   );
 }
@@ -130,142 +130,78 @@ function BudgetBody({ s, isDesktop, onDelete, onEdit }: { s: BudgetStatus; isDes
             ringLabel="Terpakai"
             footLabel="Sudah terpakai"
             footValue={formatRupiah(b.spent)}
-            footRight={
-              <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                <Text variant="caption" color="textMuted">
-                  Sisa kuota
-                </Text>
-                <Text weight="600" style={{ color }}>
-                  {`${Math.max(0, Math.round((100 - b.percentage) * 10) / 10).toLocaleString('id-ID')}%`}
-                </Text>
-              </View>
-            }
           />
         </View>
 
-        <View style={[{ gap: spacing.md }, isDesktop && { flex: 1 }]}>
-          <InfoTile
-            icon={CalendarDays}
-            tone={colors.transfer}
-            label={b.daysLeft > 0 ? `Jatah per hari · ${b.daysLeft} hari lagi` : 'Bulan sudah berakhir'}
-            value={b.daysLeft > 0 ? formatRupiah(b.dailyAllowance) : '–'}
-          />
-          <InfoTile
-            icon={AlertTriangle}
-            tone={b.maxSpendingExceeded ? colors.expense : colors.warning}
-            label="Pengeluaran maksimal"
-            value={b.maxSpending === null ? 'Tidak diatur' : formatRupiah(b.maxSpending)}
-            sub={b.maxSpendingExceeded ? 'Sudah terlewati' : b.maxSpending !== null ? `Sisa ${formatRupiah(b.maxSpending - b.spent)}` : undefined}
-            subColor={b.maxSpendingExceeded ? colors.expense : undefined}
-          />
-          <InfoTile
-            icon={PiggyBank}
-            tone={colors.saving}
-            label="Target tabungan (pemasukan − pengeluaran)"
-            value={b.savingTarget === null ? 'Tidak diatur' : `${formatRupiah(Math.max(0, b.saved))} / ${formatRupiah(b.savingTarget)}`}
-            extra={b.savingPercentage !== null ? <ProgressBar value={b.savingPercentage} color={colors.saving} height={6} /> : null}
+        <View style={isDesktop && { flex: 1 }}>
+          <InfoList
+            items={[
+              b.daysLeft > 0 && { label: 'Jatah per hari', value: formatRupiah(b.dailyAllowance), sub: `${b.daysLeft} hari lagi` },
+              b.maxSpending !== null && {
+                label: 'Pengeluaran maksimal',
+                value: formatRupiah(b.maxSpending),
+                sub: b.maxSpendingExceeded ? 'Sudah terlewati' : `Sisa ${formatRupiah(b.maxSpending - b.spent)}`,
+                subTone: b.maxSpendingExceeded ? 'expense' : undefined,
+              },
+              b.savingTarget !== null && { label: 'Target tabungan', value: formatRupiah(b.savingTarget), sub: `Saat ini ${formatRupiah(Math.max(0, b.saved))}` },
+            ]}
           />
         </View>
       </View>
 
-      <SectionHeader title="Per Kategori" action={<Button title="Atur" icon={Target} variant="ghost" size="sm" onPress={onEdit} />} />
-      {b.categories.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon={Target}
-            title="Belum ada batas per kategori"
-            message="Batasi kategori yang sering membengkak, misalnya Makanan atau Belanja."
-            actionLabel="Tambah batas kategori"
-            onAction={onEdit}
-          />
-        </Card>
-      ) : (
-        <View style={[{ gap: spacing.md }, isDesktop && { flexDirection: 'row', flexWrap: 'wrap' }]}>
-          {b.categories.map((c) => {
-            const Icon = iconByName(c.category.icon);
-            const cc = budgetColor(c.percentage, colors);
-            return (
-              <Card key={c.category.id} style={[{ gap: spacing.sm }, isDesktop && { flexBasis: '48%', flexGrow: 1 }]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-                  <View style={[styles.catIcon, { backgroundColor: c.category.color + '1F' }]}>
-                    <Icon size={18} color={c.category.color} />
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text weight="700" numberOfLines={1}>
-                      {c.category.name}
+      <View>
+        <SectionHeader tight title="Per kategori" />
+        {b.categories.length === 0 ? (
+          <Card>
+            <EmptyState
+              icon={Target}
+              title="Belum ada batas per kategori"
+              message="Batasi kategori yang sering membengkak, misalnya Makanan atau Belanja."
+              actionLabel="Tambah batas kategori"
+              onAction={onEdit}
+            />
+          </Card>
+        ) : (
+          <View style={[{ gap: spacing.sm }, isDesktop && { flexDirection: 'row', flexWrap: 'wrap' }]}>
+            {b.categories.map((c) => {
+              const cc = budgetColor(c.percentage, colors);
+              return (
+                <Card key={c.category.id} style={[{ gap: spacing.sm }, isDesktop && { flexBasis: '48%', flexGrow: 1 }]}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+                    <IconTile icon={iconByName(c.category.icon)} color={c.category.color} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text weight="600" numberOfLines={1}>
+                        {c.category.name}
+                      </Text>
+                      <Text variant="caption" color="textMuted" numberOfLines={1}>
+                        {formatRupiah(c.spent)} dari {formatRupiah(c.limit)}
+                      </Text>
+                    </View>
+                    <Text weight="600" style={{ color: c.percentage >= 75 ? cc : colors.text }}>
+                      {c.percentage.toLocaleString('id-ID')}%
                     </Text>
-                    <Text variant="caption" color="textMuted">
-                      {formatRupiah(c.spent)} / {formatRupiah(c.limit)}
-                    </Text>
                   </View>
-                  <Text weight="800" style={{ color: cc }}>
-                    {c.percentage.toLocaleString('id-ID')}%
+                  <ProgressBar value={c.percentage} color={cc} accessibilityLabel={`Pemakaian ${c.category.name}`} />
+                  <Text variant="tiny" weight="400" color={c.remaining < 0 ? 'expense' : 'textMuted'}>
+                    {c.remaining < 0 ? `Lebih ${formatRupiah(-c.remaining)}` : `Sisa ${formatRupiah(c.remaining)}`}
                   </Text>
-                </View>
-                <ProgressBar value={c.percentage} color={cc} accessibilityLabel={`Pemakaian ${c.category.name}`} />
-                <Text variant="tiny" color={c.remaining < 0 ? 'expense' : 'textFaint'}>
-                  {c.remaining < 0 ? `Lebih ${formatRupiah(-c.remaining)}` : `Sisa ${formatRupiah(c.remaining)}`}
-                </Text>
-              </Card>
-            );
-          })}
-        </View>
-      )}
-      {b.categories.length > 0 && unallocated > 0 ? (
-        <Text variant="caption" color="textMuted" align="center">
-          {formatRupiah(unallocated)} dari anggaran total belum dialokasikan ke kategori.
-        </Text>
-      ) : null}
-
-      <View style={{ flexDirection: 'row', gap: spacing.md, marginTop: spacing.md }}>
-        <Button title="Ubah anggaran" icon={Pencil} variant="secondary" style={{ flex: 1 }} onPress={onEdit} />
-        <Button title="Hapus" icon={Trash2} variant="outline" style={{ flex: 1 }} onPress={onDelete} testID="budget-delete" />
-      </View>
-    </View>
-  );
-}
-
-function InfoTile({
-  icon: Icon,
-  tone,
-  label,
-  value,
-  sub,
-  subColor,
-  extra,
-}: {
-  icon: typeof Plus;
-  tone: string;
-  label: string;
-  value: string;
-  sub?: string;
-  subColor?: string;
-  extra?: React.ReactNode;
-}) {
-  return (
-    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-      <View style={[styles.catIcon, { backgroundColor: tone + '1F' }]}>
-        <Icon size={18} color={tone} />
-      </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="caption" color="textMuted">
-          {label}
-        </Text>
-        <Text weight="700" numberOfLines={1} fitChars={26}>
-          {value}
-        </Text>
-        {sub ? (
-          <Text variant="tiny" style={subColor ? { color: subColor } : undefined} color="textFaint">
-            {sub}
+                </Card>
+              );
+            })}
+          </View>
+        )}
+        {b.categories.length > 0 && unallocated > 0 ? (
+          <Text variant="caption" color="textMuted" align="center" style={{ marginTop: spacing.md }}>
+            {formatRupiah(unallocated)} belum dibagi ke kategori.
           </Text>
         ) : null}
-        {extra ? <View style={{ marginTop: 4 }}>{extra}</View> : null}
       </View>
-    </Card>
+
+      <Button title="Hapus anggaran" icon={Trash2} variant="dangerSoft" onPress={onDelete} testID="budget-delete" />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   monthNav: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.lg },
-  catIcon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
 });

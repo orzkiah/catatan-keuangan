@@ -107,7 +107,7 @@ export function AuthShell({
               </View>
             </View>
             <Text variant="title" style={{ color: '#fff', maxWidth: 420 }}>
-              Kendalikan keuanganmu, satu catatan setiap hari.
+              Kendalikan keuangan Anda, satu catatan setiap hari.
             </Text>
             <Text style={{ color: 'rgba(255,255,255,0.8)', marginTop: spacing.md, maxWidth: 420 }}>
               Pemasukan, pengeluaran, anggaran, dan tabungan dalam satu aplikasi yang tersinkron di HP dan komputer.
@@ -137,15 +137,18 @@ function HeroSurface() {
   const { colors } = useTheme();
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Svg width="100%" height="100%">
-        <Defs>
-          <LinearGradient id="authHero" x1="0" y1="0" x2="0.6" y2="1">
-            <Stop offset="0" stopColor={colors.primary} />
-            <Stop offset="1" stopColor={colors.primaryDeep} />
-          </LinearGradient>
-        </Defs>
-        <Rect width="100%" height="100%" fill="url(#authHero)" />
-      </Svg>
+      {/* Berhenti sedikit di atas tepi bawah (di balik gelombang) supaya tidak menyisakan garis tipis berwarna. */}
+      <View style={[StyleSheet.absoluteFill, { bottom: 4 }]}>
+        <Svg width="100%" height="100%">
+          <Defs>
+            <LinearGradient id="authHero" x1="0" y1="0" x2="0.6" y2="1">
+              <Stop offset="0" stopColor={colors.primary} />
+              <Stop offset="1" stopColor={colors.primaryDeep} />
+            </LinearGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill="url(#authHero)" />
+        </Svg>
+      </View>
       {/* Hiasan bergerak pelan: cincin melayang dan "koin" kuning dari titik logo. */}
       <Loop kind="float" duration={6000} distance={14} style={[styles.ring, { width: 296, height: 296, borderRadius: 148, left: -118, top: -108 }]} />
       <Loop kind="float" duration={5000} delay={800} distance={10} style={[styles.ring, { width: 200, height: 200, borderRadius: 100, left: -70, top: -60 }]} />

@@ -1,28 +1,26 @@
 // Pengaturan preferensi notifikasi. Disimpan di server, sehingga penjadwal pengingat mengikutinya.
 import { useState } from 'react';
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 import { isValidTime } from '@shared/dates';
-import { Button, Sheet, Text, TextField, useToast } from '@/components';
+import { Button, Sheet, SwitchRow, Text, TextField, useToast } from '@/components';
 import { errorMessage, useApi } from '@/lib/auth';
 import { sendTestNotification, syncLocalNotifications } from '@/lib/localNotifications';
 import { invalidate, useQuery } from '@/lib/query';
 import type { NotificationPrefs } from '@/lib/types';
-import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
 
 const ROWS: { key: Exclude<keyof NotificationPrefs, 'dailyReminderTime'>; title: string; desc: string }[] = [
-  { key: 'budget', title: 'Anggaran', desc: 'Saat pemakaian mencapai 50%, 75%, 90%, dan saat terlampaui.' },
-  { key: 'bills', title: 'Tagihan', desc: 'H-3 sebelum jatuh tempo dan bila terlambat dibayar.' },
-  { key: 'installments', title: 'Cicilan utang/piutang', desc: 'Cicilan yang mendekati jatuh tempo atau belum dibayar.' },
-  { key: 'goals', title: 'Target tabungan', desc: 'Bila target tertinggal dari tenggatnya (maks. sebulan sekali).' },
-  { key: 'monthlySummary', title: 'Ringkasan bulanan', desc: 'Tiap tanggal 1: pemasukan, pengeluaran, dan perbandingan dengan bulan sebelumnya.' },
-  { key: 'dailyReminder', title: 'Pengingat harian', desc: 'Bila belum ada transaksi tercatat hari ini setelah jam yang dipilih.' },
+  { key: 'budget', title: 'Anggaran', desc: 'Saat terpakai 50%, 75%, 90%, dan 100%' },
+  { key: 'bills', title: 'Tagihan', desc: 'Mulai 3 hari sebelum jatuh tempo' },
+  { key: 'installments', title: 'Cicilan utang & piutang', desc: 'Saat mendekati atau lewat jatuh tempo' },
+  { key: 'goals', title: 'Target tabungan', desc: 'Bila tertinggal dari tenggatnya' },
+  { key: 'monthlySummary', title: 'Ringkasan bulanan', desc: 'Setiap tanggal 1' },
+  { key: 'dailyReminder', title: 'Pengingat harian', desc: 'Bila hari ini belum ada catatan' },
 ];
 
 export function PrefsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const api = useApi();
   const toast = useToast();
-  const { colors } = useTheme();
   const { data, loading } = useQuery('notifications/prefs', () => api<{ prefs: NotificationPrefs }>('/notifications/prefs'));
   const [draft, setDraft] = useState<NotificationPrefs | null>(null);
   const [saving, setSaving] = useState(false);
@@ -61,29 +59,14 @@ export function PrefsSheet({ visible, onClose }: { visible: boolean; onClose: ()
     <Sheet
       visible={visible}
       onClose={onClose}
-      title="Preferensi notifikasi"
-      subtitle="Pilih pengingat yang ingin Anda terima di aplikasi."
+      title="Atur notifikasi"
       footer={<Button title="Simpan" style={{ flex: 1 }} loading={saving} disabled={!prefs} onPress={save} testID="prefs-save" />}
     >
       {loading && !prefs ? <Text color="textMuted">Memuat…</Text> : null}
       {prefs ? (
         <View style={{ gap: spacing.lg }}>
           {ROWS.map((r) => (
-            <View key={r.key} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-              <View style={{ flex: 1 }}>
-                <Text weight="600">{r.title}</Text>
-                <Text variant="caption" color="textMuted">
-                  {r.desc}
-                </Text>
-              </View>
-              <Switch
-                value={prefs[r.key]}
-                onValueChange={(v) => set(r.key, v)}
-                trackColor={{ true: colors.primary, false: colors.surfaceAlt }}
-                accessibilityLabel={`Notifikasi ${r.title}`}
-                testID={`prefs-${r.key}`}
-              />
-            </View>
+            <SwitchRow key={r.key} title={r.title} hint={r.desc} value={prefs[r.key]} onChange={(v) => set(r.key, v)} testID={`prefs-${r.key}`} />
           ))}
           {prefs.dailyReminder ? (
             <TextField
@@ -100,8 +83,8 @@ export function PrefsSheet({ visible, onClose }: { visible: boolean; onClose: ()
             />
           ) : null}
           <Button
-            title="Kirim notifikasi uji"
-            variant="secondary"
+            title="Coba kirim notifikasi"
+            variant="outline"
             onPress={async () => {
               const r = await sendTestNotification().catch(() => 'error' as const);
               if (r === 'ok') toast('Notifikasi uji muncul dalam 5 detik. Boleh tutup aplikasi.', 'success');

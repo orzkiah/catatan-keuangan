@@ -1,10 +1,10 @@
 // Catatan keuangan: cari, saring per jenis & tag.
 import { router } from 'expo-router';
-import { NotebookPen, Paperclip, Plus, Search, X } from 'lucide-react-native';
+import { NotebookPen, Paperclip, Plus } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { formatDMY } from '@shared/dates';
-import { Badge, Button, Card, EmptyState, ErrorState, IconButton, Loading, Screen, Text, TextField } from '@/components';
+import { Badge, Button, Card, EmptyState, ErrorState, Loading, Screen, SearchField, Text } from '@/components';
 import { useNotes } from '@/features/data';
 import { NOTE_KIND_LABEL, type Note, type NoteKind } from '@/lib/types';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
@@ -29,7 +29,6 @@ export default function NotesScreen() {
   return (
     <Screen
       title="Catatan"
-      subtitle="Catatan & rencana keuangan"
       back
       bottomInset={false}
       refreshing={refreshing}
@@ -37,25 +36,16 @@ export default function NotesScreen() {
       right={<Button title="Tulis" icon={Plus} size="sm" onPress={() => router.push({ pathname: '/note/[id]', params: { id: 'new' } })} testID="note-add" />}
     >
       <View style={{ gap: spacing.lg }}>
-        <View>
-        <TextField
-          icon={Search}
-          placeholder="Cari judul, isi, atau tag…"
-          value={input}
-          onChangeText={setInput}
-          accessibilityLabel="Cari catatan"
-          right={input ? <IconButton icon={X} size={30} variant="plain" accessibilityLabel="Hapus pencarian" onPress={() => setInput('')} /> : undefined}
-          testID="note-search"
-        />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+        <SearchField value={input} onChange={setInput} placeholder="Cari catatan" testID="note-search" />
+        {/* Chip bisa digeser sampai tepi layar. */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -spacing.lg }} contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: spacing.lg }}>
           <Chip label="Semua" active={!kind} onPress={() => setKind(null)} />
           {KINDS.map((k) => (
             <Chip key={k} label={NOTE_KIND_LABEL[k]} active={kind === k} onPress={() => setKind(kind === k ? null : k)} />
           ))}
         </ScrollView>
-        </View>
         {data?.tags.length ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
             {data.tags.map((t) => (
               <Chip key={t} label={`#${t}`} small active={tag === t} onPress={() => setTag(tag === t ? null : t)} />
             ))}
@@ -69,14 +59,14 @@ export default function NotesScreen() {
             <EmptyState
               icon={NotebookPen}
               title={filtered ? 'Tidak ada catatan yang cocok' : 'Belum ada catatan'}
-              message={filtered ? 'Ubah kata kunci atau filter.' : 'Simpan catatan harian, rencana keuangan, atau daftar kebutuhan bulanan — lengkap dengan tag dan lampiran.'}
+              message={filtered ? 'Ubah kata kunci atau filter.' : 'Simpan catatan harian, rencana keuangan, atau daftar kebutuhan bulanan.'}
               actionLabel={filtered ? undefined : 'Tulis catatan'}
               onAction={filtered ? undefined : () => router.push({ pathname: '/note/[id]', params: { id: 'new' } })}
             />
           </Card>
         ) : null}
         {data?.items.length ? (
-          <View style={[{ gap: spacing.md }, isDesktop && { flexDirection: 'row', flexWrap: 'wrap' }]}>
+          <View style={[{ gap: spacing.sm }, isDesktop && { flexDirection: 'row', flexWrap: 'wrap' }]}>
             {data.items.map((n) => (
               <NoteCard key={n.id} n={n} style={isDesktop ? { flexBasis: '31%', flexGrow: 1, maxWidth: '33%' } : undefined} />
             ))}
@@ -96,13 +86,13 @@ function Chip({ label, active, onPress, small }: { label: string; active: boolea
       aria-selected={active}
       onPress={onPress}
       hitSlop={small ? 10 : 6}
-      style={({ hovered }) => [
+      style={({ hovered, pressed }) => [
         styles.chip,
-        small && { paddingVertical: 4, paddingHorizontal: spacing.sm, minHeight: 28 },
-        { backgroundColor: active ? colors.primary : hovered ? colors.surfaceAlt : colors.surface, borderColor: active ? colors.primary : colors.border },
+        small && { paddingHorizontal: spacing.md, minHeight: 32 },
+        { backgroundColor: active ? colors.primary : hovered || pressed ? colors.surfaceAlt : colors.surface, borderColor: active ? colors.primary : colors.border },
       ]}
     >
-      <Text variant={small ? 'tiny' : 'caption'} weight="600" style={{ color: active ? colors.onPrimary : colors.text }}>
+      <Text variant={small ? 'tiny' : 'label'} style={{ color: active ? colors.onPrimary : colors.text }}>
         {label}
       </Text>
     </Pressable>
@@ -119,7 +109,7 @@ function NoteCard({ n, style }: { n: Note; style?: object }) {
           {formatDMY(n.noteDate)}
         </Text>
       </View>
-      <Text weight="700" numberOfLines={2}>
+      <Text weight="600" numberOfLines={2}>
         {maskAmountsInText(n.title)}
       </Text>
       {n.content ? (
@@ -149,5 +139,5 @@ function NoteCard({ n, style }: { n: Note; style?: object }) {
 }
 
 const styles = StyleSheet.create({
-  chip: { borderWidth: 1, borderRadius: radius.pill, paddingVertical: 6, paddingHorizontal: spacing.md, minHeight: 36, justifyContent: 'center' },
+  chip: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 14, minHeight: 40, justifyContent: 'center' },
 });

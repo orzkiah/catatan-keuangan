@@ -12,7 +12,7 @@ const variants: Record<Variant, TextStyle> = {
   body: { fontSize: fontSize.md, fontWeight: '400', lineHeight: 22 },
   label: { fontSize: fontSize.sm, fontWeight: '500', lineHeight: 18 },
   caption: { fontSize: fontSize.sm, fontWeight: '400', lineHeight: 18 },
-  tiny: { fontSize: fontSize.xs, fontWeight: '500', lineHeight: 15 },
+  tiny: { fontSize: fontSize.xs, fontWeight: '500', lineHeight: 16 },
 };
 
 export type TextColor = keyof ThemeColors;
@@ -44,7 +44,7 @@ export function Text({
       {...rest}
       style={[
         variants[variant],
-        { color: colors[color], fontVariant: ['tabular-nums'] },
+        { color: colors[color === 'primary' ? 'primaryText' : color], fontVariant: ['tabular-nums'] },
         align ? { textAlign: align } : null,
         style,
         scale < 1 ? { fontSize: (flat.fontSize ?? base.fontSize!) * scale, lineHeight: (flat.lineHeight ?? base.lineHeight!) * scale } : null,

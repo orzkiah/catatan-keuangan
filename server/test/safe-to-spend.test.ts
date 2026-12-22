@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { addDays, todayJakarta } from '../../shared/dates.ts';
-import { computeSafeToSpend } from '../src/services/safeToSpend.ts';
+import { computeSafeToSpend, safeToSpend } from '../src/services/safeToSpend.ts';
 import { createTestApp, registerUser, resetDb, type App } from './helpers.ts';
 
 let app: App;
@@ -35,6 +35,14 @@ describe('Aman dibelanjakan', () => {
     const d = (await u.call('GET', '/dashboard')).json();
     // (1.950.000 + 50.000 − 450.000) / 5 hari = 310.000; sudah terpakai 50.000.
     expect(d.safeToSpend).toMatchObject({ payday, days: 5, bills: 450_000, daily: 310_000, spentToday: 50_000, amount: 260_000, basis: 'SALARY' });
+  });
+});
+
+describe('Aman dibelanjakan tanpa jadwal gaji', () => {
+  it('memakai tanggal gajian di Pengaturan; bila belum diatur, sampai akhir bulan', async () => {
+    const u = await registerUser(app);
+    expect(await safeToSpend(u.user.id, '2026-12-22', 5)).toMatchObject({ payday: '2027-01-05', days: 14, basis: 'SALARY' });
+    expect(await safeToSpend(u.user.id, '2026-12-22', 1)).toMatchObject({ payday: '2027-01-01', days: 10, basis: 'MONTH_END' });
   });
 });
 

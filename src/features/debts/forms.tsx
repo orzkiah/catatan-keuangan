@@ -1,14 +1,13 @@
 import * as Crypto from 'expo-crypto';
 import { useState } from 'react';
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 import { addMonths, todayJakarta } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
-import { Button, DateField, FieldLabel, MoneyField, Segmented, Select, Sheet, Text, TextField, useToast } from '@/components';
+import { Button, DateField, FieldLabel, MoneyField, Segmented, Select, Sheet, SwitchRow, Text, TextField, useToast } from '@/components';
 import { accountOptions, refreshFinance, useAccounts } from '@/features/data';
 import { shortDate } from '@/features/savings/GoalCard';
 import { errorMessage, fieldErrors, useApi } from '@/lib/auth';
 import type { Debt, DebtKind, DebtPayment } from '@/lib/types';
-import { useTheme } from '@/theme/ThemeProvider';
 import { PROVIDERS } from './providers';
 import { spacing } from '@/theme/tokens';
 
@@ -27,7 +26,6 @@ export function DebtForm({
 }) {
   const api = useApi();
   const toast = useToast();
-  const { colors } = useTheme();
   const accounts = useAccounts();
   const [kind, setKind] = useState<DebtKind>('PAYABLE');
   const [counterparty, setCounterparty] = useState('');
@@ -129,7 +127,7 @@ export function DebtForm({
     <Sheet
       visible={visible}
       onClose={onClose}
-      title={debt ? `Ubah ${payable ? 'Utang' : 'Piutang'}` : 'Catat Utang / Piutang'}
+      title={debt ? `Ubah ${payable ? 'utang' : 'piutang'}` : 'Catat utang atau piutang'}
       footer={<Button title="Simpan" style={{ flex: 1 }} loading={saving} onPress={save} testID="debt-save" />}
     >
       {!debt ? (
@@ -138,8 +136,8 @@ export function DebtForm({
             value={kind}
             onChange={setKind}
             options={[
-              { value: 'PAYABLE', label: 'Utang saya' },
-              { value: 'RECEIVABLE', label: 'Piutang (dipinjam orang)' },
+              { value: 'PAYABLE', label: 'Saya berutang' },
+              { value: 'RECEIVABLE', label: 'Saya meminjamkan' },
             ]}
           />
         </View>
@@ -173,7 +171,7 @@ export function DebtForm({
             value={installment ? 'inst' : 'once'}
             onChange={(v) => setInstallment(v === 'inst')}
             options={[
-              { value: 'once', label: 'Bebas / sekali bayar' },
+              { value: 'once', label: 'Bebas' },
               { value: 'inst', label: 'Cicilan bulanan' },
             ]}
           />
@@ -239,20 +237,12 @@ export function DebtForm({
         error={errors.accountId}
       />
       {!debt ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.lg }}>
-          <View style={{ flex: 1 }}>
-            <Text weight="600">{payable ? 'Catat uang pinjaman yang diterima' : 'Catat uang yang dipinjamkan'}</Text>
-            <Text variant="caption" color="textMuted">
-              {payable
-                ? 'Menambah saldo akun terkait sebagai pemasukan "Pendapatan lainnya".'
-                : 'Mengurangi saldo akun terkait sebagai pengeluaran "Keuangan".'}
-            </Text>
-          </View>
-          <Switch
+        <View style={{ marginBottom: spacing.lg }}>
+          <SwitchRow
+            title={payable ? 'Catat uang yang diterima' : 'Catat uang yang keluar'}
+            hint={payable ? 'Saldo akun terkait bertambah, masuk sebagai Pendapatan lainnya' : 'Saldo akun terkait berkurang, masuk sebagai pengeluaran Keuangan'}
             value={recordCashflow}
-            onValueChange={setRecordCashflow}
-            trackColor={{ true: colors.primary, false: colors.surfaceAlt }}
-            accessibilityLabel="Catat arus kas saat dibuat"
+            onChange={setRecordCashflow}
           />
         </View>
       ) : null}
@@ -343,7 +333,7 @@ export function PaymentSheet({
     <Sheet
       visible={visible}
       onClose={onClose}
-      title={payable ? 'Bayar Utang' : 'Terima Pembayaran'}
+      title={payable ? 'Bayar utang' : 'Terima pembayaran'}
       subtitle={`${debt.counterparty} · sisa ${formatRupiah(debt.remaining)}`}
       footer={<Button title={payable ? 'Bayar' : 'Terima'} style={{ flex: 1 }} loading={saving} onPress={save} testID="payment-save" />}
     >
@@ -368,8 +358,8 @@ export function PaymentSheet({
       <TextField label="Catatan" value={note} onChangeText={setNote} placeholder="Opsional" maxLength={1000} />
       <Text variant="caption" color="textMuted">
         {payable
-          ? 'Dicatat sebagai pengeluaran Keuangan › Pembayaran utang dan mengurangi saldo akun.'
-          : 'Dicatat sebagai pemasukan "Pendapatan lainnya" dan menambah saldo akun.'}
+          ? 'Dicatat sebagai pengeluaran Keuangan › Pembayaran utang.'
+          : 'Dicatat sebagai pemasukan Pendapatan lainnya.'}
       </Text>
     </Sheet>
   );

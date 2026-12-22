@@ -67,7 +67,7 @@ export function AccountForm({ visible, onClose, account }: { visible: boolean; o
     <Sheet
       visible={visible}
       onClose={onClose}
-      title={account ? 'Edit Akun' : 'Tambah Akun'}
+      title={account ? 'Edit akun' : 'Tambah akun'}
       footer={<Button title="Simpan" style={{ flex: 1 }} loading={saving} onPress={save} testID="account-save" />}
     >
       <BrandPicker
@@ -121,11 +121,11 @@ const BRAND_GROUPS = [
 function BrandPicker({ value, onChange }: { value?: Brand; onChange: (b?: Brand) => void }) {
   const { colors } = useTheme();
   return (
-    <View style={{ gap: spacing.md }}>
+    <View style={{ gap: spacing.md, marginBottom: spacing.xl }}>
       {BRAND_GROUPS.map((g) => (
         <View key={g.title} style={{ gap: spacing.sm }}>
           <Text variant="label" color="textMuted">
-            {g.title} <Text variant="caption" color="textFaint">(opsional)</Text>
+            {g.title}
           </Text>
           <View style={styles.grid}>
             {g.items.map((b) => {
@@ -163,5 +163,5 @@ function BrandPicker({ value, onChange }: { value?: Brand; onChange: (b?: Brand)
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   // 4 kolom di HP; tinggi ≥ 44 px agar mudah diketuk.
-  tile: { width: '23%', minHeight: 64, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 4, paddingVertical: spacing.sm, borderWidth: 2 },
+  tile: { width: '23%', minHeight: 64, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 0, paddingVertical: spacing.sm, borderWidth: 2 },
 });

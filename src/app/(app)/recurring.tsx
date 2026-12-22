@@ -3,11 +3,12 @@ import { router } from 'expo-router';
 import { AlertTriangle, ArrowDownLeft, ArrowUpRight, CheckCircle2, Plus, Repeat } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { formatDMY, todayJakarta } from '@shared/dates';
+import { todayJakarta } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
-import { Badge, Button, Card, EmptyState, ErrorState, IconCircle, Loading, Screen, Segmented, Text, useToast } from '@/components';
+import { Badge, Button, Card, EmptyState, ErrorState, IconTile, Loading, Screen, Segmented, Text, useToast } from '@/components';
 import { refreshFinance, useRecurring } from '@/features/data';
 import { frequencyText, RecurringForm } from '@/features/recurring/RecurringForm';
+import { shortDate } from '@/features/savings/GoalCard';
 import { errorMessage, useApi } from '@/lib/auth';
 import { iconByName, TRANSFER_ICON } from '@/lib/icons';
 import { RECURRING_KIND_LABEL, type Recurring } from '@/lib/types';
@@ -27,8 +28,8 @@ export default function RecurringScreen() {
 
   return (
     <Screen
-      title="Transaksi Berulang"
-      subtitle="Gaji, tagihan, cicilan, langganan"
+      title="Transaksi berulang"
+      subtitle="Gaji, tagihan, langganan"
       back
       bottomInset={false}
       refreshing={refreshing}
@@ -40,20 +41,14 @@ export default function RecurringScreen() {
       {data ? (
         <View style={{ gap: spacing.lg }}>
           <View style={{ flexDirection: 'row', gap: spacing.md }}>
-            <Summary icon={ArrowDownLeft} tone={colors.income} label="Pemasukan rutin / bulan" value={formatRupiah(data.summary.monthlyIncome)} />
-            <Summary icon={ArrowUpRight} tone={colors.expense} label="Pengeluaran rutin / bulan" value={formatRupiah(data.summary.monthlyExpense)} />
+            <Summary icon={ArrowDownLeft} tone={colors.income} label="Masuk per bulan" value={formatRupiah(data.summary.monthlyIncome)} />
+            <Summary icon={ArrowUpRight} tone={colors.expense} label="Keluar per bulan" value={formatRupiah(data.summary.monthlyExpense)} />
           </View>
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            <IconCircle icon={data.summary.unpaidCount ? AlertTriangle : CheckCircle2} color={data.summary.unpaidCount ? colors.warning : colors.income} size={40} />
-            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <Text variant="caption" color="textMuted">
-                Tagihan belum dibayar
-              </Text>
-              <Text weight="700" numberOfLines={1}>
-                {data.summary.unpaidCount ? `${data.summary.unpaidCount} jadwal` : 'Semua lunas'}
-              </Text>
-            </View>
-            <Badge label={`${data.summary.unpaidCount} tertunda`} tone={data.summary.unpaidCount ? 'warning' : 'income'} />
+            <IconTile icon={data.summary.unpaidCount ? AlertTriangle : CheckCircle2} color={data.summary.unpaidCount ? colors.warning : colors.income} />
+            <Text weight="600" style={{ flex: 1 }}>
+              {data.summary.unpaidCount ? `${data.summary.unpaidCount} tagihan belum dibayar` : 'Semua tagihan sudah dibayar'}
+            </Text>
           </Card>
 
           <Segmented
@@ -78,7 +73,7 @@ export default function RecurringScreen() {
               />
             </Card>
           ) : (
-            <View style={[{ gap: spacing.md }, isDesktop && { flexDirection: 'row', flexWrap: 'wrap' }]}>
+            <View style={[{ gap: spacing.sm }, isDesktop && { flexDirection: 'row', flexWrap: 'wrap' }]}>
               {items.map((r) => (
                 <RecurringCard key={r.id} r={r} style={isDesktop ? { flexBasis: '48%', flexGrow: 1 } : undefined} />
               ))}
@@ -99,7 +94,7 @@ export default function RecurringScreen() {
 function Summary({ icon: Icon, tone, label, value }: { icon: typeof Plus; tone: string; label: string; value: string }) {
   return (
     <Card style={{ flex: 1, minWidth: 0, gap: spacing.sm }}>
-      <IconCircle icon={Icon} color={tone} size={40} />
+      <IconTile icon={Icon} color={tone} />
       <Text variant="caption" color="textMuted" numberOfLines={2}>
         {label}
       </Text>
@@ -141,14 +136,14 @@ function RecurringCard({ r, style }: { r: Recurring; style?: object }) {
           <v.Icon size={18} color={r.category?.color ?? color} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text weight="700" numberOfLines={1}>
+          <Text weight="600" numberOfLines={1}>
             {r.name}
           </Text>
-          <Text variant="caption" color="textMuted" numberOfLines={2}>
-            {RECURRING_KIND_LABEL[r.kind]} · {frequencyText(r)} · {r.mode === 'AUTO' ? 'otomatis' : 'tandai bayar'}
+          <Text variant="caption" color="textMuted" numberOfLines={1}>
+            {RECURRING_KIND_LABEL[r.kind]} · {frequencyText(r)}
           </Text>
         </View>
-        <Text weight="800" style={{ color }} numberOfLines={1}>
+        <Text weight="600" color={r.type === 'INCOME' ? 'income' : 'text'} numberOfLines={1}>
           {formatRupiah(r.amount)}
         </Text>
       </View>
@@ -156,15 +151,15 @@ function RecurringCard({ r, style }: { r: Recurring; style?: object }) {
         {!r.isActive ? (
           <Badge label="Nonaktif" />
         ) : firstUnpaid ? (
-          <Badge label={late ? `Terlambat sejak ${formatDMY(firstUnpaid)}` : `Jatuh tempo ${firstUnpaid === today ? 'hari ini' : formatDMY(firstUnpaid)}`} tone={late ? 'expense' : 'warning'} />
+          <Badge label={late ? `Terlambat sejak ${shortDate(firstUnpaid)}` : `Jatuh tempo ${firstUnpaid === today ? 'hari ini' : shortDate(firstUnpaid)}`} tone={late ? 'expense' : 'warning'} />
         ) : r.nextDate ? (
           <Text variant="caption" color="textMuted">
-            Berikutnya {formatDMY(r.nextDate)}
+            {`Berikutnya ${shortDate(r.nextDate)}${r.mode === 'AUTO' ? ', dicatat otomatis' : ''}`}
           </Text>
         ) : (
           <Badge label="Berakhir" />
         )}
-        {r.isActive && firstUnpaid ? <Button title="Bayar" icon={CheckCircle2} size="sm" loading={busy} onPress={pay} accessibilityLabel={`Bayar ${r.name} jadwal ${formatDMY(firstUnpaid)}`} /> : null}
+        {r.isActive && firstUnpaid ? <Button title="Bayar" icon={CheckCircle2} size="sm" loading={busy} onPress={pay} accessibilityLabel={`Bayar ${r.name} jadwal ${shortDate(firstUnpaid)}`} /> : null}
       </View>
     </Card>
   );

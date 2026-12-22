@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 
@@ -20,16 +20,10 @@ export function Card({
   accessibilityLabel?: string;
   testID?: string;
 }) {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const bg = tone === 'primary' ? colors.primary : tone === 'alt' ? colors.surfaceAlt : colors.surface;
-  const base: ViewStyle = {
-    backgroundColor: bg,
-    borderRadius: radius.lg,
-    padding: padded ? spacing.lg : 0,
-    borderWidth: scheme === 'dark' && tone === 'surface' ? 1 : 0,
-    borderColor: colors.border,
-    boxShadow: tone === 'alt' || scheme === 'dark' ? undefined : '0px 4px 18px rgba(27, 37, 89, 0.07)',
-  };
+  // Satu gaya kartu di seluruh aplikasi: bergaris tipis tanpa bayangan, sama dengan baris transaksi & menu.
+  const base: StyleProp<ViewStyle> = [styles.card, padded && styles.padded, tone === 'surface' && styles.bordered, { backgroundColor: bg, borderColor: colors.border }];
   if (onPress) {
     return (
       <Pressable
@@ -37,7 +31,7 @@ export function Card({
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         onPress={onPress}
-        style={({ pressed }) => [base, { opacity: pressed ? 0.85 : 1 }, style]}
+        style={({ pressed }) => [base, pressed && (tone === 'surface' ? { backgroundColor: colors.surfaceAlt } : { opacity: 0.85 }), style]}
       >
         {children}
       </Pressable>
@@ -49,3 +43,10 @@ export function Card({
     </View>
   );
 }
+
+// Lewat StyleSheet (bukan objek inline): di web, `padding` inline mengalahkan `paddingBottom` yang dikirim pemakai.
+const styles = StyleSheet.create({
+  card: { borderRadius: radius.lg },
+  padded: { padding: spacing.lg },
+  bordered: { borderWidth: 1 },
+});

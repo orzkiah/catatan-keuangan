@@ -7,16 +7,17 @@ import { useAccounts, useCategories } from '@/features/data';
 import { useApi } from '@/lib/auth';
 import { OfflineSync, usePending, type Pending } from '@/lib/offline';
 import { useOnline } from '@/lib/query';
-import { useTheme } from '@/theme/ThemeProvider';
-import { spacing } from '@/theme/tokens';
+import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
+import { radius, spacing } from '@/theme/tokens';
 
-/** Pita kecil di atas layar saat offline / ada transaksi yang menunggu dikirim, plus penyinkron antrean. */
+/** Pita kecil di atas menu bawah saat offline / ada transaksi yang menunggu dikirim, plus penyinkron antrean. */
 export function OfflineBanner() {
   const api = useApi();
   const toast = useToast();
   const online = useOnline();
   const pending = usePending();
   const { colors } = useTheme();
+  const { isDesktop } = useBreakpoint();
   const insets = useSafeAreaInsets();
   // Muat akun & kategori sejak awal agar tersimpan di HP: form transaksi tetap bisa dipakai saat offline.
   useAccounts();
@@ -39,15 +40,14 @@ export function OfflineBanner() {
     <>
       <OfflineSync api={api} onResult={onResult} />
       {show ? (
-        <View
-          accessibilityRole="alert"
-          style={[styles.bar, { backgroundColor: online ? colors.primarySoft : colors.surfaceAlt, borderColor: colors.border, top: insets.top + spacing.xs }]}
-          pointerEvents="none"
-        >
-          {online ? <RefreshCw size={14} color={colors.primary} /> : <CloudOff size={14} color={colors.textMuted} />}
-          <Text variant="tiny" color={online ? 'primary' : 'textMuted'} numberOfLines={2} style={{ flexShrink: 1 }}>
-            {text}
-          </Text>
+        // 84 = tinggi menu bawah / tombol Simpan di kaki layar, supaya judul dan tombol tidak tertutup.
+        <View style={[styles.wrap, { bottom: isDesktop ? spacing.xl : Math.max(insets.bottom, spacing.md) + 84 }]} pointerEvents="none">
+          <View accessibilityRole="alert" style={[styles.bar, { backgroundColor: online ? colors.primarySoft : colors.surfaceAlt, borderColor: colors.border }]}>
+            {online ? <RefreshCw size={14} color={colors.primaryText} /> : <CloudOff size={14} color={colors.textMuted} />}
+            <Text variant="tiny" color={online ? 'primary' : 'textMuted'} numberOfLines={2} style={{ flexShrink: 1 }}>
+              {text}
+            </Text>
+          </View>
         </View>
       ) : null}
     </>
@@ -55,18 +55,6 @@ export function OfflineBanner() {
 }
 
 const styles = StyleSheet.create({
-  bar: {
-    position: 'absolute',
-    alignSelf: 'center',
-    maxWidth: 420,
-    marginHorizontal: spacing.lg,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    zIndex: 50,
-  },
+  wrap: { position: 'absolute', left: spacing.lg, right: spacing.lg, alignItems: 'center', zIndex: 50 },
+  bar: { maxWidth: 420, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.pill, borderWidth: 1 },
 });

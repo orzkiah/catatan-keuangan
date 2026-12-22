@@ -33,4 +33,21 @@ describe('Ringkasan otomatis', () => {
     expect(items).toContainEqual({ kind: 'expense_total', current: 600_000, previous: 500_000, pct: 20 });
     expect(items.some((i) => i.kind === 'projection')).toBe(false);
   });
+
+  it('periode bulanan dibandingkan utuh bila sudah lewat, sampai hari yang sama bila masih berjalan', async () => {
+    const u = await registerUser(app);
+    const spend = (amount: number, date: string) =>
+      u.call('POST', '/transactions', { type: 'EXPENSE', name: 'Belanja', amount, date, time: '10:00', accountId: u.cash.id, categoryId: u.category('Kebutuhan Pokok').id, tags: [] });
+    await spend(300_000, '2026-01-05');
+    await spend(100_000, '2026-02-04');
+    await spend(200_000, '2026-02-10');
+    await spend(800_000, '2026-03-05');
+    const total = async (from: string, to: string, today: string) => (await periodInsights(u.user.id, from, to, today)).find((i) => i.kind === 'expense_total');
+    // Sudah lewat: 5 Feb – 4 Mar melawan seluruh 5 Jan – 4 Feb, termasuk hari gajian 5 Jan.
+    expect(await total('2026-02-05', '2026-03-04', '2026-12-22')).toMatchObject({ current: 200_000, previous: 400_000 });
+    // Berjalan: 5–14 Feb melawan 5–14 Jan; belanja 4 Feb belum ikut.
+    expect(await total('2026-02-05', '2026-03-04', '2026-02-14')).toMatchObject({ current: 200_000, previous: 300_000 });
+    // Periode sebelumnya lebih pendek: pembanding berhenti di 4 Mar, tidak masuk ke 5 Mar.
+    expect(await total('2026-03-05', '2026-04-04', '2026-04-03')).toMatchObject({ current: 800_000, previous: 200_000 });
+  });
 });

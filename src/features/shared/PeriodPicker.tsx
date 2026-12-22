@@ -70,10 +70,10 @@ export function PeriodPicker({ value, onChange, variant = 'chips' }: { value: Pe
           style={
             field
               ? undefined
-              : [
+              : ({ pressed }) => [
                   styles.compact,
                   {
-                    backgroundColor: colors.surface,
+                    backgroundColor: pressed ? colors.surfaceAlt : colors.surface,
                     borderColor: colors.border,
                   },
                 ]
@@ -82,7 +82,7 @@ export function PeriodPicker({ value, onChange, variant = 'chips' }: { value: Pe
         >
           {field ? <FieldLabel label="Periode" /> : null}
           <Wrap field={field}>
-            <CalendarRange size={15} color={colors.primary} />
+            <CalendarRange size={15} color={colors.primaryText} />
             <Text variant="label" numberOfLines={1} style={{ flexShrink: 1 }}>
               {value.preset === 'custom' ? describePeriod(value) : PERIOD_LABEL[value.preset]}
             </Text>
@@ -106,22 +106,22 @@ export function PeriodPicker({ value, onChange, variant = 'chips' }: { value: Pe
                 accessibilityRole="radio"
                 aria-selected={active}
                 onPress={() => choose(p)}
-                style={[
+                style={({ pressed }) => [
                   styles.option,
                   {
-                    backgroundColor: active ? colors.primary + '12' : 'transparent',
+                    backgroundColor: active ? colors.primarySoft : pressed ? colors.surfaceAlt : 'transparent',
                   },
                 ]}
               >
                 <View style={{ flex: 1 }}>
-                  <Text weight={active ? '700' : '600'} style={active ? { color: colors.primary } : undefined}>
+                  <Text weight={active ? '700' : '600'} style={active ? { color: colors.primaryText } : undefined}>
                     {PERIOD_LABEL[p]}
                   </Text>
                   <Text variant="caption" color="textMuted">
                     {preview}
                   </Text>
                 </View>
-                {active ? <Check size={18} color={colors.primary} /> : null}
+                {active ? <Check size={18} color={colors.primaryText} /> : null}
               </Pressable>
             );
           })}
@@ -142,10 +142,10 @@ export function PeriodPicker({ value, onChange, variant = 'chips' }: { value: Pe
               accessibilityRole="button"
               aria-selected={active}
               onPress={() => choose(p)}
-              style={[
+              style={({ pressed }) => [
                 styles.chip,
                 {
-                  backgroundColor: active ? colors.primary : colors.surface,
+                  backgroundColor: active ? colors.primary : pressed ? colors.surfaceAlt : colors.surface,
                   borderColor: active ? colors.primary : colors.border,
                 },
               ]}
@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: spacing.md + 2,
-    height: 36,
+    height: 40,
     borderRadius: radius.pill,
     borderWidth: 1,
   },
@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: spacing.md,
-    minHeight: 40,
+    minHeight: 44,
     borderRadius: radius.pill,
     borderWidth: 1,
     alignSelf: 'flex-start',

@@ -1,8 +1,8 @@
 // HTML laporan untuk PDF & cetak. Grafik digambar sebagai SVG statis agar ikut tercetak.
 import { formatDMY, formatLong, todayJakarta } from '@shared/dates';
-import { formatRupiah, withAmountsShown } from '@shared/money';
+import { changeTone, formatRupiah, withAmountsShown } from '@shared/money';
 import type { Report, ReportChart } from '@/lib/types';
-import { changeTone, formatValue } from './format';
+import { formatValue } from './format';
 
 const esc = (s: unknown) =>
   String(s ?? '')

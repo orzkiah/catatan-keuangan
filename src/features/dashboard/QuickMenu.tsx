@@ -45,7 +45,7 @@ export function QuickMenu() {
             <View
               style={[styles.icon, { backgroundColor: colors.primarySoft }]}
             >
-              <Icon size={22} color={colors.primary} strokeWidth={2} />
+              <Icon size={22} color={colors.primaryText} strokeWidth={2} />
             </View>
             <Text
               variant="tiny"

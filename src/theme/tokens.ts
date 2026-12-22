@@ -36,13 +36,16 @@ const mix = (a: string, b: string, w: number) =>
     .join('');
 
 const DARK_BG = '#0A0F1F';
+/** primary = isi (tombol, pilihan aktif) di belakang teks putih; primaryText = teks, ikon, garis, dan bar di atas permukaan. Keduanya lolos 4.5:1. */
 function accentColors(accent: Accent, scheme: ColorScheme) {
   const base = BASE[accent];
+  const primaryDeep = mix(base, '#000000', 0.3);
+  const primaryPressed = mix(base, '#000000', 0.15);
   if (scheme === 'light') {
-    return { primary: base, primaryPressed: mix(base, '#000000', 0.15), primarySoft: mix(base, '#FFFFFF', 0.9), primaryDeep: mix(base, '#000000', 0.3), primaryTint: mix(base, '#FFFFFF', 0.8) };
+    return { primary: base, primaryText: mix(base, '#000000', 0.12), primaryPressed, primarySoft: mix(base, '#FFFFFF', 0.9), primaryDeep, primaryTint: mix(base, '#FFFFFF', 0.8) };
   }
-  const primary = accent === 'gray' ? '#6B7280' : mix(base, '#FFFFFF', 0.15);
-  return { primary, primaryPressed: base, primarySoft: mix(primary, DARK_BG, 0.8), primaryDeep: mix(base, '#000000', 0.3), primaryTint: mix(primary, DARK_BG, 0.65) };
+  const primary = accent === 'gray' ? '#6B7280' : base;
+  return { primary, primaryText: mix(base, '#FFFFFF', 0.4), primaryPressed, primarySoft: mix(primary, DARK_BG, 0.8), primaryDeep, primaryTint: mix(primary, DARK_BG, 0.65) };
 }
 
 export const lightColors = {
@@ -53,16 +56,21 @@ export const lightColors = {
   surface: '#FFFFFF',
   surfaceAlt: '#F1F2F5',
   border: '#E6E8EC',
+  /** Kolom isian: batasnya terlihat di atas latar abu maupun di panel putih. */
+  field: '#FFFFFF',
+  fieldBorder: '#CBD0DA',
   text: '#12141A',
   textMuted: '#5B6170',
-  textFaint: '#6E7380',
-  income: '#139A4B',
+  textFaint: '#686D7A',
+  income: '#0F7D3D',
   incomeSoft: '#E5F6EC',
-  expense: '#D92D3A',
+  expense: '#C82935',
   expenseSoft: '#FDE8EA',
-  transfer: '#2563EB',
+  /** Isi tombol hapus & angka notifikasi (teks putih di atasnya), sama di mode terang dan gelap. */
+  danger: '#D92D3A',
+  transfer: '#2460E4',
   transferSoft: '#E6EEFD',
-  warning: '#C96A00',
+  warning: '#A75800',
   warningSoft: '#FFF1DC',
   saving: '#7339D6',
   savingSoft: '#F0E9FC',
@@ -79,13 +87,16 @@ export const darkColors: ThemeColors = {
   surface: '#141A2E',
   surfaceAlt: '#1B2239',
   border: '#262E48',
+  field: '#1B2239',
+  fieldBorder: '#364063',
   text: '#EEF1FA',
   textMuted: '#A3AAC2',
-  textFaint: '#737B96',
+  textFaint: '#848BA3',
   income: '#3BC97A',
   incomeSoft: '#12301F',
   expense: '#FF6B76',
   expenseSoft: '#3A1A1F',
+  danger: '#D92D3A',
   transfer: '#6B9BFF',
   transferSoft: '#17264A',
   warning: '#FFAA3B',
@@ -102,7 +113,7 @@ export function themeColors(scheme: ColorScheme, accent: Accent): ThemeColors {
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 } as const;
 export const radius = { sm: 8, md: 12, lg: 16, xl: 22, pill: 999 } as const;
-export const fontSize = { xs: 11, sm: 13, md: 15, lg: 17, xl: 20, xxl: 26, display: 34 } as const;
+export const fontSize = { xs: 12, sm: 13, md: 15, lg: 17, xl: 20, xxl: 26, display: 34 } as const;
 
 /** Lebar layar untuk tata letak desktop (sidebar) */
 export const BREAKPOINT_DESKTOP = 1024;

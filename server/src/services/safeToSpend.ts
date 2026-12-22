@@ -19,7 +19,7 @@ export type SafeToSpend = {
   bills: number;
   payday: string;
   days: number;
-  /** SALARY = dari jadwal gaji; MONTH_END = belum ada jadwal gaji, dihitung sampai akhir bulan. */
+  /** SALARY = sampai hari gajian (jadwal gaji atau tanggal gajian di Pengaturan); MONTH_END = keduanya belum diatur, sampai akhir bulan. */
   basis: 'SALARY' | 'MONTH_END';
 };
 
@@ -77,5 +77,5 @@ export async function safeToSpend(userId: string, today: string, paydayDay = 1):
     due += dates.filter((d) => !paidSet.has(`${r.id}|${d}`)).length * Number(r.amount);
   }
 
-  return computeSafeToSpend({ today, balance, spentToday: Number(spent._sum.amount ?? 0), bills: due, payday, basis: paydays[0] ? 'SALARY' : 'MONTH_END' });
+  return computeSafeToSpend({ today, balance, spentToday: Number(spent._sum.amount ?? 0), bills: due, payday, basis: paydays[0] || paydayDay > 1 ? 'SALARY' : 'MONTH_END' });
 }

@@ -15,11 +15,3 @@ export function formatValue(v: unknown, f: ReportFormat): string {
   if (f === 'date') return typeof v === 'string' && isValidISODate(v) ? formatDMY(v) : String(v);
   return String(v);
 }
-
-/** Naik/turun itu baik atau buruk? Pengeluaran naik = buruk. */
-export function changeTone(key: string, pct: number): 'income' | 'expense' | 'neutral' {
-  if (pct === 0) return 'neutral';
-  const badWhenUp = /expense|biggestExpense|topCategory|payable|spent|percentage/.test(key);
-  const good = badWhenUp ? pct < 0 : pct > 0;
-  return good ? 'income' : 'expense';
-}

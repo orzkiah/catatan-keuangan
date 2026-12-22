@@ -14,7 +14,7 @@ export default function MoreScreen() {
   const { colors } = useTheme();
 
   return (
-    <Screen title="Profil & Lainnya" maxWidth={720}>
+    <Screen title="Profil" maxWidth={720}>
       <Card style={styles.profile} onPress={() => router.push('/profile')} accessibilityLabel="Edit profil" testID="more-profile">
         <UserAvatar size={56} />
         <View style={{ flex: 1 }}>
@@ -33,23 +33,27 @@ export default function MoreScreen() {
         <ChevronRight size={20} color={colors.textMuted} />
       </Card>
 
-      <SectionHeader title="Kelola data" />
+      <SectionHeader title="Pantau" />
+      <View style={styles.list}>
+        <MenuRow boxed icon={BarChart3} label="Laporan & export" onPress={() => router.push('/reports')} />
+        <MenuRow boxed icon={CalendarDays} label="Kalender keuangan" onPress={() => router.push('/calendar')} />
+        <MenuRow boxed icon={NotebookPen} label="Catatan keuangan" onPress={() => router.push('/notes')} />
+      </View>
+
+      <SectionHeader title="Rencanakan" />
+      <View style={styles.list}>
+        <MenuRow boxed icon={PieChart} label="Anggaran bulanan" onPress={() => router.push('/budget')} />
+        <MenuRow boxed icon={PiggyBank} label="Target tabungan" onPress={() => router.push('/savings')} />
+        <MenuRow boxed icon={Repeat} label="Transaksi berulang & tagihan" onPress={() => router.push('/recurring')} />
+        <MenuRow boxed icon={HandCoins} label="Utang, cicilan & paylater" onPress={() => router.push('/debts')} />
+        <MenuRow boxed icon={Moon} label="Arisan, THR & zakat" onPress={() => router.push('/hari-raya')} />
+      </View>
+
+      <SectionHeader title="Atur" />
       <View style={styles.list}>
         <MenuRow boxed icon={Wallet} label="Akun & dompet" onPress={() => router.navigate('/accounts')} />
         <MenuRow boxed icon={Shapes} label="Kategori & subkategori" onPress={() => router.push('/categories')} />
-        <MenuRow boxed icon={CalendarDays} label="Kalender keuangan" onPress={() => router.push('/calendar')} />
-        <MenuRow boxed icon={BarChart3} label="Laporan & export" onPress={() => router.push('/reports')} />
-        <MenuRow boxed icon={PieChart} label="Anggaran bulanan" onPress={() => router.push('/budget')} />
-        <MenuRow boxed icon={PiggyBank} label="Target tabungan" onPress={() => router.push('/savings')} />
-        <MenuRow boxed icon={HandCoins} label="Utang, cicilan & paylater" onPress={() => router.push('/debts')} />
-        <MenuRow boxed icon={Repeat} label="Transaksi berulang & tagihan" onPress={() => router.push('/recurring')} />
-        <MenuRow boxed icon={Moon} label="Arisan, THR & zakat" onPress={() => router.push('/hari-raya')} />
-        <MenuRow boxed icon={NotebookPen} label="Catatan keuangan" onPress={() => router.push('/notes')} />
         <MenuRow boxed icon={Bell} label="Notifikasi" onPress={() => router.push('/notifications')} />
-      </View>
-
-      <SectionHeader title="Akun & aplikasi" />
-      <View style={styles.list}>
         <MenuRow boxed icon={Settings} label="Pengaturan" onPress={() => router.push('/settings')} testID="more-settings" />
         <MenuRow
           boxed
@@ -63,7 +67,7 @@ export default function MoreScreen() {
       </View>
 
       <Text variant="tiny" color="textFaint" align="center" style={{ marginTop: spacing.xl }}>
-        Rupialog · data tersimpan di server dan hanya dapat diakses akun Anda.
+        Data tersimpan di server dan hanya dapat diakses akun Anda.
       </Text>
     </Screen>
   );

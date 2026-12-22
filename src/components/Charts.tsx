@@ -76,6 +76,8 @@ export function GroupedBarChart({
   const group = chartW / Math.max(1, data.length);
   const barW = Math.min(16, (group * 0.6) / series.length);
   const ticks = [0, 0.5, 1];
+  // Batang rapat (mis. 31 hari): tulis label sebagian saja agar tanggal tidak bertumpuk. ±6,5 px per huruf.
+  const every = Math.ceil((Math.max(0, ...data.map((d) => d.label.length)) * 6.5 + 2) / group);
   // id unik per grafik: di web, id gradien SVG berlaku untuk seluruh halaman.
   const gid = useId().replace(/[^a-zA-Z0-9]/g, '');
 
@@ -139,9 +141,14 @@ export function GroupedBarChart({
             onPress={() => setActive(active === i ? null : i)}
             style={{ width: group, alignItems: 'center', paddingTop: 2, marginTop: -chartH, height: chartH + padB - 6, justifyContent: 'flex-end' }}
           >
-            <Text variant="tiny" color={active === i ? 'primary' : 'textMuted'} weight={active === i ? '700' : '500'}>
-              {d.label}
-            </Text>
+            {i % every === 0 ? (
+              // Pembungkus lebih lebar dari batangnya, jadi label tidak ikut terpotong selebar batang.
+              <View style={{ width: group * every, alignItems: 'center' }}>
+                <Text variant="tiny" color={active === i ? 'primary' : 'textMuted'} weight={active === i ? '700' : '500'} numberOfLines={1}>
+                  {d.label}
+                </Text>
+              </View>
+            ) : null}
           </Pressable>
         ))}
       </View>
@@ -219,7 +226,7 @@ export function AreaLineChart({ points, height = 170, color }: { points: { label
   const { colors } = useTheme();
   const { width, onLayout } = useWidth();
   const [active, setActive] = useState<number | null>(null);
-  const line = color ?? colors.primary;
+  const line = color ?? colors.primaryText;
   if (points.length === 0) return <View onLayout={onLayout} style={{ height }} />;
   const values = points.map((p) => p.value);
   const minV = Math.min(...values);

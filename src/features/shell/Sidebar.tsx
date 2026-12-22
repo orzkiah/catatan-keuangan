@@ -1,6 +1,6 @@
 import { router, usePathname } from 'expo-router';
 import { LogOut, Moon, Plus, Sun } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Text, useConfirm, UserAvatar } from '@/components';
 import { LogoMark } from '@/components/Illustrations';
 import { useAuth } from '@/lib/auth';
@@ -29,7 +29,7 @@ export function Sidebar() {
 
       <Button title="Tambah transaksi" icon={Plus} fullWidth onPress={() => router.push('/transaction/form')} style={{ marginBottom: spacing.xl }} testID="sidebar-add" />
 
-      <View style={{ gap: 4, flex: 1 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 4 }}>
         {NAV_ITEMS.map((item) => {
           const active = isActive(pathname, item.href);
           return (
@@ -43,14 +43,14 @@ export function Sidebar() {
                 { backgroundColor: active ? colors.primarySoft : pressed || hovered ? colors.surfaceAlt : 'transparent' },
               ]}
             >
-              <item.icon size={20} color={active ? colors.primary : colors.textMuted} strokeWidth={active ? 2.4 : 2} />
+              <item.icon size={20} color={active ? colors.primaryText : colors.textMuted} strokeWidth={active ? 2.4 : 2} />
               <Text weight={active ? '700' : '500'} color={active ? 'primary' : 'textMuted'}>
                 {item.label}
               </Text>
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
 
       <View style={[styles.profile, { borderTopColor: colors.border }]}>
         <UserAvatar size={36} />

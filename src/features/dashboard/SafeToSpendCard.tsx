@@ -3,7 +3,7 @@ import { ChevronRight, ShieldCheck } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { formatShort } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
-import { Text } from '@/components';
+import { IconTile, Text } from '@/components';
 import type { SafeToSpend } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
@@ -23,9 +23,7 @@ export function SafeToSpendCard({ s }: { s: SafeToSpend }) {
       style={({ pressed }) => [styles.card, { backgroundColor: pressed ? colors.surfaceAlt : colors.surface, borderColor: colors.border }]}
     >
       <View style={styles.top}>
-        <View style={[styles.icon, { backgroundColor: over ? colors.expenseSoft : colors.incomeSoft }]}>
-          <ShieldCheck size={20} color={over ? colors.expense : colors.income} />
-        </View>
+        <IconTile icon={ShieldCheck} color={over ? colors.expense : colors.income} />
         <View style={{ flex: 1 }}>
           <Text variant="caption" color="textMuted">
             {over ? 'Melewati jatah hari ini' : 'Aman dibelanjakan hari ini'}
@@ -37,32 +35,44 @@ export function SafeToSpendCard({ s }: { s: SafeToSpend }) {
         <ChevronRight size={18} color={colors.textMuted} />
       </View>
 
-      <View style={[styles.track, { backgroundColor: colors.surfaceAlt }]}>
-        <View style={[styles.fill, { width: `${used * 100}%`, backgroundColor: over ? colors.expense : colors.primary }]} />
+      <View style={[styles.track, { backgroundColor: colors.border }]}>
+        <View style={[styles.fill, { width: `${used * 100}%`, backgroundColor: over ? colors.expense : colors.primaryText }]} />
       </View>
 
-      <View style={styles.row}>
-        <Text variant="tiny" color="textMuted">
-          Terpakai {formatRupiah(s.spentToday)} dari {formatRupiah(s.daily)}
-        </Text>
-        <Text variant="tiny" color="textMuted">
-          {s.days} hari ke {until}
-        </Text>
-      </View>
-      <Text variant="tiny" color="textMuted">
-        {s.basis === 'SALARY'
-          ? `Saldo siap pakai ${formatRupiah(s.balance)}, tagihan sebelum gajian ${formatRupiah(s.bills)}`
-          : 'Atur jadwal gaji di Transaksi berulang agar hitungan lebih tepat'}
-      </Text>
+      <Line label="Terpakai hari ini" value={`${formatRupiah(s.spentToday)} dari ${formatRupiah(s.daily)}`} />
+      {s.bills ? <Line label="Disisihkan untuk tagihan" value={formatRupiah(s.bills)} /> : null}
+      {s.basis === 'SALARY' ? (
+        <Line label={`Gajian ${formatShort(s.payday)}`} value={`${s.days} hari lagi`} />
+      ) : (
+        <>
+          <Line label="Sisa bulan ini" value={`${s.days} hari`} />
+          <Text variant="caption" weight="600" color="primary">
+            Atur jadwal gaji agar hitungan lebih tepat
+          </Text>
+        </>
+      )}
     </Pressable>
+  );
+}
+
+function Line({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.row}>
+      <Text variant="caption" color="textMuted">
+        {label}
+      </Text>
+      <Text variant="caption" weight="500">
+        {value}
+      </Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm, marginBottom: spacing.xxl },
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  icon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  track: { height: 6, borderRadius: 3, overflow: 'hidden', marginTop: spacing.xs },
+  track: { height: 6, borderRadius: 3, overflow: 'hidden', marginVertical: spacing.xs },
   fill: { height: '100%', borderRadius: 3 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
+  // Teks sebaris tidak menyusut di Android: yang tidak muat pindah utuh ke baris berikutnya.
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: spacing.sm },
 });

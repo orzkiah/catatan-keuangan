@@ -3,7 +3,6 @@ import { z } from 'zod';
 import {
   addDays,
   addMonths,
-  diffDays,
   eachDay,
   endOfMonth,
   isValidISODate,
@@ -18,7 +17,7 @@ import { serializeTx, txInclude } from '../transactions/service.ts';
 import { budgetStatus } from '../budgets/service.ts';
 import { periodInsights } from '../../services/insights.ts';
 import { safeToSpend } from '../../services/safeToSpend.ts';
-import { cycleEnd, cycleStart } from '../../../../shared/periods.ts';
+import { cycleEnd, cycleStart, previousRange } from '../../../../shared/periods.ts';
 
 const isoDateSchema = z.string().refine(isValidISODate, 'Tanggal tidak valid.');
 
@@ -43,10 +42,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
     if (q.from > q.to) throw badRequest('Tanggal awal harus sebelum tanggal akhir.');
     const userId = req.userId;
 
-    // Periode pembanding: rentang dengan panjang sama tepat sebelum periode ini.
-    const length = diffDays(q.from, q.to) + 1;
-    const prevTo = addDays(q.from, -1);
-    const prevFrom = addDays(prevTo, -(length - 1));
+    const prev = previousRange(q.from, q.to);
 
     // "Bulan ini" mengikuti tanggal gajian pengguna; anggaran tetap per bulan kalender.
     const { paydayDay } = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { paydayDay: true } });
@@ -55,7 +51,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
 
     const [current, previous, balanceNow, savings, thisMonth, budget, recent, byCategory] = await Promise.all([
       incomeExpense(userId, q.from, q.to),
-      incomeExpense(userId, prevFrom, prevTo),
+      incomeExpense(userId, prev.from, prev.to),
       totalBalance(userId, today),
       totalSavings(userId),
       incomeExpense(userId, monthStart, monthEnd),
@@ -97,17 +93,17 @@ export async function dashboardRoutes(app: FastifyInstance) {
       if (i % step === 0 || i === days.length - 1) balanceTrend.push({ date: d, balance: running });
     });
 
-    // Pemasukan vs pengeluaran 6 bulan terakhir sampai bulan dari tanggal akhir periode
-    const lastMonth = startOfMonth(q.to);
+    // Pemasukan vs pengeluaran 6 periode bulanan (mulai tanggal gajian) sampai akhir periode terpilih; yang belum mulai tidak digambar.
+    const last = cycleStart(trendEnd, paydayDay);
     const monthly = await Promise.all(
-      Array.from({ length: 6 }, (_, i) => addMonths(lastMonth, i - 5)).map(async (m) => {
-        const r = await incomeExpense(userId, m, endOfMonth(m));
-        return { month: m.slice(0, 7), income: r.income, expense: r.expense };
+      Array.from({ length: 6 }, (_, i) => addMonths(last, i - 5)).map(async (from) => {
+        const r = await incomeExpense(userId, from, cycleEnd(from, paydayDay));
+        return { month: from.slice(0, 7), from, income: r.income, expense: r.expense };
       }),
     );
 
     // Anggaran bulan ini vs realisasi (rumus sama dengan halaman Anggaran)
-    const [insights, safe] = await Promise.all([periodInsights(userId, q.from, q.to, today), safeToSpend(userId, today, paydayDay)]);
+    const [insights, safe] = await Promise.all([periodInsights(userId, q.from, q.to, today, paydayDay), safeToSpend(userId, today, paydayDay)]);
 
     const budgetSummary = budget.budget ? { month: budget.month, ...budget.budget } : null;
 
@@ -115,7 +111,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
 
     return {
       period: { from: q.from, to: q.to },
-      previousPeriod: { from: prevFrom, to: prevTo },
+      previousPeriod: prev,
       totalBalance: balanceNow,
       income: current.income,
       expense: current.expense,

@@ -4,7 +4,7 @@ import type { ThemeColors } from '@/theme/tokens';
 export function budgetColor(percentage: number, colors: ThemeColors) {
   if (percentage >= 100) return colors.expense;
   if (percentage >= 75) return colors.warning;
-  return colors.primary;
+  return colors.primaryText;
 }
 
 export function budgetLabel(percentage: number) {

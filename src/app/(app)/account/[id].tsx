@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { formatShort, todayJakarta } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
-import { Button, Card, DateField, Divider, EmptyState, ErrorState, Loading, MoneyField, Screen, SectionHeader, Sheet, Text, useConfirm, useToast } from '@/components';
+import { Button, Card, DateField, Divider, EmptyState, ErrorState, IconTile, Loading, MoneyField, Screen, SectionHeader, Sheet, Text, useConfirm, useToast } from '@/components';
 import { AccountForm } from '@/features/accounts/AccountForm';
 import { refreshFinance } from '@/features/data';
 import { ApiError } from '@/lib/api';
@@ -100,44 +100,42 @@ export default function AccountDetail() {
           </Card>
 
           <View style={styles.actions}>
-            <ActionBtn icon={Scale} label="Rekonsiliasi" onPress={() => { setActual(a.balance); setDate(todayJakarta()); setReconcileOpen(true); }} />
-            <ActionBtn icon={ArrowLeftRight} label="Transfer" onPress={() => router.push({ pathname: '/transaction/form', params: { type: 'TRANSFER' } })} />
+            <ActionBtn icon={Scale} label="Cocokkan" onPress={() => { setActual(a.balance); setDate(todayJakarta()); setReconcileOpen(true); }} />
+            <ActionBtn icon={ArrowLeftRight} label="Transfer" onPress={() => router.push({ pathname: '/transaction/form', params: { type: 'TRANSFER', accountId: a.id } })} />
             <ActionBtn icon={Pencil} label="Edit" onPress={() => setEditOpen(true)} />
             <ActionBtn icon={a.isArchived ? ArchiveRestore : Archive} label={a.isArchived ? 'Aktifkan' : 'Arsipkan'} onPress={toggleArchive} />
             <ActionBtn icon={Trash2} label="Hapus" onPress={remove} danger />
           </View>
 
-          <SectionHeader title="Riwayat Mutasi" />
+          <SectionHeader title="Riwayat mutasi" />
           {data.items.length === 0 ? (
             <Card>
-              <EmptyState title="Belum ada mutasi" message="Transaksi yang memakai akun ini akan muncul di sini beserta saldo berjalannya." />
+              <EmptyState title="Belum ada mutasi" message="Transaksi dari akun ini akan muncul di sini." />
             </Card>
           ) : (
             <Card padded={false} style={{ paddingHorizontal: spacing.lg }}>
               {data.items.map((m, i) => {
                 const Icon = m.type === 'TRANSFER' ? TRANSFER_ICON : m.type === 'ADJUSTMENT' ? ADJUSTMENT_ICON : iconByName(m.category?.icon);
-                const color = m.type === 'TRANSFER' ? colors.transfer : m.type === 'ADJUSTMENT' ? colors.textMuted : (m.category?.color ?? colors.primary);
+                const color = m.type === 'TRANSFER' ? colors.transfer : m.type === 'ADJUSTMENT' ? colors.textMuted : (m.category?.color ?? colors.primaryText);
                 return (
                   <View key={m.id}>
                     {i ? <Divider /> : null}
-                    <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/transaction/[id]', params: { id: m.id } })} style={styles.mut}>
-                      <View style={[styles.mutIcon, { backgroundColor: color + '1F' }]}>
-                        <Icon size={18} color={color} />
-                      </View>
+                    <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/transaction/[id]', params: { id: m.id } })} style={({ pressed }) => [styles.mut, pressed && { opacity: 0.6 }]}>
+                      <IconTile icon={Icon} color={color} />
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Text weight="600" numberOfLines={1}>
                           {m.name}
                         </Text>
                         <Text variant="caption" color="textMuted" numberOfLines={1}>
-                          {formatShort(m.date)} · {m.time}
-                          {m.counterpart ? ` · ${m.delta > 0 ? 'dari' : 'ke'} ${m.counterpart}` : ''}
+                          {/* 00:00 = dicatat otomatis oleh jadwal; jamnya tidak diketahui. */}
+                          {[formatShort(m.date), m.time === '00:00' ? null : m.time, m.counterpart ? `${m.delta > 0 ? 'dari' : 'ke'} ${m.counterpart}` : null].filter(Boolean).join(' · ')}
                         </Text>
                       </View>
                       <View style={{ alignItems: 'flex-end' }}>
-                        <Text weight="700" style={{ color: m.delta >= 0 ? colors.income : colors.expense }}>
+                        <Text weight="600" style={{ color: m.delta >= 0 ? colors.income : colors.text }}>
                           {formatRupiah(m.delta, { sign: true })}
                         </Text>
-                        <Text variant="tiny" color="textFaint">
+                        <Text variant="tiny" weight="400" color="textMuted">
                           Saldo {formatRupiah(m.balanceAfter)}
                         </Text>
                       </View>
@@ -152,16 +150,15 @@ export default function AccountDetail() {
           <Sheet
             visible={reconcileOpen}
             onClose={() => setReconcileOpen(false)}
-            title="Rekonsiliasi Saldo"
-            subtitle="Samakan saldo di aplikasi dengan saldo sebenarnya (mis. dari mutasi bank)."
-            footer={<Button title="Sesuaikan saldo" style={{ flex: 1 }} loading={busy} disabled={actual === null || !date} onPress={reconcile} />}
+            title="Cocokkan saldo"
+            subtitle="Samakan saldo di aplikasi dengan saldo sebenarnya."
+            footer={<Button title="Simpan" style={{ flex: 1 }} loading={busy} disabled={actual === null || !date} onPress={reconcile} />}
           >
             <MoneyField label="Saldo sebenarnya" value={actual} onChange={setActual} required />
             <DateField label="Per tanggal" value={date} onChange={setDate} max={todayJakarta()} />
-            {actual !== null ? (
+            {actual !== null && actual !== a.balance ? (
               <Text variant="caption" color="textMuted">
-                Selisih terhadap saldo tercatat hari ini: {formatRupiah(actual - a.balance, { sign: true })}. Selisih dicatat sebagai penyesuaian saldo,
-                bukan pemasukan/pengeluaran.
+                Selisih {formatRupiah(actual - a.balance, { sign: true })} dicatat sebagai penyesuaian, bukan pemasukan atau pengeluaran.
               </Text>
             ) : null}
           </Sheet>
@@ -173,7 +170,7 @@ export default function AccountDetail() {
 
 function ActionBtn({ icon: Icon, label, onPress, danger }: { icon: typeof Scale; label: string; onPress: () => void; danger?: boolean }) {
   const { colors } = useTheme();
-  const c = danger ? colors.expense : colors.primary;
+  const c = danger ? colors.expense : colors.primaryText;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.action, { opacity: pressed ? 0.6 : 1 }]}>
       <View style={[styles.actionIcon, { backgroundColor: danger ? colors.expenseSoft : colors.primarySoft }]}>
@@ -192,5 +189,4 @@ const styles = StyleSheet.create({
   action: { alignItems: 'center', gap: 6, flex: 1, minHeight: 48 },
   actionIcon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   mut: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
-  mutIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });

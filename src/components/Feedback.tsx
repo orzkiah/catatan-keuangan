@@ -54,7 +54,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   const toastStyle: Record<ToastKind, { icon: typeof Info; color: string }> = {
     success: { icon: CheckCircle2, color: colors.income },
     error: { icon: XCircle, color: colors.expense },
-    info: { icon: Info, color: colors.primary },
+    info: { icon: Info, color: colors.primaryText },
     warning: { icon: AlertTriangle, color: colors.warning },
   };
 

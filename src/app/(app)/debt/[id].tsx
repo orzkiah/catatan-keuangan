@@ -1,10 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { CalendarClock, CheckCircle2, Circle, HandCoins, Pencil, Trash2, Undo2, Wallet } from 'lucide-react-native';
+import { CheckCircle2, ChevronRight, Circle, HandCoins, Pencil, Trash2, Undo2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { todayJakarta } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
-import { Badge, Button, Card, EmptyState, ErrorState, IconButton, Loading, ProgressBar, Screen, SectionHeader, Text, useConfirm, useToast } from '@/components';
+import { Badge, Button, Card, EmptyState, ErrorState, IconButton, InfoList, Loading, ProgressBar, Screen, SectionHeader, Text, useConfirm, useToast } from '@/components';
 import { refreshFinance } from '@/features/data';
 import { DebtForm, PaymentSheet } from '@/features/debts/forms';
 import { shortDate } from '@/features/savings/GoalCard';
@@ -12,7 +12,7 @@ import { errorMessage, useApi } from '@/lib/auth';
 import { useQuery } from '@/lib/query';
 import { DEBT_STATUS_LABEL, type Debt, type DebtPayment } from '@/lib/types';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
-import { radius, spacing } from '@/theme/tokens';
+import { spacing } from '@/theme/tokens';
 
 export default function DebtDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -65,17 +65,17 @@ export default function DebtDetail() {
     }
   };
 
-  const tone = d ? (d.status === 'PAID' ? colors.income : d.status === 'OVERDUE' ? colors.expense : colors.primary) : colors.primary;
+  const tone = d ? (d.status === 'PAID' ? colors.income : d.status === 'OVERDUE' ? colors.expense : colors.primaryText) : colors.primaryText;
 
   return (
     <Screen
-      title={d ? d.counterparty : 'Utang & Piutang'}
+      title={d ? d.counterparty : 'Utang & piutang'}
       subtitle={d ? (payable ? 'Utang saya' : 'Piutang') : undefined}
       back
       bottomInset={false}
       refreshing={refreshing}
       onRefresh={refetch}
-      right={d ? <IconButton icon={Pencil} accessibilityLabel="Ubah data" onPress={() => setEditOpen(true)} /> : undefined}
+      right={d ? <IconButton icon={Pencil} variant="surface" accessibilityLabel="Ubah data" onPress={() => setEditOpen(true)} /> : undefined}
     >
       {loading && !data ? <Loading /> : null}
       {error && !data ? <ErrorState message={error.message} onRetry={refetch} /> : null}
@@ -83,7 +83,7 @@ export default function DebtDetail() {
       {d && data ? (
         <View style={{ gap: spacing.lg }}>
           <View style={[{ gap: spacing.lg }, isDesktop && { flexDirection: 'row' }]}>
-            <Card style={[styles.hero, isDesktop && { flex: 1.3 }]}>
+            <Card style={[{ gap: spacing.md }, isDesktop && { flex: 1.3 }]}>
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
                 <View style={{ flex: 1 }}>
                   <Text variant="caption" color="textMuted">
@@ -115,52 +115,65 @@ export default function DebtDetail() {
               ) : null}
             </Card>
 
-            <View style={[{ gap: spacing.md }, isDesktop && { flex: 1 }]}>
-              <Info icon={CalendarClock} tone={d.status === 'OVERDUE' ? colors.expense : colors.transfer} label="Jatuh tempo" value={d.dueDate ? shortDate(d.dueDate) : 'Tidak diatur'} sub={`Mulai ${shortDate(d.startDate)}${d.isInstallment ? ` · ${d.installmentCount} kali cicilan` : ''}`} />
-              <Info icon={Wallet} tone={colors.primary} label="Akun terkait" value={d.account?.name ?? 'Tidak ada'} sub="Dipakai sebagai akun bawaan saat membayar." />
-              {d.note ? (
-                <Card>
-                  <Text variant="caption" color="textMuted">
-                    Catatan
-                  </Text>
-                  <Text>{d.note}</Text>
-                </Card>
-              ) : null}
+            <View style={isDesktop && { flex: 1 }}>
+              <InfoList
+                items={[
+                  { label: 'Jatuh tempo', value: d.dueDate ? shortDate(d.dueDate) : 'Tidak diatur', tone: d.status === 'OVERDUE' ? 'expense' : undefined },
+                  { label: 'Mulai', value: shortDate(d.startDate) },
+                  d.isInstallment && { label: 'Cicilan', value: `${d.installmentsPaid} dari ${d.installmentCount} lunas` },
+                  { label: 'Akun pembayaran', value: d.account?.name ?? 'Tidak ada' },
+                  d.note && { label: 'Catatan', value: d.note },
+                ]}
+              />
             </View>
           </View>
 
-          <SectionHeader title={d.isInstallment ? 'Jadwal Cicilan' : 'Riwayat Pembayaran'} />
-          {data.payments.length === 0 ? (
-            <Card>
-              <EmptyState icon={HandCoins} title="Belum ada pembayaran" message={payable ? 'Tekan Bayar untuk mencatat pembayaran sebagian atau pelunasan.' : 'Tekan Terima pembayaran saat uang dikembalikan.'} />
-            </Card>
-          ) : (
-            <Card padded={false}>
-              {data.payments.map((p, i) => {
-                const paid = p.status === 'PAID';
-                const late = !paid && p.dueDate < today;
-                return (
-                  <View key={p.id} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }]}>
-                    {paid ? <CheckCircle2 size={22} color={colors.income} /> : <Circle size={22} color={late ? colors.expense : colors.textFaint} />}
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text weight="600">{d.isInstallment ? `Cicilan ${i + 1}` : `Pembayaran ${i + 1}`}</Text>
-                      <Text variant="caption" color={late ? 'expense' : 'textMuted'}>
-                        {paid ? `Dibayar ${shortDate(p.paidAt ?? p.dueDate)}` : `${late ? 'Terlambat · ' : ''}Jatuh tempo ${shortDate(p.dueDate)}`}
-                      </Text>
-                    </View>
-                    <Text weight="700">{formatRupiah(p.amount)}</Text>
-                    {paid ? (
-                      <IconButton icon={Undo2} variant="plain" size={36} accessibilityLabel={`Batalkan pembayaran ${formatRupiah(p.amount)}`} onPress={() => undo(p)} />
-                    ) : (
-                      <Button title={payable ? 'Bayar' : 'Terima'} size="sm" variant="secondary" onPress={() => setPayFor(p.id)} />
-                    )}
-                  </View>
-                );
-              })}
-            </Card>
-          )}
+          <View>
+            <SectionHeader tight title={d.isInstallment ? 'Jadwal cicilan' : 'Riwayat pembayaran'} />
+            {data.payments.length === 0 ? (
+              <Card>
+                <EmptyState icon={HandCoins} title="Belum ada pembayaran" message={payable ? 'Tekan Bayar untuk mencatat pembayaran sebagian atau pelunasan.' : 'Tekan Terima pembayaran saat uang dikembalikan.'} />
+              </Card>
+            ) : (
+              <Card padded={false}>
+                {data.payments.map((p, i) => {
+                  const paid = p.status === 'PAID';
+                  const late = !paid && p.dueDate < today;
+                  // Tombol hanya di cicilan yang perlu dibayar sekarang; sisanya tetap bisa dibayar lebih awal dengan mengetuk barisnya.
+                  const due = late || p.id === d.nextPayment?.id;
+                  return (
+                    <Pressable
+                      key={p.id}
+                      disabled={paid || due}
+                      accessibilityRole={paid || due ? undefined : 'button'}
+                      accessibilityLabel={paid || due ? undefined : `${payable ? 'Bayar' : 'Terima'} cicilan ${i + 1} lebih awal, ${formatRupiah(p.amount)}`}
+                      onPress={() => setPayFor(p.id)}
+                      style={({ pressed }) => [styles.row, i > 0 && { borderTopWidth: 1, borderColor: colors.border }, pressed && { opacity: 0.6 }]}
+                    >
+                      {paid ? <CheckCircle2 size={22} color={colors.income} /> : <Circle size={22} color={late ? colors.expense : colors.textFaint} />}
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text weight="600">{d.isInstallment ? `Cicilan ${i + 1}` : `Pembayaran ${i + 1}`}</Text>
+                        <Text variant="caption" color={late ? 'expense' : 'textMuted'}>
+                          {late ? 'Terlambat, ' : ''}
+                          {shortDate(paid ? (p.paidAt ?? p.dueDate) : p.dueDate)}
+                        </Text>
+                      </View>
+                      <Text weight="600">{formatRupiah(p.amount)}</Text>
+                      {paid ? (
+                        <IconButton icon={Undo2} variant="plain" size={36} color={colors.textMuted} accessibilityLabel={`Batalkan pembayaran ${formatRupiah(p.amount)}`} onPress={() => undo(p)} />
+                      ) : due ? (
+                        <Button title={payable ? 'Bayar' : 'Terima'} size="sm" variant="secondary" onPress={() => setPayFor(p.id)} />
+                      ) : (
+                        <ChevronRight size={18} color={colors.textFaint} />
+                      )}
+                    </Pressable>
+                  );
+                })}
+              </Card>
+            )}
+          </View>
 
-          <Button title="Hapus catatan" icon={Trash2} variant="outline" onPress={remove} style={{ marginTop: spacing.md }} testID="debt-delete" />
+          <Button title="Hapus catatan" icon={Trash2} variant="dangerSoft" onPress={remove} testID="debt-delete" />
 
           <DebtForm visible={editOpen} onClose={() => setEditOpen(false)} debt={d} />
           {payFor !== false ? <PaymentSheet visible onClose={() => setPayFor(false)} debt={d} payments={data.payments} paymentId={payFor} /> : null}
@@ -170,31 +183,6 @@ export default function DebtDetail() {
   );
 }
 
-function Info({ icon: Icon, tone, label, value, sub }: { icon: typeof Wallet; tone: string; label: string; value: string; sub?: string }) {
-  return (
-    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-      <View style={[styles.icon, { backgroundColor: tone + '1F' }]}>
-        <Icon size={18} color={tone} />
-      </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="caption" color="textMuted">
-          {label}
-        </Text>
-        <Text weight="700" numberOfLines={1}>
-          {value}
-        </Text>
-        {sub ? (
-          <Text variant="tiny" color="textFaint">
-            {sub}
-          </Text>
-        ) : null}
-      </View>
-    </Card>
-  );
-}
-
 const styles = StyleSheet.create({
-  hero: { gap: spacing.md, borderRadius: radius.xl, padding: spacing.xl },
-  icon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 64, paddingVertical: spacing.sm, paddingHorizontal: spacing.lg },
 });

@@ -119,7 +119,8 @@ export type Dashboard = {
     net: { previous: number };
   };
   charts: {
-    monthly: { month: string; income: number; expense: number }[];
+    /** `from` = awal periode gajian; tidak ada pada respons server versi lama. */
+    monthly: { month: string; from?: string; income: number; expense: number }[];
     categoryBreakdown: { category: RefShort; total: number; percentage: number }[];
     balanceTrend: { date: string; balance: number }[];
   };

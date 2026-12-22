@@ -52,13 +52,14 @@ export function FavoriteChips({ items, onPick, onRemove }: { items: Favorite[]; 
         <Text variant="label" color="textMuted" style={{ flex: 1 }}>
           Favorit
         </Text>
-        <Pressable onPress={() => setEditing((e) => !e)} accessibilityRole="button" hitSlop={8}>
+        <Pressable onPress={() => setEditing((e) => !e)} accessibilityRole="button" hitSlop={14}>
           <Text variant="label" color="primary">
             {editing ? 'Selesai' : 'Atur'}
           </Text>
         </Pressable>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+      {/* Digeser sampai tepi layar, jadi chip tidak terpotong di batas padding. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -spacing.lg }} contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: spacing.lg }}>
         {items.map((f) => (
           <Pressable
             key={f.id}

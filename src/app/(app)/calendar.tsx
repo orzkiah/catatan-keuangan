@@ -1,11 +1,13 @@
 // Kalender keuangan interaktif: hari / minggu / bulan, terhubung langsung dengan data transaksi & jadwal di server.
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowDownLeft, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Download, FileSpreadsheet, FileText, Filter, Hash, Receipt, Scale, Search, X } from 'lucide-react-native';
+import { ChevronDown, ChevronLeft, ChevronRight, FileDown, FileSpreadsheet, FileText, Plus, SlidersHorizontal } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import {
   addDays,
   addMonths,
+  dayOfWeek,
+  DAYS_ID,
   endOfMonth,
   endOfWeek,
   formatDMY,
@@ -19,18 +21,21 @@ import {
   todayJakarta,
 } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
-import { Button, Card, DatePickerSheet, ErrorState, IconButton, Loading, Screen, Segmented, Select, Sheet, Text, TextField, useToast } from '@/components';
-import { DayPanel } from '@/features/calendar/DayPanel';
-import { DayTimeline, indexCalendar, MonthGrid, WeekView, type CalMode } from '@/features/calendar/views';
+import { Button, Card, DatePickerSheet, ErrorState, IconButton, InfoList, Loading, Screen, SearchField, SectionHeader, Segmented, Select, Sheet, Text, useToast } from '@/components';
+import { DayPanel, leaveThen } from '@/features/calendar/DayPanel';
+import { indexCalendar, MonthGrid, WeekView, type CalMode } from '@/features/calendar/views';
 import { accountOptions, categoryOptions, useAccounts, useCategories } from '@/features/data';
+import { shortDate } from '@/features/savings/GoalCard';
 import { errorMessage, useApi, useFetchRaw } from '@/lib/auth';
 import { downloadFromApi } from '@/lib/files';
 import { qs, useQuery } from '@/lib/query';
 import type { CalendarData } from '@/lib/types';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
-import { radius, spacing } from '@/theme/tokens';
+import { spacing } from '@/theme/tokens';
 
 type TypeFilter = 'ALL' | 'INCOME' | 'EXPENSE' | 'TRANSFER';
+
+const MODE_NAME: Record<CalMode, string> = { day: 'Hari', week: 'Minggu', month: 'Bulan' };
 
 function rangeOf(mode: CalMode, d: string) {
   if (mode === 'day') return { from: d, to: d };
@@ -38,11 +43,12 @@ function rangeOf(mode: CalMode, d: string) {
   return { from: startOfMonth(d), to: endOfMonth(d) };
 }
 
+/** Judul periode, cukup pendek untuk satu baris di antara dua panah. */
 function periodLabel(mode: CalMode, d: string) {
-  if (mode === 'day') return formatWithDay(d);
+  if (mode === 'day') return `${DAYS_ID[dayOfWeek(d)]}, ${shortDate(d)}`;
   if (mode === 'month') return formatMonthYear(d);
   const { from, to } = rangeOf('week', d);
-  return from.slice(0, 7) === to.slice(0, 7) ? `${Number(from.slice(8))}–${formatLong(to)}` : `${formatShort(from)} – ${formatLong(to)}`;
+  return from.slice(0, 7) === to.slice(0, 7) ? `${Number(from.slice(8))}–${formatLong(to)}` : `${formatShort(from)} – ${shortDate(to)}`;
 }
 
 export default function CalendarScreen() {
@@ -51,7 +57,7 @@ export default function CalendarScreen() {
   const fetchRaw = useFetchRaw();
   const toast = useToast();
   const { colors } = useTheme();
-  const { isDesktop, isPhone } = useBreakpoint();
+  const { isDesktop } = useBreakpoint();
   const today = todayJakarta();
 
   const [mode, setMode] = useState<CalMode>(params.mode === 'day' || params.mode === 'week' ? params.mode : 'month');
@@ -87,11 +93,18 @@ export default function CalendarScreen() {
   const { data, error, loading, refreshing, refetch } = useQuery(`calendar${query}`, () => api<CalendarData>(`/calendar${query}`));
   const maps = indexCalendar(data);
   const activeFilters = [type !== 'ALL', !!categoryId, !!accountId, !!search].filter(Boolean).length;
+  const resetFilters = () => {
+    setType('ALL');
+    setCategoryId(null);
+    setAccountId(null);
+    setSearchInput('');
+    setSearch('');
+  };
 
   const move = (dir: 1 | -1) => setSelected((d) => (mode === 'day' ? addDays(d, dir) : mode === 'week' ? addDays(d, dir * 7) : addMonths(d, dir)));
   const select = (d: string) => {
     setSelected(d);
-    if (!isDesktop && mode !== 'day') setDetailOpen(true);
+    if (!isDesktop) setDetailOpen(true);
   };
 
   // Navigasi keyboard (desktop/web): panah = pindah tanggal, PageUp/PageDown = periode, T = hari ini, H/M/B = mode, Enter = detail.
@@ -134,186 +147,193 @@ export default function CalendarScreen() {
     }
   };
 
-  const dayTx = (data?.transactions ?? []).filter((t) => t.date === selected);
+  const closeDetail = () => setDetailOpen(false);
   const panel = data ? (
-    <DayPanel date={selected} day={maps.days.get(selected)} schedules={maps.schedules.get(selected) ?? []} transactions={dayTx} showTransactions={mode !== 'day'} onLeave={() => setDetailOpen(false)} />
+    <DayPanel day={maps.days.get(selected)} schedules={maps.schedules.get(selected) ?? []} transactions={data.transactions.filter((t) => t.date === selected)} onLeave={detailOpen ? closeDetail : undefined} />
   ) : null;
+  const addButton = (
+    <Button
+      title="Tambah transaksi"
+      icon={Plus}
+      style={{ flexGrow: 1 }}
+      onPress={() => leaveThen(detailOpen ? closeDetail : undefined, () => router.push({ pathname: '/transaction/form', params: { date: selected } }))}
+      testID="cal-add"
+    />
+  );
 
   const s = data?.summary;
-  const summaryLabel = mode === 'day' ? 'hari ini' : mode === 'week' ? 'minggu ini' : 'bulan ini';
+  const biggest = s?.biggestExpense;
+  // Panel samping hanya di layar lebar; tampilan Hari selalu satu kolom.
+  const side = isDesktop && mode !== 'day';
 
   return (
     <Screen
       title="Kalender"
-      subtitle="Aktivitas keuangan per tanggal"
       back
       bottomInset={false}
       refreshing={refreshing}
       onRefresh={refetch}
-      right={<IconButton icon={Download} variant="surface" accessibilityLabel="Export transaksi periode ini" onPress={() => setExportOpen(true)} testID="cal-export" />}
+      right={
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <IconButton
+            icon={SlidersHorizontal}
+            variant={activeFilters ? 'primary' : 'surface'}
+            badge={activeFilters}
+            accessibilityLabel={`Cari dan filter${activeFilters ? `, ${activeFilters} aktif` : ''}`}
+            onPress={() => setFiltersOpen(true)}
+            testID="cal-filter-toggle"
+          />
+          <IconButton icon={FileDown} variant="surface" accessibilityLabel="Export transaksi periode ini" onPress={() => setExportOpen(true)} testID="cal-export" />
+        </View>
+      }
     >
       <View style={{ gap: spacing.lg }}>
-        {/* Kontrol: mode, navigasi periode, hari ini, pilih tanggal */}
-        <Card style={{ gap: spacing.md }}>
-          <View style={[styles.controls, isPhone && { flexDirection: 'column', alignItems: 'stretch' }]}>
-            <View style={{ minWidth: isPhone ? undefined : 280 }}>
-              <Segmented
-                value={mode}
-                onChange={setMode}
-                testID="cal-mode"
-                options={[
-                  { value: 'day', label: 'Hari' },
-                  { value: 'week', label: 'Minggu' },
-                  { value: 'month', label: 'Bulan' },
-                ]}
-              />
-            </View>
-            <View style={styles.nav}>
-              <IconButton icon={ChevronLeft} variant="soft" accessibilityLabel={`${mode === 'day' ? 'Hari' : mode === 'week' ? 'Minggu' : 'Bulan'} sebelumnya`} onPress={() => move(-1)} testID="cal-prev" />
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <View style={{ flex: 1, maxWidth: 420 }}>
+            <Segmented
+              value={mode}
+              onChange={setMode}
+              testID="cal-mode"
+              options={[
+                { value: 'day', label: 'Hari' },
+                { value: 'week', label: 'Minggu' },
+                { value: 'month', label: 'Bulan' },
+              ]}
+            />
+          </View>
+          <Button title="Hari ini" variant="outline" onPress={() => setSelected(today)} testID="cal-today" />
+        </View>
+
+        {activeFilters ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+            <Text variant="caption" color="textMuted" numberOfLines={1} style={{ flex: 1 }}>
+              {search ? `Hasil pencarian "${search}"` : `${activeFilters} filter aktif`}
+            </Text>
+            <Pressable accessibilityRole="button" onPress={resetFilters} hitSlop={12}>
+              <Text variant="label" color="primary">
+                Hapus filter
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        <View style={[{ gap: spacing.lg }, side && { flexDirection: 'row', alignItems: 'flex-start' }]}>
+          <Card style={[styles.calendar, side && { flex: 1, minWidth: 0 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <IconButton icon={ChevronLeft} variant="plain" accessibilityLabel={`${MODE_NAME[mode]} sebelumnya`} onPress={() => move(-1)} testID="cal-prev" />
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Pilih tanggal, sekarang ${periodLabel(mode, selected)}`}
                 onPress={() => setPickerOpen(true)}
-                style={({ hovered }) => [styles.period, { backgroundColor: hovered ? colors.surfaceAlt : 'transparent' }]}
+                style={({ pressed }) => [styles.period, pressed && { opacity: 0.6 }]}
                 testID="cal-period"
               >
-                <CalendarDays size={16} color={colors.primary} />
-                <Text weight="800" numberOfLines={2} align="center" style={{ flexShrink: 1 }}>
+                <Text variant="subheading" numberOfLines={1} fitChars={20} style={{ flexShrink: 1 }}>
                   {periodLabel(mode, selected)}
                 </Text>
+                <ChevronDown size={16} color={colors.textMuted} />
               </Pressable>
-              <IconButton icon={ChevronRight} variant="soft" accessibilityLabel={`${mode === 'day' ? 'Hari' : mode === 'week' ? 'Minggu' : 'Bulan'} berikutnya`} onPress={() => move(1)} testID="cal-next" />
-              <Button title="Hari ini" size="sm" variant="outline" onPress={() => setSelected(today)} disabled={selected === today} testID="cal-today" />
+              <IconButton icon={ChevronRight} variant="plain" accessibilityLabel={`${MODE_NAME[mode]} berikutnya`} onPress={() => move(1)} testID="cal-next" />
             </View>
-          </View>
 
-          {/* Filter */}
-          <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
-            <View style={{ flex: 1 }}>
-              <TextField
-                icon={Search}
-                placeholder="Cari transaksi…"
-                value={searchInput}
-                onChangeText={setSearchInput}
-                accessibilityLabel="Cari transaksi"
-                right={searchInput ? <IconButton icon={X} size={30} variant="plain" accessibilityLabel="Hapus pencarian" onPress={() => setSearchInput('')} /> : undefined}
-                testID="cal-search"
-              />
-            </View>
-            <Button
-              title={activeFilters ? `Filter (${activeFilters})` : 'Filter'}
-              icon={Filter}
-              variant={filtersOpen || activeFilters ? 'secondary' : 'outline'}
-              onPress={() => setFiltersOpen((o) => !o)}
-              testID="cal-filter-toggle"
-            />
-          </View>
-          {filtersOpen ? (
-            <View style={{ gap: spacing.md }}>
-              <Segmented
-                value={type}
-                onChange={setType}
-                testID="cal-type"
-                options={[
-                  { value: 'ALL', label: 'Semua' },
-                  { value: 'INCOME', label: 'Pemasukan' },
-                  { value: 'EXPENSE', label: 'Pengeluaran' },
-                  { value: 'TRANSFER', label: 'Transfer' },
-                ]}
-              />
-              <View style={[{ gap: spacing.md }, !isPhone && { flexDirection: 'row' }]}>
-                <View style={{ flex: 1 }}>
-                  <Select
-                    label="Kategori"
-                    value={categoryId}
-                    onChange={setCategoryId}
-                    allowClear
-                    clearLabel="Semua kategori"
-                    placeholder="Semua kategori"
-                    searchable
-                    options={[...categoryOptions(categories.data?.items, 'EXPENSE').map((o) => ({ ...o, group: 'Pengeluaran' })), ...categoryOptions(categories.data?.items, 'INCOME').map((o) => ({ ...o, group: 'Pemasukan' }))]}
-                    testID="cal-category"
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Select label="Akun / dompet" value={accountId} onChange={setAccountId} allowClear clearLabel="Semua akun" placeholder="Semua akun" options={accountOptions(accounts.data?.items)} testID="cal-account" />
-                </View>
-              </View>
-              {activeFilters ? (
-                <Button
-                  title="Reset filter"
-                  variant="ghost"
-                  size="sm"
-                  icon={X}
-                  style={{ alignSelf: 'flex-start' }}
-                  onPress={() => {
-                    setType('ALL');
-                    setCategoryId(null);
-                    setAccountId(null);
-                    setSearchInput('');
-                  }}
+            {/* Kisi bulan tetap tampil saat data dimuat, supaya layar tidak melompat ketika pindah bulan. */}
+            {mode === 'month' ? (
+              <>
+                <MonthGrid anchor={selected} selected={selected} today={today} maps={maps} compact={!isDesktop} onSelect={select} />
+                <Legend />
+              </>
+            ) : null}
+            {mode === 'week' && data ? <WeekView data={data} maps={maps} selected={selected} today={today} wide={isDesktop} onSelect={select} /> : null}
+            {mode !== 'month' && loading && !data ? <Loading /> : null}
+
+            {data?.transactionsTruncated ? (
+              <Text variant="tiny" color="warning">
+                Transaksi pada periode ini sangat banyak, sebagian tidak ditampilkan. Persempit dengan filter.
+              </Text>
+            ) : null}
+            {isDesktop ? (
+              <Text variant="tiny" color="textFaint">
+                Keyboard: ← → ↑ ↓ pindah tanggal · PageUp/PageDown periode · T hari ini · H/M/B mode · Enter buka hari
+              </Text>
+            ) : null}
+          </Card>
+
+          <View style={[{ gap: spacing.lg }, side && { width: 380 }]}>
+            {error && !data ? <ErrorState message={error.message} onRetry={refetch} /> : null}
+            {s && mode !== 'day' ? (
+              <View testID="cal-summary">
+                <SectionHeader tight title="Ringkasan" />
+                <InfoList
+                  items={[
+                    { label: 'Pemasukan', value: formatRupiah(s.income), tone: 'income' },
+                    { label: 'Pengeluaran', value: formatRupiah(s.expense), tone: 'expense' },
+                    { label: 'Selisih', value: formatRupiah(s.net, { sign: true }), tone: s.net < 0 ? 'expense' : undefined },
+                    s.transfer > 0 && { label: 'Transfer', value: formatRupiah(s.transfer), sub: 'Tidak dihitung dalam selisih' },
+                    { label: 'Jumlah transaksi', value: `${s.count}` },
+                    biggest && {
+                      label: 'Pengeluaran terbesar',
+                      value: formatRupiah(biggest.amount),
+                      sub: `${biggest.name}, ${formatShort(biggest.date)}`,
+                      onPress: () => router.push({ pathname: '/transaction/[id]', params: { id: biggest.id } }),
+                    },
+                  ]}
                 />
-              ) : null}
-            </View>
-          ) : null}
-        </Card>
-
-        {error && !data ? <ErrorState message={error.message} onRetry={refetch} /> : null}
-        {loading && !data ? <Loading /> : null}
-
-        {s ? (
-          <View style={styles.summary} testID="cal-summary">
-            <SummaryCard icon={ArrowDownLeft} color={colors.income} label={`Pemasukan ${summaryLabel}`} value={formatRupiah(s.income)} />
-            <SummaryCard icon={ArrowUpRight} color={colors.expense} label={`Pengeluaran ${summaryLabel}`} value={formatRupiah(s.expense)} />
-            <SummaryCard icon={Scale} color={s.net >= 0 ? colors.income : colors.expense} label="Selisih" value={formatRupiah(s.net, { sign: true })} />
-            <SummaryCard icon={Hash} color={colors.primary} label="Total transaksi" value={`${s.count}`} hint={s.transfer ? `Transfer ${formatRupiah(s.transfer)} (tidak dihitung)` : undefined} />
-            <SummaryCard
-              icon={Receipt}
-              color={colors.warning}
-              label="Pengeluaran terbesar"
-              value={s.biggestExpense ? formatRupiah(s.biggestExpense.amount) : '–'}
-              hint={s.biggestExpense ? `${s.biggestExpense.name} · ${formatDMY(s.biggestExpense.date)}` : 'Belum ada pengeluaran'}
-              onPress={s.biggestExpense ? () => router.push({ pathname: '/transaction/[id]', params: { id: s.biggestExpense!.id } }) : undefined}
-            />
-          </View>
-        ) : null}
-
-        {data ? (
-          <View style={[{ gap: spacing.lg }, isDesktop && { flexDirection: 'row', alignItems: 'flex-start' }]}>
-            <Card style={[{ gap: spacing.md }, isDesktop && { flex: 1, minWidth: 0 }]} padded={!isPhone || mode !== 'month'}>
-              <View style={isPhone && mode === 'month' ? { padding: spacing.sm } : undefined}>
-                {mode === 'month' ? <MonthGrid anchor={selected} selected={selected} today={today} maps={maps} compact={!isDesktop} onSelect={select} /> : null}
-                {mode === 'week' ? <WeekView data={data} maps={maps} selected={selected} today={today} wide={isDesktop} onSelect={select} /> : null}
-                {mode === 'day' ? (
-                  <View style={{ gap: spacing.md }}>
-                    <Text variant="label" color="textMuted">
-                      TIMELINE AKTIVITAS
-                    </Text>
-                    <DayTimeline transactions={data.transactions} onOpen={(t) => router.push({ pathname: '/transaction/[id]', params: { id: t.id } })} />
-                  </View>
-                ) : null}
               </View>
-              <Legend />
-              {data.transactionsTruncated ? (
-                <Text variant="tiny" color="warning">
-                  Transaksi pada periode ini sangat banyak; sebagian tidak ditampilkan. Persempit dengan filter.
-                </Text>
-              ) : null}
-              {isDesktop ? (
-                <Text variant="tiny" color="textFaint">
-                  Keyboard: ← → ↑ ↓ pindah tanggal · PageUp/PageDown periode · T hari ini · H/M/B mode · Enter buka hari
-                </Text>
-              ) : null}
-            </Card>
-
-            {/* Desktop: panel samping selalu tampil. HP: panel tanggal muncul sebagai drawer bawah; tampilan hari menampilkannya di bawah timeline. */}
-            {isDesktop ? <Card style={{ width: 380 }}>{panel}</Card> : mode === 'day' ? <Card>{panel}</Card> : null}
+            ) : null}
+            {side ? <Text variant="subheading">{formatWithDay(selected)}</Text> : null}
+            {side || mode === 'day' ? (
+              <>
+                {panel}
+                {addButton}
+              </>
+            ) : null}
           </View>
-        ) : null}
+        </View>
       </View>
 
-      <Sheet visible={!isDesktop && detailOpen && mode !== 'day'} onClose={() => setDetailOpen(false)} title="Detail tanggal" testID="cal-detail">
-        {panel}
+      <Sheet visible={!isDesktop && detailOpen && mode !== 'day'} onClose={closeDetail} title={formatWithDay(selected)} footer={addButton} testID="cal-detail">
+        {panel ?? <Loading />}
+      </Sheet>
+
+      <Sheet
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="Cari & filter"
+        footer={
+          <>
+            <Button title="Reset" variant="outline" style={{ flex: 1 }} disabled={!activeFilters} onPress={resetFilters} />
+            <Button title="Lihat hasil" style={{ flex: 1 }} onPress={() => setFiltersOpen(false)} testID="cal-filter-apply" />
+          </>
+        }
+      >
+        <View style={{ gap: spacing.lg }}>
+          <SearchField value={searchInput} onChange={setSearchInput} placeholder="Cari transaksi" testID="cal-search" />
+          <Segmented
+            value={type}
+            onChange={setType}
+            testID="cal-type"
+            options={[
+              { value: 'ALL', label: 'Semua' },
+              { value: 'INCOME', label: 'Pemasukan' },
+              { value: 'EXPENSE', label: 'Pengeluaran' },
+              { value: 'TRANSFER', label: 'Transfer' },
+            ]}
+          />
+          <View>
+            <Select
+              label="Kategori"
+              value={categoryId}
+              onChange={setCategoryId}
+              allowClear
+              clearLabel="Semua kategori"
+              placeholder="Semua kategori"
+              searchable
+              options={[...categoryOptions(categories.data?.items, 'EXPENSE').map((o) => ({ ...o, group: 'Pengeluaran' })), ...categoryOptions(categories.data?.items, 'INCOME').map((o) => ({ ...o, group: 'Pemasukan' }))]}
+              testID="cal-category"
+            />
+            <Select label="Akun" value={accountId} onChange={setAccountId} allowClear clearLabel="Semua akun" placeholder="Semua akun" options={accountOptions(accounts.data?.items)} testID="cal-account" />
+          </View>
+        </View>
       </Sheet>
 
       <DatePickerSheet
@@ -327,60 +347,33 @@ export default function CalendarScreen() {
         }}
       />
 
-      <Sheet visible={exportOpen} onClose={() => setExportOpen(false)} title="Export periode kalender" subtitle={`${formatDMY(range.from)} – ${formatDMY(range.to)}${activeFilters ? ' · sesuai filter' : ''}`}>
+      <Sheet visible={exportOpen} onClose={() => setExportOpen(false)} title="Export transaksi" subtitle={`${formatDMY(range.from)} – ${formatDMY(range.to)}${activeFilters ? ', sesuai filter' : ''}`}>
         <View style={{ gap: spacing.md }}>
           <Button title="Excel (.xlsx)" icon={FileSpreadsheet} variant="secondary" loading={busy === 'xlsx'} onPress={() => doExport('xlsx')} testID="cal-export-xlsx" />
           <Button title="CSV" icon={FileText} variant="outline" loading={busy === 'csv'} onPress={() => doExport('csv')} testID="cal-export-csv" />
-          <Button
-            title="Laporan lengkap (PDF/cetak)"
-            variant="ghost"
-            onPress={() => {
-              setExportOpen(false);
-              router.push('/reports');
-            }}
-          />
+          <Button title="Laporan lengkap (PDF/cetak)" variant="ghost" onPress={() => leaveThen(() => setExportOpen(false), () => router.push('/reports'))} />
         </View>
       </Sheet>
     </Screen>
   );
 }
 
-function SummaryCard({ icon: Icon, color, label, value, hint, onPress }: { icon: typeof Hash; color: string; label: string; value: string; hint?: string; onPress?: () => void }) {
-  return (
-    <Card style={styles.sumCard} onPress={onPress} accessibilityLabel={`${label}: ${value}${hint ? `, ${hint}` : ''}`}>
-      <View style={[styles.sumIcon, { backgroundColor: color + '1F' }]}>
-        <Icon size={16} color={color} />
-      </View>
-      <Text variant="tiny" color="textMuted" numberOfLines={1}>
-        {label}
-      </Text>
-      <Text weight="800" numberOfLines={1} fitChars={14} style={{ color }}>
-        {value}
-      </Text>
-      {hint ? (
-        <Text variant="tiny" color="textFaint" numberOfLines={2}>
-          {hint}
-        </Text>
-      ) : null}
-    </Card>
-  );
-}
-
+/** Titik penuh = sudah terjadi, lingkaran = jadwal. */
 function Legend() {
   const { colors } = useTheme();
-  const items: [string, string][] = [
+  const items: [label: string, color: string, planned?: boolean][] = [
     ['Pemasukan', colors.income],
     ['Pengeluaran', colors.expense],
     ['Transfer', colors.transfer],
-    ['Tagihan & cicilan', colors.warning],
-    ['Tabungan', colors.saving],
+    ['Tagihan', colors.warning, true],
+    ['Tabungan', colors.saving, true],
   ];
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }} accessibilityLabel="Keterangan warna">
-      {items.map(([l, c]) => (
+    <View style={styles.legend} accessibilityLabel="Keterangan warna">
+      {items.map(([l, c, planned]) => (
         <View key={l} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c }} />
-          <Text variant="tiny" color="textMuted">
+          <View style={[styles.legendDot, planned ? { borderWidth: 1.5, borderColor: c } : { backgroundColor: c }]} />
+          <Text variant="tiny" weight="400" color="textMuted">
             {l}
           </Text>
         </View>
@@ -390,10 +383,8 @@ function Legend() {
 }
 
 const styles = StyleSheet.create({
-  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' },
-  nav: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
-  period: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: spacing.sm, paddingVertical: spacing.sm, borderRadius: radius.md, minWidth: 0 },
-  summary: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  sumCard: { flexGrow: 1, flexBasis: 150, minWidth: 140, gap: 4 },
-  sumIcon: { width: 32, height: 32, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
+  calendar: { gap: spacing.md, paddingVertical: spacing.md },
+  period: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: spacing.lg, rowGap: spacing.xs },
+  legendDot: { width: 8, height: 8, borderRadius: 4 },
 });

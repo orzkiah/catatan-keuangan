@@ -33,7 +33,7 @@ export default function ForgotPassword() {
 
   if (sent) {
     return (
-      <AuthShell title="Cek Email Anda" subtitle={`Jika ${email.trim()} terdaftar, kami telah mengirim tautan dan kode untuk mengatur ulang password. Berlaku 60 menit.`} back>
+      <AuthShell title="Cek email Anda" subtitle={`Jika ${email.trim()} terdaftar, kami telah mengirim tautan dan kode untuk membuat password baru. Berlaku 60 menit.`} back>
         <View style={{ alignItems: 'center', marginBottom: spacing.xxl }}>
           <IllustrationSuccess variant="mail" size={180} />
         </View>
@@ -44,7 +44,7 @@ export default function ForgotPassword() {
   }
 
   return (
-    <AuthShell title="Lupa Password?" subtitle="Masukkan email akun Anda. Kami akan mengirim tautan untuk membuat password baru." back>
+    <AuthShell title="Lupa password?" subtitle="Masukkan email akun Anda. Kami kirim tautan untuk membuat password baru." back>
       <TextField
         label="Email"
         icon={Mail}

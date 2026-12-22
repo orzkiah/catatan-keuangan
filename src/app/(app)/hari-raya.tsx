@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { addDays, addMonths, todayJakarta } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
-import { Button, Card, DateField, MoneyField, Screen, Segmented, Select, Sheet, Text, TextField, useToast } from '@/components';
+import { Button, Card, DateField, Divider, IconTile, MoneyField, Screen, Segmented, Select, Sheet, Text, TextField, useToast } from '@/components';
 import { accountOptions, refreshFinance, useAccounts, useCategories, useRecurring } from '@/features/data';
 import { shortDate } from '@/features/savings/GoalCard';
 import { GoalForm } from '@/features/savings/forms';
@@ -53,12 +53,12 @@ export default function HariRaya() {
   return (
     <Screen title="Arisan, THR & zakat" back bottomInset={false} refreshing={rec.refreshing} onRefresh={rec.refetch}>
       <View style={{ gap: spacing.lg }}>
-        <Section icon={Users} title="Arisan" action={<Button title="Arisan" icon={Plus} size="sm" variant="secondary" onPress={() => setArisanOpen(true)} />}>
+        <Section icon={Users} title="Arisan" action={<Button title="Tambah" icon={Plus} size="sm" variant="secondary" onPress={() => setArisanOpen(true)} />}>
           {arisan.length ? (
             arisan.map((r) => <ArisanCard key={r.id} r={r} incomeCats={incomeCats.data?.items} />)
           ) : (
             <Text variant="caption" color="textMuted">
-              Catat arisan yang Anda ikuti: setoran tiap putaran diingatkan seperti tagihan, dan Anda tahu kapan giliran menerima.
+              Setoran diingatkan seperti tagihan, dan giliran Anda menerima terlihat di sini.
             </Text>
           )}
         </Section>
@@ -66,7 +66,9 @@ export default function HariRaya() {
         <ZakatCard cats={expenseCats.data?.items} income={rec.data?.summary.monthlyIncome ?? 0} wealth={accounts.data?.totalBalance ?? 0} />
 
         <Section icon={Gift} title="Rencana THR">
-          <MoneyField label="THR yang diterima" value={thr} onChange={setThr} />
+          <View style={styles.fields}>
+            <MoneyField label="THR yang diterima" value={thr} onChange={setThr} />
+          </View>
           {thr ? (
             <View style={{ gap: spacing.sm }}>
               {THR_SPLIT.map((s) => (
@@ -75,8 +77,8 @@ export default function HariRaya() {
                   <Text weight="600">{formatRupiah(Math.round((thr * s.pct) / 100))}</Text>
                 </View>
               ))}
-              <Text variant="tiny" color="textMuted">
-                Pembagian ini hanya saran. Sesuaikan dengan kebutuhan Anda.
+              <Text variant="caption" color="textMuted">
+                Hanya saran, sesuaikan dengan kebutuhan Anda.
               </Text>
             </View>
           ) : null}
@@ -84,9 +86,9 @@ export default function HariRaya() {
 
         <Section icon={Moon} title="Dana mudik & Lebaran">
           <Text variant="caption" color="textMuted">
-            Sisihkan sedikit tiap bulan agar ongkos mudik, oleh-oleh, dan angpao tidak menguras gaji bulan Lebaran.
+            Sisihkan sedikit tiap bulan agar gaji bulan Lebaran tidak terkuras.
           </Text>
-          <Button title="Buat target tabungan Lebaran" variant="secondary" onPress={() => setGoalOpen(true)} />
+          <Button title="Buat target tabungan" variant="secondary" onPress={() => setGoalOpen(true)} />
         </Section>
       </View>
 
@@ -101,9 +103,7 @@ function Section({ icon: Icon, title, action, children }: { icon: typeof Plus; t
   return (
     <Card style={{ gap: spacing.md }}>
       <View style={styles.head}>
-        <View style={[styles.icon, { backgroundColor: colors.primarySoft }]}>
-          <Icon size={18} color={colors.primary} />
-        </View>
+        <IconTile icon={Icon} color={colors.primaryText} />
         <Text weight="600" style={{ flex: 1 }}>
           {title}
         </Text>
@@ -281,19 +281,26 @@ function ZakatCard({ cats, income: defaultIncome, wealth: defaultWealth }: { cat
 
   return (
     <Section icon={HandCoins} title="Kalkulator zakat">
-      <MoneyField
-        label="Harga emas per gram"
-        value={gold}
-        onChange={(v) => {
-          setGold(v);
-          if (v) void writeJSON(PRICE_FILE, v);
-        }}
-        hint={gold ? `Nisab ${NISAB_GRAM} gram = ${formatRupiah(nisab)} per tahun` : 'Lihat harga emas hari ini, lalu isi di sini'}
-      />
+      <View style={styles.fields}>
+        <MoneyField
+          label="Harga emas per gram"
+          value={gold}
+          onChange={(v) => {
+            setGold(v);
+            if (v) void writeJSON(PRICE_FILE, v);
+          }}
+          hint={gold ? `Nisab ${NISAB_GRAM} gram = ${formatRupiah(nisab)} per tahun` : 'Isi harga emas hari ini'}
+        />
+        {gold ? (
+          <>
+            <MoneyField label="Penghasilan bulan ini" value={inc || null} onChange={setIncome} hint={defaultIncome && income === null ? 'Diisi dari jadwal gaji & pemasukan rutin' : undefined} />
+            <MoneyField label="Total harta (saldo & tabungan)" value={wl || null} onChange={setWealth} hint={wealth === null ? 'Diisi dari total saldo semua akun' : undefined} />
+          </>
+        ) : null}
+      </View>
       {gold ? (
         <>
-          <MoneyField label="Penghasilan bulan ini" value={inc || null} onChange={setIncome} hint={defaultIncome && income === null ? 'Diisi dari jadwal gaji & pemasukan rutin' : undefined} />
-          <MoneyField label="Total harta (saldo & tabungan)" value={wl || null} onChange={setWealth} hint={income === null && wealth === null ? 'Diisi dari total saldo semua akun' : undefined} />
+          <Divider />
           {row('Zakat penghasilan', zIncome, zIncome ? '2,5% dari penghasilan bulan ini' : `Belum wajib: di bawah ${formatRupiah(Math.round(nisab / 12))} per bulan`, 'Zakat penghasilan')}
           {row('Zakat harta (maal)', zWealth, zWealth ? '2,5% bila harta ini sudah tersimpan 1 tahun' : `Belum wajib: di bawah nisab ${formatRupiah(nisab)}`, 'Zakat maal')}
         </>
@@ -304,7 +311,8 @@ function ZakatCard({ cats, income: defaultIncome, wealth: defaultWealth }: { cat
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  icon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  // Kolom isian membawa jarak bawah sendiri; ditarik supaya kartu tidak berongga di bawah.
+  fields: { marginBottom: -spacing.lg },
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
   item: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, gap: spacing.xs },
 });

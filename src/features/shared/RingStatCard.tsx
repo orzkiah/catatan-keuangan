@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Card, Text } from '@/components';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius, spacing } from '@/theme/tokens';
+import { spacing } from '@/theme/tokens';
 
 const SIZE = 104;
 const STROKE = 10;
@@ -57,7 +57,7 @@ export function RingStatCard({
         </View>
         <View style={styles.ring} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(pct) }} accessibilityLabel={ringLabel}>
           <Svg width={SIZE} height={SIZE} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
-            <Circle cx={SIZE / 2} cy={SIZE / 2} r={r} stroke={colors.surfaceAlt} strokeWidth={STROKE} fill="none" />
+            <Circle cx={SIZE / 2} cy={SIZE / 2} r={r} stroke={colors.border} strokeWidth={STROKE} fill="none" />
             {fill > 0 ? (
               <Circle cx={SIZE / 2} cy={SIZE / 2} r={r} stroke={ringColor} strokeWidth={STROKE} fill="none" strokeLinecap="round" strokeDasharray={`${fill * c} ${c}`} />
             ) : null}
@@ -86,8 +86,8 @@ export function RingStatCard({
 }
 
 const styles = StyleSheet.create({
-  card: { gap: spacing.lg, borderRadius: radius.xl, padding: spacing.xl },
+  card: { gap: spacing.lg },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   ring: { width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' },
-  foot: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.lg },
+  foot: { borderTopWidth: 1, paddingTop: spacing.lg },
 });

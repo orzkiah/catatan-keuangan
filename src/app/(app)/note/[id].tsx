@@ -1,6 +1,6 @@
 // Tulis / ubah catatan keuangan. Lampiran bisa ditambahkan setelah catatan tersimpan.
 import { router, useLocalSearchParams } from 'expo-router';
-import { Save, Tag as TagIcon, Trash2, X } from 'lucide-react-native';
+import { Tag as TagIcon, Trash2, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { todayJakarta } from '@shared/dates';
@@ -59,7 +59,7 @@ export default function NoteEditor() {
       const body = { title: title.trim(), content, kind, noteDate: noteDate ?? undefined, tags };
       const r = isNew ? await api<{ note: Note }>('/notes', { method: 'POST', body }) : await api<{ note: Note }>(`/notes/${id}`, { method: 'PUT', body });
       invalidate(['notes', 'tags']);
-      toast(isNew ? 'Catatan disimpan — kini Anda bisa menambah lampiran' : 'Catatan diperbarui', 'success');
+      toast(isNew ? 'Catatan disimpan. Lampiran sekarang bisa ditambahkan.' : 'Catatan diperbarui', 'success');
       if (isNew) router.replace({ pathname: '/note/[id]', params: { id: r.note.id } });
     } catch (e) {
       setErrors(fieldErrors(e));
@@ -90,6 +90,7 @@ export default function NoteEditor() {
       maxWidth={820}
       bottomInset={false}
       right={!isNew && !loadingNote && !loadError ? <IconButton icon={Trash2} variant="surface" color={colors.expense} accessibilityLabel="Hapus catatan" onPress={remove} testID="note-delete" /> : undefined}
+      footer={!loadingNote && !loadError ? <Button title="Simpan" loading={saving} onPress={save} testID="note-save" /> : undefined}
     >
       {loadingNote ? <Loading /> : null}
       {loadError ? <ErrorState message={loadError} onRetry={() => router.replace('/notes')} /> : null}
@@ -100,7 +101,7 @@ export default function NoteEditor() {
                 setTitle(t);
                 setErrors({});
               }} maxLength={120} placeholder="mis. Rencana belanja Desember" error={errors.title} testID="note-title" />
-            <View style={[{ gap: spacing.md }, isDesktop && { flexDirection: 'row' }]}>
+            <View style={isDesktop && { flexDirection: 'row', gap: spacing.md }}>
               <View style={{ flex: 1 }}>
                 <Select
                   label="Jenis catatan"
@@ -144,23 +145,22 @@ export default function NoteEditor() {
                     accessibilityRole="button"
                     accessibilityLabel={`Hapus tag ${t}`}
                     onPress={() => setTags(tags.filter((x) => x !== t))}
-                    hitSlop={10}
+                    hitSlop={4}
                     style={[styles.tag, { backgroundColor: colors.primarySoft }]}
                   >
-                    <Text variant="caption" color="primary" weight="600">
+                    <Text variant="label" color="primary">
                       #{t}
                     </Text>
-                    <X size={12} color={colors.primary} />
+                    <X size={14} color={colors.primaryText} />
                   </Pressable>
                 ))}
               </View>
             ) : null}
-            <Button title={isNew ? 'Simpan catatan' : 'Simpan perubahan'} icon={Save} loading={saving} onPress={save} testID="note-save" />
           </Card>
 
           {isNew ? (
             <Text variant="caption" color="textMuted" align="center">
-              Simpan catatan terlebih dahulu untuk menambahkan lampiran gambar atau dokumen.
+              Lampiran bisa ditambahkan setelah catatan disimpan.
             </Text>
           ) : (
             <Attachments noteId={id} onChange={() => invalidate(['notes'])} />
@@ -172,5 +172,5 @@ export default function NoteEditor() {
 }
 
 const styles = StyleSheet.create({
-  tag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: radius.pill },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.md, minHeight: 40, borderRadius: radius.pill },
 });

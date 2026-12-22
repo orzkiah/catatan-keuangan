@@ -6,11 +6,12 @@ import {
   addMonths,
   diffDays,
   eachDay,
-  endOfMonth,
   formatDMY,
+  formatShort,
   MONTHS_SHORT_ID,
   startOfMonth,
 } from '../../../../shared/dates.ts';
+import { monthSlices, previousRange } from '../../../../shared/periods.ts';
 import type { Prisma } from '../../../generated/prisma/client.ts';
 import { prisma } from '../../db.ts';
 import { badRequest } from '../../lib/errors.ts';
@@ -25,16 +26,16 @@ export const REPORT_TYPES = ['income', 'expense', 'cashflow', 'balance', 'catego
 export type ReportType = (typeof REPORT_TYPES)[number];
 
 export const REPORT_TITLE: Record<ReportType, string> = {
-  income: 'Laporan Pemasukan',
-  expense: 'Laporan Pengeluaran',
-  cashflow: 'Laporan Arus Kas',
-  balance: 'Laporan Saldo',
-  category: 'Laporan per Kategori',
-  budget: 'Laporan Anggaran',
-  savings: 'Laporan Tabungan',
-  debts: 'Laporan Utang & Piutang',
-  account: 'Laporan per Akun',
-  summary: 'Laporan Bulanan & Tahunan',
+  income: 'Laporan pemasukan',
+  expense: 'Laporan pengeluaran',
+  cashflow: 'Laporan arus kas',
+  balance: 'Laporan saldo',
+  category: 'Laporan per kategori',
+  budget: 'Laporan anggaran',
+  savings: 'Laporan tabungan',
+  debts: 'Laporan utang & piutang',
+  account: 'Laporan per akun',
+  summary: 'Laporan bulanan & tahunan',
 };
 
 export type Filters = { from: string; to: string; categoryId?: string[]; accountId?: string };
@@ -65,30 +66,16 @@ const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) 
 export const changePct = (now: number, before: number) => (before ? Math.round(((now - before) / Math.abs(before)) * 1000) / 10 : null);
 const label = (from: string, to: string) => (from === to ? formatDMY(from) : `${formatDMY(from)} – ${formatDMY(to)}`);
 
-/** Periode pembanding: bulan penuh → jumlah bulan yang sama sebelumnya; selain itu rentang sepanjang periode tepat sebelumnya. */
-export function previousRange(from: string, to: string) {
-  if (from === startOfMonth(from) && to === endOfMonth(to)) {
-    const months = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7)) + 1;
-    const pFrom = addMonths(from, -months);
-    return { from: pFrom, to: endOfMonth(addMonths(pFrom, months - 1)) };
-  }
-  const len = diffDays(from, to) + 1;
-  const pTo = addDays(from, -1);
-  return { from: addDays(pTo, -(len - 1)), to: pTo };
-}
+/** Nama potongan bulanan di grafik: nama bulan, atau tanggal mulainya ("5 Okt") bila mengikuti tanggal gajian. */
+const sliceLabel = (start: string, year = '') => (start.endsWith('-01') ? `${MONTHS_SHORT_ID[Number(start.slice(5, 7)) - 1]}${year}` : formatShort(start));
 
 /** Kelompok waktu: harian bila ≤ 62 hari, selain itu bulanan. */
 function buckets(from: string, to: string) {
   if (diffDays(from, to) <= 61) {
     return eachDay(from, to).map((d) => ({ key: d, label: `${Number(d.slice(8, 10))} ${MONTHS_SHORT_ID[Number(d.slice(5, 7)) - 1]}`, from: d, to: d }));
   }
-  const out: { key: string; label: string; from: string; to: string }[] = [];
-  for (let m = startOfMonth(from); m <= to; m = addMonths(m, 1)) {
-    out.push({ key: m.slice(0, 7), label: `${MONTHS_SHORT_ID[Number(m.slice(5, 7)) - 1]} ${m.slice(2, 4)}`, from: m < from ? from : m, to: endOfMonth(m) > to ? to : endOfMonth(m) });
-  }
-  return out;
+  return monthSlices(from, to).map((m) => ({ key: m.start.slice(0, 7), label: sliceLabel(m.start, ` ${m.start.slice(2, 4)}`), from: m.from, to: m.to }));
 }
-const bucketKey = (date: string, daily: boolean) => (daily ? date : date.slice(0, 7));
 
 type Tx = Prisma.TransactionGetPayload<{ include: typeof txInclude }>;
 
@@ -108,15 +95,14 @@ const sum = (txs: Tx[], type?: string) => txs.filter((t) => !type || t.type === 
 const detail = (txs: Tx[]) => ({ transactions: txs.slice(0, DETAIL_LIMIT).map(serializeTx), transactionsTruncated: txs.length > DETAIL_LIMIT });
 
 function seriesBy(txs: Tx[], f: Filters, types: string[]) {
-  const bs = buckets(f.from, f.to);
-  const daily = bs[0]?.key.length === 10;
-  const map = new Map(bs.map((b) => [b.key, types.map(() => 0)]));
+  const bs = buckets(f.from, f.to).map((b) => ({ ...b, values: types.map(() => 0) }));
   for (const t of txs) {
     const i = types.indexOf(t.type);
-    const v = map.get(bucketKey(isoDate(t.date), daily));
-    if (i >= 0 && v) v[i]! += Number(t.amount);
+    const date = isoDate(t.date);
+    const b = bs.find((x) => x.from <= date && date <= x.to);
+    if (i >= 0 && b) b.values[i]! += Number(t.amount);
   }
-  return bs.map((b) => ({ label: b.label, key: b.key, from: b.from, to: b.to, values: map.get(b.key)! }));
+  return bs;
 }
 
 function byCategory(txs: Tx[]) {
@@ -144,9 +130,9 @@ async function flowReport(userId: string, f: Filters, kind: 'INCOME' | 'EXPENSE'
   return {
     previousPeriod: { ...prev, label: label(prev.from, prev.to) },
     summary: [
-      { key: 'total', label: `Total ${word}`, value: total, format: 'money', previous: before, changePct: changePct(total, before) },
+      { key: kind === 'INCOME' ? 'income' : 'expense', label: `Total ${word}`, value: total, format: 'money', previous: before, changePct: changePct(total, before) },
       { key: 'count', label: 'Jumlah transaksi', value: txs.length, format: 'number' },
-      { key: 'avg', label: series.length > 31 || series[0]?.key.length === 7 ? 'Rata-rata per bulan' : 'Rata-rata per hari', value: series.length ? Math.round(total / series.length) : 0, format: 'money' },
+      { key: 'avg', label: series[0]?.key.length === 7 ? 'Rata-rata per bulan' : 'Rata-rata per hari', value: series.length ? Math.round(total / series.length) : 0, format: 'money' },
       { key: 'largest', label: `${kind === 'INCOME' ? 'Pemasukan' : 'Pengeluaran'} terbesar`, value: largest ? Number(largest.amount) : null, format: 'money', hint: largest ? `${largest.name} · ${formatDMY(isoDate(largest.date))}` : undefined },
     ],
     chart: { kind: 'bars', series: [{ key: kind, label: kind === 'INCOME' ? 'Pemasukan' : 'Pengeluaran', color: kind === 'INCOME' ? COLORS.income : COLORS.expense }], points: series.map((s) => ({ label: s.label, values: s.values })) },
@@ -562,17 +548,15 @@ async function summaryReport(userId: string, f: Filters): Promise<Partial<Report
   const transfers = sum(txs, 'TRANSFER');
   const pTransfers = sum(prevTxs, 'TRANSFER');
 
-  // Rincian per bulan (berguna untuk laporan tahunan)
-  const months: { key: string; label: string; from: string; to: string }[] = [];
-  for (let m = startOfMonth(f.from); m <= f.to && months.length < 36; m = addMonths(m, 1)) {
-    months.push({ key: m.slice(0, 7), label: `${MONTHS_SHORT_ID[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`, from: m, to: endOfMonth(m) });
-  }
+  // Rincian per bulan / periode gajian (berguna untuk laporan tahunan)
+  const months = monthSlices(f.from, f.to);
   const monthRows = months.map((m) => {
-    const mt = txs.filter((t) => isoDate(t.date).startsWith(m.key));
-    const ms = savingsEntries.filter((e) => isoDate(e.date).startsWith(m.key));
+    const inside = (x: { date: Date }) => m.from <= isoDate(x.date) && isoDate(x.date) <= m.to;
+    const mt = txs.filter(inside);
     const i = sum(mt, 'INCOME');
     const e = sum(mt, 'EXPENSE');
-    return { month: m.label, income: i, expense: e, net: i - e, savings: savedOf(ms), transfer: sum(mt, 'TRANSFER') };
+    const month = m.start.endsWith('-01') ? sliceLabel(m.start, ` ${m.start.slice(0, 4)}`) : `${formatShort(m.from)} – ${formatShort(m.to)}`;
+    return { month, income: i, expense: e, net: i - e, savings: savedOf(savingsEntries.filter(inside)), transfer: sum(mt, 'TRANSFER') };
   });
 
   return {
@@ -580,7 +564,7 @@ async function summaryReport(userId: string, f: Filters): Promise<Partial<Report
     summary: [
       { key: 'income', label: 'Total pemasukan', value: inc, format: 'money', previous: pInc, changePct: changePct(inc, pInc) },
       { key: 'expense', label: 'Total pengeluaran', value: exp, format: 'money', previous: pExp, changePct: changePct(exp, pExp) },
-      { key: 'savings', label: 'Total tabungan (setor − tarik)', value: saved, format: 'money', previous: pSaved, changePct: changePct(saved, pSaved) },
+      { key: 'savings', label: 'Total tabungan', value: saved, format: 'money', hint: 'Setoran dikurangi penarikan', previous: pSaved, changePct: changePct(saved, pSaved) },
       { key: 'transfer', label: 'Total transfer', value: transfers, format: 'money', previous: pTransfers, changePct: changePct(transfers, pTransfers) },
       { key: 'closing', label: 'Saldo akhir', value: closing, format: 'money', hint: `Per ${formatDMY(f.to)}` },
       { key: 'topCategory', label: 'Kategori pengeluaran terbesar', value: topCat?.total ?? null, format: 'money', hint: topCat ? `${topCat.name} · ${pct(topCat.total, exp).toLocaleString('id-ID')}%` : 'Belum ada pengeluaran' },
@@ -595,7 +579,7 @@ async function summaryReport(userId: string, f: Filters): Promise<Partial<Report
               { key: 'income', label: 'Pemasukan', color: COLORS.income },
               { key: 'expense', label: 'Pengeluaran', color: COLORS.expense },
             ],
-            points: monthRows.map((r) => ({ label: r.month.slice(0, 3), values: [r.income, r.expense] })),
+            points: monthRows.map((r, i) => ({ label: sliceLabel(months[i]!.start), values: [r.income, r.expense] })),
           }
         : {
             kind: 'bars',

@@ -26,16 +26,18 @@ export function GoalCard({ g, style }: { g: SavingsGoal; style?: object }) {
           <ic.Icon size={20} color={g.color} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text weight="700" numberOfLines={1}>
-            {g.name}
-          </Text>
-          <Text variant="caption" color="textMuted" numberOfLines={1}>
-            {formatRupiah(g.collected)} / {formatRupiah(g.targetAmount)}
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <Text weight="600" numberOfLines={1} style={{ flex: 1 }}>
+              {g.name}
+            </Text>
+            <Text weight="600" color={g.status === 'ACHIEVED' ? 'income' : 'text'}>
+              {g.percentage.toLocaleString('id-ID')}%
+            </Text>
+          </View>
+          <Text variant="caption" color="textMuted" numberOfLines={1} fitChars={36}>
+            {`${formatRupiah(g.collected)} dari ${formatRupiah(g.targetAmount)}`}
           </Text>
         </View>
-        <Text weight="800" style={{ color: g.status === 'ACHIEVED' ? colors.income : g.color }}>
-          {g.percentage.toLocaleString('id-ID')}%
-        </Text>
       </View>
       <ProgressBar value={g.percentage} color={g.status === 'ACHIEVED' ? colors.income : g.color} accessibilityLabel={`Progres ${g.name}`} />
       <Text variant="tiny" color={behind ? 'expense' : 'textFaint'} numberOfLines={2}>
@@ -45,17 +47,17 @@ export function GoalCard({ g, style }: { g: SavingsGoal; style?: object }) {
   );
 }
 
-export function goalHint(g: SavingsGoal): string {
+/** Satu kalimat terpenting tentang target; rinciannya ada di halaman detail. */
+function goalHint(g: SavingsGoal): string {
   if (g.status === 'ACHIEVED') return 'Target tercapai';
   if (g.status === 'ARCHIVED') return 'Diarsipkan';
-  const parts: string[] = [];
-  if (g.deadline) parts.push(g.daysLeft !== null && g.daysLeft < 0 ? `Tenggat ${shortDate(g.deadline)} terlewat` : `Tenggat ${shortDate(g.deadline)}`);
-  if (g.estimatedDate) parts.push(`perkiraan tercapai ${shortDate(g.estimatedDate)}`);
-  else parts.push('belum ada setoran 3 bulan terakhir');
-  if (g.onTrack === false && g.requiredPerMonth) parts.push(`perlu ${formatRupiah(g.requiredPerMonth)}/bulan`);
-  return parts.join(' · ');
+  if (g.deadline && g.daysLeft !== null && g.daysLeft < 0) return `Tenggat ${shortDate(g.deadline)} terlewat`;
+  if (g.deadline && g.onTrack === false && g.requiredPerMonth) return `Perlu ${formatRupiah(g.requiredPerMonth)}/bulan agar selesai ${shortDate(g.deadline)}`;
+  if (g.estimatedDate) return `Perkiraan tercapai ${shortDate(g.estimatedDate)}`;
+  if (g.deadline) return `Tenggat ${shortDate(g.deadline)}`;
+  return 'Belum ada setoran 3 bulan terakhir';
 }
 
 const styles = StyleSheet.create({
-  icon: { width: 42, height: 42, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
 });

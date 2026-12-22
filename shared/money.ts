@@ -84,6 +84,25 @@ export function formatThousands(value: number | null | undefined): string {
 /** Batas aman nominal satu transaksi: 1 triliun rupiah. */
 export const MAX_AMOUNT = 1_000_000_000_000;
 
+/** Persentase bulat tiap bagian yang selalu berjumlah 100: sisa pembulatan diberikan ke pecahan terbesar. */
+/** Naik/turun itu baik atau buruk? `key` = kunci atau nama pos laporan. Pengeluaran naik = buruk; transfer bukan keduanya. */
+export function changeTone(key: string, pct: number): 'income' | 'expense' | 'neutral' {
+  if (pct === 0 || /transfer/i.test(key)) return 'neutral';
+  const badWhenUp = /expense|pengeluaran|topCategory|payable|spent|percentage/i.test(key);
+  return (badWhenUp ? pct < 0 : pct > 0) ? 'income' : 'expense';
+}
+
+export function percentParts(values: number[]): number[] {
+  const total = values.reduce((s, v) => s + v, 0);
+  if (!total) return values.map(() => 0);
+  const exact = values.map((v) => (v / total) * 100);
+  const out = exact.map(Math.floor);
+  const left = 100 - out.reduce((s, v) => s + v, 0);
+  const byFraction = exact.map((_, i) => i).sort((a, b) => (exact[b]! % 1) - (exact[a]! % 1));
+  for (const i of byFraction.slice(0, left)) out[i]!++;
+  return out;
+}
+
 /** Persentase bulat yang aman terhadap pembagian dengan nol. */
 export function percent(part: number, whole: number): number {
   if (!whole) return 0;

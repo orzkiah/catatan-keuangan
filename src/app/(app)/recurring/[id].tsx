@@ -5,15 +5,16 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { formatDMY, formatWithDay, todayJakarta } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
-import { Badge, Button, Card, EmptyState, ErrorState, IconButton, Loading, Screen, SectionHeader, Text, useConfirm, useToast } from '@/components';
+import { Badge, Button, Card, EmptyState, ErrorState, IconButton, InfoList, Loading, Screen, SectionHeader, Text, useConfirm, useToast } from '@/components';
 import { refreshFinance } from '@/features/data';
 import { frequencyText, RecurringForm } from '@/features/recurring/RecurringForm';
+import { shortDate } from '@/features/savings/GoalCard';
 import { TxRow } from '@/features/transactions/TxRow';
 import { errorMessage, useApi } from '@/lib/auth';
 import { useQuery } from '@/lib/query';
 import { RECURRING_KIND_LABEL, type Recurring, type Transaction } from '@/lib/types';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
-import { radius, spacing } from '@/theme/tokens';
+import { spacing } from '@/theme/tokens';
 
 export default function RecurringDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -95,42 +96,35 @@ export default function RecurringDetail() {
       {error && !data ? <ErrorState message={error.message} onRetry={refetch} /> : null}
       {r && data ? (
         <View style={{ gap: spacing.lg }}>
-          <Card style={{ gap: spacing.md }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' }}>
-              <View style={{ gap: 2 }}>
-                <Text variant="caption" color="textMuted">
-                  {RECURRING_KIND_LABEL[r.kind]} · {frequencyText(r)}
-                </Text>
-                <Text variant="title" style={{ color }}>
-                  {formatRupiah(r.amount)}
-                </Text>
-              </View>
-              <Badge label={!r.isActive ? 'Nonaktif' : r.mode === 'AUTO' ? 'Dicatat otomatis' : 'Tagihan (tandai bayar)'} tone={r.isActive ? 'primary' : 'neutral'} />
-            </View>
-            <View style={[styles.grid, isDesktop && { flexDirection: 'row' }]}>
-              <Info label="Akun" value={r.type === 'TRANSFER' ? `${r.account.name} → ${r.toAccount?.name ?? ''}` : r.account.name} />
-              <Info label="Kategori" value={r.category ? [r.category.name, r.subcategory?.name].filter(Boolean).join(' › ') : 'Transfer'} />
-              <Info label="Periode" value={`${formatDMY(r.startDate)} – ${r.endDate ? formatDMY(r.endDate) : 'tanpa akhir'}`} />
-              <Info label="Berikutnya" value={r.isActive && r.nextDate ? formatDMY(r.nextDate) : '–'} />
-            </View>
-            {r.note ? (
-              <Text variant="caption" color="textMuted">
-                {r.note}
+          <Card style={{ gap: spacing.xs }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
+              <Text variant="caption" color="textMuted" numberOfLines={1} style={{ flexShrink: 1 }}>
+                {RECURRING_KIND_LABEL[r.kind]} · {frequencyText(r)}
               </Text>
-            ) : null}
-            <Button
-              title="Lihat di kalender"
-              icon={CalendarClock}
-              variant="ghost"
-              size="sm"
-              style={{ alignSelf: 'flex-start' }}
-              onPress={() => router.push({ pathname: '/calendar', params: { date: r.nextDate ?? today } })}
-            />
+              <Badge label={!r.isActive ? 'Nonaktif' : r.mode === 'AUTO' ? 'Dicatat otomatis' : 'Bayar manual'} tone={r.isActive ? 'primary' : 'neutral'} />
+            </View>
+            <Text variant="title" style={{ color }}>
+              {formatRupiah(r.amount)}
+            </Text>
           </Card>
+
+          <InfoList
+            items={[
+              { label: 'Berikutnya', value: r.isActive && r.nextDate ? shortDate(r.nextDate) : '–' },
+              { label: r.type === 'TRANSFER' ? 'Dari akun' : 'Akun', value: r.account.name },
+              r.toAccount && { label: 'Ke akun', value: r.toAccount.name },
+              r.category && { label: 'Kategori', value: r.category.name, sub: r.subcategory?.name },
+              { label: 'Mulai', value: shortDate(r.startDate) },
+              { label: 'Berakhir', value: r.endDate ? shortDate(r.endDate) : 'Tanpa akhir' },
+              r.note && { label: 'Catatan', value: r.note },
+            ]}
+          />
+
+          <Button title="Lihat di kalender" icon={CalendarClock} variant="outline" onPress={() => router.push({ pathname: '/calendar', params: { date: r.nextDate ?? today } })} />
 
           {r.mode === 'REMINDER' && r.isActive ? (
             <View>
-              <SectionHeader title="Belum dibayar" />
+              <SectionHeader tight title="Belum dibayar" />
               {r.unpaidDates.length ? (
                 <Card padded={false} style={{ padding: spacing.xs }}>
                   {r.unpaidDates.map((d) => (
@@ -147,14 +141,14 @@ export default function RecurringDetail() {
                 </Card>
               ) : (
                 <Card>
-                  <Text color="textMuted">Tidak ada tagihan yang tertunggak. {r.nextDate ? `Jadwal berikutnya ${formatDMY(r.nextDate)}.` : ''}</Text>
+                  <Text color="textMuted">Tidak ada tagihan yang tertunggak.</Text>
                 </Card>
               )}
             </View>
           ) : null}
 
           <View>
-            <SectionHeader title={`Riwayat (${r.paidCount})`} />
+            <SectionHeader tight title={`Riwayat (${r.paidCount})`} />
             {data.history.length ? (
               <Card padded={false} style={{ padding: spacing.xs }}>
                 {data.history.map((t) => (
@@ -175,7 +169,7 @@ export default function RecurringDetail() {
             )}
           </View>
 
-          <Button title="Hapus jadwal" icon={Trash2} variant="danger" onPress={remove} style={{ alignSelf: isDesktop ? 'flex-start' : 'stretch' }} />
+          <Button title="Hapus jadwal" icon={Trash2} variant="dangerSoft" onPress={remove} style={{ alignSelf: isDesktop ? 'flex-start' : 'stretch' }} />
         </View>
       ) : null}
       <RecurringForm visible={editOpen} onClose={() => setEditOpen(false)} item={r} />
@@ -183,22 +177,6 @@ export default function RecurringDetail() {
   );
 }
 
-function Info({ label, value }: { label: string; value: string }) {
-  const { colors } = useTheme();
-  return (
-    <View style={[styles.info, { backgroundColor: colors.surfaceAlt }]}>
-      <Text variant="tiny" color="textMuted">
-        {label}
-      </Text>
-      <Text weight="700" numberOfLines={2}>
-        {value}
-      </Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  grid: { gap: spacing.sm, flexWrap: 'wrap' },
-  info: { flexGrow: 1, flexBasis: 160, padding: spacing.md, borderRadius: radius.md, gap: 2 },
   unpaid: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md },
 });

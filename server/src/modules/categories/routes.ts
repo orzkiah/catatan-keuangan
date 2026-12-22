@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { endOfMonth, isValidISODate, startOfMonth, todayJakarta } from '../../../../shared/dates.ts';
+import { isValidISODate, todayJakarta } from '../../../../shared/dates.ts';
+import { cycleEnd, cycleStart } from '../../../../shared/periods.ts';
 import { prisma } from '../../db.ts';
 import { badRequest, conflict, notFound } from '../../lib/errors.ts';
 import { toDbDate } from '../../lib/serialize.ts';
@@ -31,14 +32,15 @@ async function getOwnedSubcategory(userId: string, id: string) {
 }
 
 export async function categoryRoutes(app: FastifyInstance) {
-  /** Daftar kategori + subkategori + total & persentase pemakaian dalam periode (default bulan ini). */
+  /** Daftar kategori + subkategori + total & persentase pemakaian dalam periode (default bulan ini, mulai tanggal gajian). */
   app.get('/categories', async (req) => {
     const q = z
       .object({ type: z.enum(['INCOME', 'EXPENSE']).optional(), from: isoDateSchema.optional(), to: isoDateSchema.optional() })
       .parse(req.query);
     const today = todayJakarta();
-    const from = q.from ?? startOfMonth(today);
-    const to = q.to ?? endOfMonth(today);
+    const { paydayDay } = await prisma.user.findUniqueOrThrow({ where: { id: req.userId }, select: { paydayDay: true } });
+    const from = q.from ?? cycleStart(today, paydayDay);
+    const to = q.to ?? cycleEnd(today, paydayDay);
     const categories = await prisma.category.findMany({
       where: { userId: req.userId, ...(q.type ? { type: q.type } : {}) },
       include: { subcategories: { orderBy: { name: 'asc' } } },

@@ -50,7 +50,7 @@ export function PinPad({
       </Text>
       <View style={styles.dots} accessible accessibilityLabel={`${pin.length} dari ${PIN_LENGTH} angka diisi`}>
         {Array.from({ length: PIN_LENGTH }, (_, i) => (
-          <View key={i} style={[styles.dot, { borderColor: error ? colors.expense : colors.primary }, i < pin.length && { backgroundColor: error ? colors.expense : colors.primary }]} />
+          <View key={i} style={[styles.dot, { borderColor: error ? colors.expense : colors.primaryText }, i < pin.length && { backgroundColor: error ? colors.expense : colors.primaryText }]} />
         ))}
       </View>
       <Text variant="caption" color="expense" align="center" style={{ minHeight: 18 }}>
@@ -61,7 +61,7 @@ export function PinPad({
           k === '' ? (
             onBio ? (
               <Pressable key="bio" onPress={onBio} accessibilityRole="button" accessibilityLabel="Buka dengan sidik jari atau wajah" style={styles.key}>
-                <Fingerprint size={28} color={colors.primary} />
+                <Fingerprint size={28} color={colors.primaryText} />
               </Pressable>
             ) : (
               <View key="blank" style={styles.key} />
@@ -160,7 +160,7 @@ export function AppLockGate() {
       <View style={[styles.lock, { backgroundColor: colors.background, paddingTop: insets.top + spacing.xxl, paddingBottom: insets.bottom + spacing.lg }]}>
         <View style={{ alignItems: 'center', gap: spacing.sm }}>
           <View style={[styles.badge, { backgroundColor: colors.primarySoft }]}>
-            <Lock size={26} color={colors.primary} />
+            <Lock size={26} color={colors.primaryText} />
           </View>
           <Text variant="caption" color="textMuted">
             {user?.name ? `Halo, ${user.name}` : 'Rupialog terkunci'}
@@ -171,7 +171,7 @@ export function AppLockGate() {
           // Dialog konfirmasi biasa tertutup layar kunci (Modal), jadi pilihan keluar ditampilkan langsung di sini.
           <View style={{ alignItems: 'center', gap: spacing.sm, maxWidth: 320 }}>
             <Text variant="caption" color="textMuted" align="center">
-              Keluar untuk menghapus PIN, lalu masuk lagi dengan email dan kata sandi.
+              Keluar untuk menghapus PIN, lalu masuk lagi dengan email dan password.
             </Text>
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
               <Button title="Batal" variant="secondary" size="sm" onPress={() => setForgotOpen(false)} />

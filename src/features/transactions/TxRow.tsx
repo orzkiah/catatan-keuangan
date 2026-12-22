@@ -34,12 +34,11 @@ export function formatTxAmount(t: Pick<Transaction, 'type' | 'amount' | 'adjustm
 export function TxRow({ t, showDate = true, onPress, boxed }: { t: Transaction; showDate?: boolean; onPress?: () => void; boxed?: boolean }) {
   const { colors } = useTheme();
   const v = useTxVisual(t);
-  const subtitle =
-    t.type === 'TRANSFER'
-      ? `${t.account.name} → ${t.toAccount?.name ?? ''}`
-      : [t.subcategory?.name ?? t.category?.name ?? (t.type === 'ADJUSTMENT' ? 'Penyesuaian saldo' : null), showDate ? formatShort(t.date) : t.time]
-          .filter(Boolean)
-          .join(' · ');
+  // 00:00 = dicatat otomatis oleh jadwal; jamnya tidak diketahui, jadi tidak ditampilkan.
+  const when = showDate ? formatShort(t.date) : t.time === '00:00' ? null : t.time;
+  // Waktu di depan: kalau barisnya sempit, yang terpotong nama kategorinya, bukan tanggalnya.
+  const what = t.type === 'TRANSFER' ? `${t.account.name} → ${t.toAccount?.name ?? ''}` : (t.subcategory?.name ?? t.category?.name ?? (t.type === 'ADJUSTMENT' ? 'Penyesuaian saldo' : null));
+  const subtitle = [when, what].filter(Boolean).join(' · ');
   return (
     <Pressable
       testID={`tx-${t.id}`}

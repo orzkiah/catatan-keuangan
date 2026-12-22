@@ -54,11 +54,11 @@ export default function SavingsScreen() {
             amount={formatRupiah(data.totalCollected)}
             sub={`dari total target ${formatRupiah(data.totalTarget)}`}
             pct={pct}
-            ringColor={colors.primary}
+            ringColor={colors.primaryText}
             ringLabel="Tercapai"
             footLabel="Sisa target"
             footValue={formatRupiah(Math.max(0, data.totalTarget - data.totalCollected))}
-            footRight={<Badge label={`${data.achievedCount} tercapai`} tone="income" icon={Trophy} />}
+            footRight={data.achievedCount ? <Badge label={`${data.achievedCount} tercapai`} tone="income" icon={Trophy} /> : undefined}
           />
 
           <GoalGroup title="Berjalan" goals={active} isDesktop={isDesktop} />
@@ -75,9 +75,9 @@ export default function SavingsScreen() {
 function GoalGroup({ title, goals, isDesktop }: { title: string; goals: SavingsGoal[]; isDesktop: boolean }) {
   if (goals.length === 0) return null;
   return (
-    <View style={{ gap: spacing.md }}>
-      <SectionHeader title={`${title} (${goals.length})`} />
-      <View style={[{ gap: spacing.md }, isDesktop && { flexDirection: 'row', flexWrap: 'wrap' }]}>
+    <View>
+      <SectionHeader tight title={`${title} (${goals.length})`} />
+      <View style={[{ gap: spacing.sm }, isDesktop && { flexDirection: 'row', flexWrap: 'wrap' }]}>
         {goals.map((g) => (
           <GoalCard key={g.id} g={g} style={isDesktop ? { flexBasis: '48%', flexGrow: 1 } : undefined} />
         ))}

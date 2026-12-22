@@ -78,7 +78,7 @@ export function GoalForm({ visible, onClose, goal, initial }: { visible: boolean
     <Sheet
       visible={visible}
       onClose={onClose}
-      title={goal ? 'Ubah Target' : 'Target Tabungan Baru'}
+      title={goal ? 'Ubah target' : 'Target tabungan baru'}
       footer={<Button title="Simpan" style={{ flex: 1 }} loading={saving} onPress={save} testID="goal-save" />}
     >
       <TextField label="Nama target" required value={name} onChangeText={setName} placeholder="mis. Dana darurat, Liburan" maxLength={80} error={errors.name} testID="goal-name" />
@@ -97,7 +97,7 @@ export function GoalForm({ visible, onClose, goal, initial }: { visible: boolean
         error={errors.savingsAccountId}
       />
       <Text variant="caption" color="textMuted" style={{ marginTop: -8, marginBottom: 16 }}>
-        Setoran dicatat sebagai transfer ke akun ini, jadi saldo akun dan target selalu sama. Transfer tidak dihitung sebagai pengeluaran.
+        Setoran dicatat sebagai transfer ke akun ini, bukan pengeluaran.
       </Text>
       <ColorPicker value={color} onChange={setColor} />
       <IconPicker value={icon} onChange={setIcon} icons={GOAL_ICONS} color={color} />
@@ -173,7 +173,7 @@ export function EntrySheet({
     <Sheet
       visible={visible}
       onClose={onClose}
-      title={deposit ? 'Setor ke Tabungan' : 'Tarik dari Tabungan'}
+      title={deposit ? 'Setor ke tabungan' : 'Tarik dari tabungan'}
       subtitle={`${goal.name} · terkumpul ${formatRupiah(goal.collected)}`}
       footer={<Button title={deposit ? 'Setor' : 'Tarik'} style={{ flex: 1 }} loading={saving} onPress={save} testID="entry-save" />}
     >
@@ -197,10 +197,7 @@ export function EntrySheet({
       <DateField label="Tanggal" required value={date} onChange={setDate} max={todayJakarta()} error={errors.date} />
       <TextField label="Catatan" value={note} onChangeText={setNote} placeholder="Opsional" maxLength={1000} />
       <Text variant="caption" color="textMuted">
-        {deposit
-          ? `Dicatat sebagai transfer ke ${goal.savingsAccount.name}.`
-          : `Dicatat sebagai transfer dari ${goal.savingsAccount.name}.`}{' '}
-        Tidak dihitung sebagai pemasukan atau pengeluaran.
+        Dicatat sebagai transfer {deposit ? 'ke' : 'dari'} {goal.savingsAccount.name}, bukan {deposit ? 'pengeluaran' : 'pemasukan'}.
       </Text>
     </Sheet>
   );

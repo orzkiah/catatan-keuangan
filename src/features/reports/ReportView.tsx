@@ -2,13 +2,14 @@ import { router } from 'expo-router';
 import { ArrowDownRight, ArrowUpRight, Minus, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { Button, Card, Text } from '@/components';
+import { changeTone } from '@shared/money';
+import { Button, Card, InfoList, Text } from '@/components';
 import { AreaLineChart, DonutChart, GroupedBarChart, Legend } from '@/components/Charts';
 import { TxRow } from '@/features/transactions/TxRow';
 import type { Report, ReportColumn, ReportSummaryItem } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
-import { changeTone, formatValue } from './format';
+import { formatValue } from './format';
 
 const GAP = spacing.md;
 
@@ -31,9 +32,27 @@ export function ReportView({ r }: { r: Report }) {
   const cols = [maxCols, maxCols - 1, 2].find((c) => c >= 2 && n % c === 0) ?? maxCols;
   const tileW = width ? Math.floor((width - GAP * (cols - 1)) / cols) : undefined;
   return (
-    <View style={{ gap: spacing.xl }}>
+    <View style={{ gap: spacing.lg }}>
       <View style={styles.grid} onLayout={onLayout}>
-        {width ? r.summary.map((s) => <SummaryTile key={s.key} s={s} width={tileW!} />) : null}
+        {/* HP: satu daftar ringkas; ubin hanya bila lebarnya cukup. */}
+        {!width ? null : width < 560 ? (
+          <View style={{ width }}>
+            <InfoList
+              items={r.summary.map((s) => {
+                const pct = s.changePct;
+                const changed = pct !== undefined && pct !== null;
+                return {
+                  label: s.label,
+                  value: formatValue(s.value, s.format),
+                  sub: changed ? `${formatValue(pct, 'change')} dari ${formatValue(s.previous ?? 0, 'money')}` : s.hint,
+                  subTone: changed ? changeTone(s.key, pct) : undefined,
+                };
+              })}
+            />
+          </View>
+        ) : (
+          r.summary.map((s) => <SummaryTile key={s.key} s={s} width={tileW!} />)
+        )}
       </View>
       {r.chart ? <ChartCard r={r} /> : null}
       {r.table ? <TableCard r={r} /> : null}
@@ -140,7 +159,9 @@ function ChartCard({ r }: { r: Report }) {
 }
 
 /** Lebar minimum kolom menurut isinya. */
-const minWidth = (c: ReportColumn, i: number) => (i === 0 ? 150 : c.format === 'money' ? 124 : c.format === 'text' || c.format === 'date' ? 108 : c.format === 'change' ? 100 : 84);
+const minWidth = (c: ReportColumn, i: number, narrow: boolean) =>
+  // Di HP dirapatkan supaya nama + dua nominal pertama langsung terlihat tanpa digeser.
+  i === 0 ? (narrow ? 108 : 150) : c.format === 'money' ? (narrow ? 108 : 124) : c.format === 'text' || c.format === 'date' ? 108 : c.format === 'change' ? 100 : 84;
 
 /**
  * Tabel: kolom pertama (nama) mendapat sisa ruang sehingga tabel selalu memenuhi lebar kartu;
@@ -152,7 +173,9 @@ function TableCard({ r }: { r: Report }) {
   const { width: outer, onLayout } = useMeasuredWidth();
   // onLayout mengukur lebar termasuk padding kiri-kanan kartu
   const width = Math.max(0, outer - spacing.lg * 2);
-  const mins = t.columns.map(minWidth);
+  const narrow = outer < 560;
+  const pad = narrow && { paddingHorizontal: spacing.sm };
+  const mins = t.columns.map((c, i) => minWidth(c, i, narrow));
   const total = mins.reduce((a, b) => a + b, 0);
   const extra = Math.max(0, width - total);
   // Sisa ruang: 40% untuk kolom pertama, sisanya dibagi rata ke kolom lain agar angka tidak berdesakan.
@@ -161,15 +184,16 @@ function TableCard({ r }: { r: Report }) {
 
   const cell = (row: Record<string, unknown>, c: ReportColumn, i: number, bold?: boolean) => {
     const v = row[c.key];
-    const n = typeof v === 'number' ? v : null;
-    const color = c.format === 'change' && n !== null && n !== 0 ? (changeTone(c.key === 'change' ? (t.columns[1]?.key ?? '') : c.key, n) === 'income' ? colors.income : colors.expense) : undefined;
+    // Nama pos/jenis di baris itu yang menentukan: kenaikan pengeluaran merah, kenaikan pemasukan hijau.
+    const tone = c.format === 'change' && typeof v === 'number' ? changeTone(String(row.item ?? row.type ?? r.type), v) : 'neutral';
+    const color = tone === 'neutral' ? undefined : colors[tone];
     const right = c.align === 'right';
     return (
-      <View key={c.key} style={[styles.cell, { width: widths[i] }, right && styles.cellRight]}>
+      <View key={c.key} style={[styles.cell, pad, { width: widths[i] }, right && styles.cellRight]}>
         {i === 0 && typeof row.color === 'string' ? <View style={[styles.dot, { backgroundColor: row.color }]} /> : null}
         <Text
           variant="caption"
-          weight={bold ? '800' : i === 0 ? '600' : '400'}
+          weight={bold || i === 0 ? '600' : '400'}
           numberOfLines={2}
           style={[{ flexShrink: 1, fontVariant: ['tabular-nums'] }, right && { textAlign: 'right' }, color ? { color } : undefined]}
         >
@@ -183,9 +207,9 @@ function TableCard({ r }: { r: Report }) {
     <View>
       <View style={[styles.tr, styles.thead, { backgroundColor: colors.surfaceAlt }]}>
         {t.columns.map((c, i) => (
-          <View key={c.key} style={[styles.cell, styles.th, { width: widths[i] }, c.align === 'right' && styles.cellRight]}>
-            <Text variant="tiny" color="textMuted" weight="700" numberOfLines={1} style={c.align === 'right' ? { textAlign: 'right' } : undefined}>
-              {c.label.toUpperCase()}
+          <View key={c.key} style={[styles.cell, styles.th, pad, { width: widths[i] }, c.align === 'right' && styles.cellRight]}>
+            <Text variant="tiny" color="textMuted" weight="600" numberOfLines={1} style={c.align === 'right' ? { textAlign: 'right' } : undefined}>
+              {c.label}
             </Text>
           </View>
         ))}
@@ -214,9 +238,8 @@ function TableCard({ r }: { r: Report }) {
       <View style={[styles.sectionHead, { paddingHorizontal: spacing.lg }]}>
         <Text variant="subheading">{t.title}</Text>
         {t.rows.length ? (
-          <Text variant="caption" color="textFaint">
-            {t.rows.length} baris
-            {scrolls ? ' · geser untuk melihat semua kolom' : ''}
+          <Text variant="caption" color="textMuted">
+            {scrolls ? 'Geser ke samping untuk melihat semua kolom' : `${t.rows.length} baris`}
           </Text>
         ) : null}
       </View>
@@ -246,8 +269,8 @@ function TxCard({ r }: { r: Report }) {
   return (
     <Card style={styles.section}>
       <View style={styles.sectionHead}>
-        <Text variant="subheading">Detail transaksi</Text>
-        <Text variant="caption" color="textFaint">
+        <Text variant="subheading">Transaksi</Text>
+        <Text variant="caption" color="textMuted">
           {txs.length.toLocaleString('id-ID')} transaksi
         </Text>
       </View>
@@ -292,7 +315,7 @@ export function ReportTypeChip({ label, icon: Icon, active, onPress }: { label: 
         },
       ]}
     >
-      <Icon size={16} color={active ? colors.onPrimary : colors.primary} />
+      <Icon size={16} color={active ? colors.onPrimary : colors.primaryText} />
       <Text variant="label" style={{ color: active ? colors.onPrimary : colors.text }}>
         {label}
       </Text>

@@ -81,10 +81,10 @@ function Pill({ items, current, float }: { items: Item[]; current: string; float
             onPress={() => {
               if (!focused) router.navigate(item.href as Href);
             }}
-            style={styles.tab}
+            style={({ pressed }) => [styles.tab, pressed && !focused && { opacity: 0.6 }]}
           >
-            <Icon size={20} color={focused ? colors.primary : colors.textMuted} strokeWidth={focused ? 2.4 : 1.9} />
-            <Text variant="tiny" weight={focused ? '600' : '500'} style={[styles.label, { color: focused ? colors.primary : colors.textMuted }]} numberOfLines={1}>
+            <Icon size={20} color={focused ? colors.primaryText : colors.textMuted} strokeWidth={focused ? 2.4 : 1.9} />
+            <Text variant="tiny" weight={focused ? '600' : '500'} style={[styles.label, { color: focused ? colors.primaryText : colors.textMuted }]} numberOfLines={1}>
               {item.label}
             </Text>
           </Pressable>
@@ -100,6 +100,6 @@ const styles = StyleSheet.create({
   pill: { flex: 1, height: H, borderRadius: H / 2, borderWidth: 1, flexDirection: 'row', alignItems: 'center', padding: PAD },
   highlight: { position: 'absolute', left: PAD, top: PAD, height: H - PAD * 2 - 2, borderRadius: (H - PAD * 2 - 2) / 2 },
   tab: { flex: 1, height: H - PAD * 2 - 2, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  label: { fontSize: 10.5, lineHeight: 13 },
+  label: { fontSize: 11, lineHeight: 14 },
   add: { width: H, height: H, borderRadius: H / 2, alignItems: 'center', justifyContent: 'center' },
 });

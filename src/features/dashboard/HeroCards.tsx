@@ -1,5 +1,5 @@
 // Kartu ringkasan teratas di Beranda: Total saldo (kartu timbul, warnanya dipilih di Pengaturan) dengan
-// Pemasukan & Pengeluaran di dalamnya. Desktop menambah kartu perbandingan. Semua angka dari data dashboard asli.
+// Pemasukan & Pengeluaran di dalamnya (HP) atau di kartu perbandingan sendiri (layar lebar). Semua angka dari data dashboard asli.
 import { ArrowDownLeft, ArrowUpRight, Eye, EyeOff, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useId, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -15,7 +15,7 @@ import { fonts, radius, spacing } from '@/theme/tokens';
 
 export function HeroCards({ d, isPhone }: { d: Dashboard; isPhone: boolean }) {
   const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((s, v) => s + v, 0) / xs.length) : 0);
-  if (isPhone) return <BalanceCard d={d} style={styles.full} />;
+  if (isPhone) return <BalanceCard d={d} style={styles.full} flows />;
   return (
     <>
       <BalanceCard d={d} style={styles.wide} />
@@ -60,7 +60,8 @@ function useCountUp(value: number, ms = 900) {
   return n;
 }
 
-function BalanceCard({ d, style }: { d: Dashboard; style: object }) {
+/** `flows`: kotak Pemasukan & Pengeluaran di dalam kartu (di layar lebar angkanya sudah ada di kartu sebelah). */
+function BalanceCard({ d, style, flows }: { d: Dashboard; style: object; flows?: boolean }) {
   const shown = useCountUp(d.totalBalance);
   const { hideAmounts, toggleHideAmounts } = useAuth();
   const t = CARD_THEMES[useTheme().cardTheme];
@@ -103,10 +104,12 @@ function BalanceCard({ d, style }: { d: Dashboard; style: object }) {
               </Text>
             </View>
           ) : null}
-          <View style={styles.flows}>
-            <FlowTile t={t} label="Pemasukan" value={d.income} icon={ArrowDownLeft} fg="#5FE09A" />
-            <FlowTile t={t} label="Pengeluaran" value={d.expense} icon={ArrowUpRight} fg="#FF8A95" />
-          </View>
+          {flows ? (
+            <View style={styles.flows}>
+              <FlowTile t={t} label="Pemasukan" value={d.income} icon={ArrowDownLeft} fg="#5FE09A" />
+              <FlowTile t={t} label="Pengeluaran" value={d.expense} icon={ArrowUpRight} fg="#FF8A95" />
+            </View>
+          ) : null}
         </View>
       </View>
     </View>
@@ -228,6 +231,7 @@ const styles = StyleSheet.create({
     boxShadow: '0px 10px 0px rgba(18,20,26,0.16), 0px 26px 40px -16px rgba(18,20,26,0.55)',
   },
   goldClip: {
+    flexGrow: 1,
     borderRadius: 28,
     overflow: 'hidden',
     boxShadow: 'inset 0px 2px 0px rgba(255,255,255,0.8), inset 0px -4px 0px rgba(100,68,8,0.35)',

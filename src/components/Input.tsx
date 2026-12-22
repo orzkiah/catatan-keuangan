@@ -1,4 +1,4 @@
-import { Eye, EyeOff, type LucideIcon } from 'lucide-react-native';
+import { Eye, EyeOff, Search, X, type LucideIcon } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { currencySymbol, formatThousands, parseRupiahInput } from '@shared/money';
@@ -42,9 +42,10 @@ export function FieldFrame({
       style={[
         styles.frame,
         {
-          backgroundColor: colors.surfaceAlt,
-          borderColor: error ? colors.expense : focused ? colors.primary : colors.border,
-          minHeight: multiline ? 96 : 50,
+          backgroundColor: colors.field,
+          borderColor: error ? colors.expense : focused ? colors.primaryText : colors.fieldBorder,
+          boxShadow: focused ? `0px 0px 0px 3px ${(error ? colors.expense : colors.primary) + '26'}` : undefined,
+          minHeight: multiline ? 96 : 48,
           alignItems: multiline ? 'flex-start' : 'center',
         },
       ]}
@@ -111,6 +112,34 @@ export function TextField({ label, error, required, icon: Icon, prefix, right, h
   );
 }
 
+/** Kolom cari: ikon di kiri, tombol hapus muncul setelah ada isi. */
+export function SearchField({ value, onChange, placeholder, testID }: { value: string; onChange: (v: string) => void; placeholder: string; testID?: string }) {
+  const { colors } = useTheme();
+  const [focused, setFocused] = useState(false);
+  return (
+    <FieldFrame focused={focused}>
+      <Search size={18} color={colors.textFaint} />
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        placeholder={placeholder}
+        placeholderTextColor={colors.textFaint}
+        accessibilityLabel={placeholder}
+        returnKeyType="search"
+        style={[styles.input, { color: colors.text, fontFamily: fonts.regular, paddingTop: 0, paddingBottom: 0, includeFontPadding: false, textAlignVertical: 'center' }, { outlineStyle: 'none' } as object]}
+        testID={testID}
+      />
+      {value ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Hapus pencarian" onPress={() => onChange('')} hitSlop={14}>
+          <X size={18} color={colors.textMuted} />
+        </Pressable>
+      ) : null}
+    </FieldFrame>
+  );
+}
+
 export function PasswordField(props: Omit<TextFieldProps, 'secureTextEntry' | 'right'>) {
   const { colors } = useTheme();
   const [visible, setVisible] = useState(false);
@@ -126,7 +155,7 @@ export function PasswordField(props: Omit<TextFieldProps, 'secureTextEntry' | 'r
           accessibilityRole="button"
           accessibilityLabel={visible ? 'Sembunyikan password' : 'Tampilkan password'}
           onPress={() => setVisible((v) => !v)}
-          hitSlop={8}
+          hitSlop={14}
         >
           <Icon size={18} color={colors.textMuted} />
         </Pressable>
@@ -166,5 +195,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md + 2,
     gap: spacing.sm,
   },
-  input: { flex: 1, fontSize: fontSize.md, minHeight: 48 },
+  // minWidth 0: di kolom sempit (Jam) teks yang menyusut, bukan ikonnya.
+  input: { flex: 1, minWidth: 0, fontSize: fontSize.md, minHeight: 46 },
 });
