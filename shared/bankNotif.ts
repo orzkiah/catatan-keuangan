@@ -90,16 +90,25 @@ const SECRET = /\b(?:otp|kode verifikasi|verification code)\b[^\d.!?]{0,20}\d{4,
 const FAILED = words('gagal|ditolak|dibatalkan|k[ae]dalu\\w*|expired|failed|declined|cancell?ed|unsuccessful|(?:tidak|belum) berhasil|(?:sedang|dalam) (?:di)?proses|menunggu (?:pembayaran|konfirmasi)');
 const REFUND = words('dikembalikan|pengembalian|refund(?:ed)?');
 // Belum terjadi: pengingat, permintaan uang; juga kabar pengiriman barang.
-const NOT_YET = /\b(?:segera|sebelum|jatuh tempo|akan|belum|besok|siapkan|meminta|minta|permintaan|otp|kode verifikasi)\b|\b(?:pesanan|paket|barang)\w*\b.*\b(?:dikirim|dikemas|diantar|tiba|sampai)\b/i;
+// Rekap harian penjual memuat transaksi yang sudah dikabarkan satu per satu.
+const NOT_YET = /^cek\b|\b(?:rekap|ringkasan)\b|\btotal (?:transaksi|pemasukan|pengeluaran)\b.*\b(?:hari|minggu|bulan)\b|\b(?:segera|sebelum|jatuh tempo|akan|belum|besok|siapkan|meminta|minta|permintaan|otp|kode verifikasi)\b|\b(?:pesanan|paket|barang)\w*\b.*\b(?:dikirim|dikemas|diantar|tiba|sampai)\b/i;
 // Tawaran, batas, tagihan, dan rekap juga memuat nominal: dilewati kecuali kalimatnya menyebut transaksinya sudah jadi.
 const OFFER = /\b(?:promo|diskon|voucher|kupon|dapatkan|nikmati|raih|menangkan|undian|yuk|ayo|hingga|s\/d|up to|gratis|hemat|bisa|minimal|maksimal|mulai|limit|batas|tagihan|cicilan|total (?:pengeluaran|pemasukan|transaksi)|rekap|ringkasan|(?:bulan|minggu) (?:ini|lalu)|mencapai|melebihi|klaim|undang|ajak)\b|^(?:bayar|selesaikan|lunasi|lakukan)\b/i;
 const DONE = words('berhasil|sukses|membayar|dibayar\\w*|menerima|diterima|masuk|mengirim|terkirim|dikembalikan|ditambahkan|dikredit\\w*|dideb[ie]t|ditarik|berkurang|bertambah|terpotong|dipotong|received|paid|sent|successful\\w*|completed');
 
 // Arah uang ditentukan kata yang muncul lebih dulu: "Dana masuk … untuk pembayaran invoice" = masuk.
-const IN = /\b(?:pemasukan|income|dikembalikan|pengembalian|refund(?:ed)?|masuk|setoran|transfer in|diterima|menerima|nerima|terima(?! ?kasih)|mendapat(?:kan)?|dap[ae]t (?=rp|idr|uang|dana|transfer|kiriman|saldo|cashback|bunga)|received|bertambah|ditambahkan|dikredit\w*|kredit|cr|dikirimi|(?:mengirim\w*|kirim|transfer)(?: \S+){0,5}? (?:ke|kepada|untuk) (?:kamu|anda))\b/i;
-const OUT = /\b(?:pengeluaran|expense|spent|pembayaran|membayar\w*|dibayar\w*|bayar|payment|paid|pembelian|membeli|beli|belanja|purchase\w*|mengirim\w*|kirim|dikirim\w*|terkirim|sent|deb[ie]t|dideb[ie]t|db|berkurang|terpotong|dipotong|ditarik|tarik|penarikan|withdraw\w*|keluar|kartukredit|qris|ditransfer|transfer out|transfer(?: (?!masuk|diterima|in\b)\S+){0,8}? (?:ke|kepada|to))\b/i;
-const TOP_UP = /\b(?:top[ -]?up|isi saldo) (?:saldo |ke )*(\S+)/i;
-const TX = words('transaksi|trx|trf|transfer|top[ -]?up|isi saldo|berhasil|sukses');
+const IN = /\b(?:pemasukan|income|dikembalikan|pengembalian|refund(?:ed)?|masuk|setor(?:an)?|ngirim (?:ke )?(?:kamu|anda)|transfer in|diterima|menerima|nerima|terima(?! ?kasih)|mendapat(?:kan)?|dap[ae]t (?=rp|idr|uang|dana|transfer|kiriman|saldo|cashback|bunga)|received|bertambah|ditambahkan|dikredit\w*|kredit|cr|dikirimi|credited|(?:mengirim\w*|kirim|(?:men)?transfer)(?: \S+){0,5}? (?:ke|kepada|untuk) (?:kamu|anda))\b/i;
+const OUT = /\b(?:pengeluaran|expense|spent|pembayaran(?:mu)?|membayar\w*|dibayar\w*|bayar|payment|paid|pembelian|membeli|beli|belanja|purchase\w*|mengirim\w*|ngirim|kirim|dikirim\w*|terkirim|sent|deb[ie]t|dideb[ie]t|db|berkurang|terpotong|dipotong|ditarik|tarik|penarikan|withdraw\w*|keluar|kartukredit|qris|ditransfer|mentransfer|debited|transfer out|transfer(?: (?!masuk|diterima|in\b)\S+){0,8}? (?:ke|kepada|to))\b/i;
+/** Notifikasi untuk penerima: "Pembayaran Masuk", "Pembayaran QRIS Rp25.000 telah diterima". Kata "pembayaran" di sini bukan uang keluar. */
+const PAID_IN = /\b(?:pembayaran|payment|qris|transaksi)\b(?:(?! (?:ke|kepada|to|untuk|for|anda|kamu|your|kantong|cashback)\b).)*? (?:masuk|diterima|received)\b/i;
+/** Penjual/penagih mengabari pembeli bahwa pembayarannya sudah diterima: tetap uang keluar. */
+const BUYER = words('pesanan\\w*|order|tagihan|cicilan|angsuran|premi|invoice|pembayaranmu|your payment');
+// Kantong/rekening pengguna sendiri. Dari orang lain ke sini = masuk; dari sini ke sini = hanya pindah kantong.
+const OWN = '(?:kantong|pocket|(?:rekening|akun|saldo|tabungan)(?:-?mu| (?:kamu|anda)))';
+const TO_OWN = new RegExp(`\\b(?:ke|to) ${OWN}\\b`, 'i');
+const FROM_OWN = new RegExp(`\\b(?:dari|from) ${OWN}\\b`, 'i');
+const TOP_UP = /\b(?:top[ -]?up|isi (?:saldo|ulang)) (?:saldo |ke )*(\S+)/i;
+const TX = words('transaksi|trx|trf|(?:men)?transfer|top[ -]?up|isi (?:saldo|ulang)|berhasil|sukses');
 const WALLETS = ['gopay', 'ovo', 'dana', 'shopeepay', 'linkaja'];
 
 function directionOf(sentence: string, brand: string | null): 'INCOME' | 'EXPENSE' | null {
@@ -118,7 +127,7 @@ function directionOf(sentence: string, brand: string | null): 'INCOME' | 'EXPENS
 
 const AMOUNT = /(?:rp|idr)\s*[-–]?\s*(\d[\d.,]*)(?![\d.,]|\s*(?:rb|ribu|jt|juta|k)\b)/gi;
 // Kata tepat sebelum nominal: saldo dan potongan/batas bukan nominal transaksinya; biaya admin & cashback dipakai bila tidak ada nominal lain.
-const BALANCE = /(isi |pengisian |top[ -]?up |ke |dari |terima |menerima |kirim |mengirim |transfer )?\b(?:saldo|balance)(?: (?!berkurang|bertambah|terpotong|dipotong|ditambah|sebesar|senilai|masuk)\S+){0,4}[ :]*$/i;
+const BALANCE = /(isi |pengisian |penarikan |tarik |pencairan |top[ -]?up |ke |dari |terima |menerima |kirim |mengirim |transfer )?\b(?:saldo|balance)(?: (?!berkurang|bertambah|terpotong|dipotong|ditambah|sebesar|senilai|masuk)\S+){0,4}[ :]*$/i;
 const CUT = /\b(?:hemat|diskon|potongan|voucher|kupon|poin|points?|promo|hingga|s\/d|up to|raih|menangkan|dapatkan|minimal|min|maksimal|maks|mulai|limit|batas)(?: \S+)?[ :]*$/i;
 // 'Saldo DANA Rp100.000 berhasil ditambahkan' justru transaksinya.
 const ADDED = /^\s*(?:(?:telah|sudah|udah|berhasil|sukses) )*(?:ditambahkan|masuk|diterima|terkirim)\b/i;
@@ -137,12 +146,12 @@ function amountIn(x: string): { main?: number; side?: number } {
   return { side };
 }
 
-const NAME_END = 'berhasil|sebesar|senilai|sejumlah|pada|tgl|tanggal|telah|sudah|udah|masuk|sukses|via|dengan|pakai|menggunakan|melalui|lewat|saat|jam|pukul|untuk|dari|successful\\w*|on|using|for|from';
+const NAME_END = 'berhasil|sebesar|senilai|sejumlah|pada|tgl|tanggal|telah|sudah|udah|masuk|sukses|via|dengan|pakai|menggunakan|melalui|lewat|saat|jam|pukul|untuk|dari|successful\\w*|on|using|for|from|dibayar\\w*|di kategori|diterima|was|is|has';
 const NOT_NAME = 'kategori|category|aplikasi|sini|mana|kamu|anda|kami|siapa\\w*|rekening|akun|saldo|pembayaran|pembelian|tagihan|transaksi|qris|berhasil|sukses|telah|sudah|sebesar|senilai|your|the';
 
 /** Nama toko/orang sesudah kata tertentu ("ke", "dari", …), tanpa nomor rekening di depannya. */
 function nameAfter(after: string, x: string): string | null {
-  const end = after.startsWith('dari') ? `${NAME_END}|ke|di|to` : NAME_END;
+  const end = after.startsWith('dari') ? `${NAME_END}|ke|di|to|at` : NAME_END;
   const skip = 'rekening|rek|akun|saldo|nomor|no|va|atas nama|pembayaran|pembelian|tagihan|\\d[\\dx*-]{3,}';
   const re = new RegExp(`\\b(?:${after}) (?:(?:${skip}) )*(?!(?:${NOT_NAME})\\b|(?:rp|idr) ?\\d)([a-z0-9&'*][^,]{1,80}?)(?= (?:(?:${end})\\b|(?:rp|idr) ?\\d)|\\s*,|$)`, 'i');
   const name = re.exec(x)?.[1]?.trim();
@@ -178,7 +187,15 @@ export function parseBankNotif(n: RawNotif): NotifGuess | null {
   if (!hit) return null;
 
   const weak = /\b(?:dari|from)\b/i.test(hit.x) && !/\b(?:ke|di|untuk|kepada|to|at)\b/i.test(hit.x) ? 'INCOME' : 'EXPENSE';
-  let type = directionOf([...title, hit.x].join('. '), brand) ?? directionOf(all, brand) ?? weak;
+  if (TO_OWN.test(hit.x) && FROM_OWN.test(hit.x)) return null;
+  const sold = !BUYER.test(all) && parts.some((x) => PAID_IN.test(x));
+  let type = sold ? 'INCOME' : (directionOf([...title, hit.x].join('. '), brand) ?? directionOf(all, brand) ?? weak);
+  if (type === 'EXPENSE') {
+    // "Transfer Rp25.000 dari Rina ke Kantong Utama", "Pembayaran Rp25.000 dari Andi berhasil": orang lain yang membayar.
+    const from = nameAfter('dari|from', hit.x);
+    const paidBy = weak === 'INCOME' && !BUYER.test(all) && !/^(?:kartu|tabungan|kantong|limit|paylater|card)\b/i.test(from ?? '');
+    if (from && !brandOfName(from) && (TO_OWN.test(hit.x) || paidBy)) type = 'INCOME';
+  }
   // "Transfer dari BCA ke GoPay" di aplikasi GoPay: uangnya masuk.
   if (type === 'EXPENSE' && brand && brandOfName(nameAfter('ke|kepada|to', hit.x)) === brand) {
     const from = brandOfName(nameAfter('dari|from', hit.x));
@@ -189,8 +206,8 @@ export function parseBankNotif(n: RawNotif): NotifGuess | null {
   const find = (after: string, from: string[]) => from.map((x) => nameAfter(after, x)).find(Boolean) ?? null;
   const who =
     type === 'INCOME'
-      ? find('dari|from', [hit.x, ...rest])
-      : (find('ke|kepada|di|to|at|untuk', [hit.x, ...title]) ?? find('ke|kepada', rest) ?? nameAfter('pembayaran|pembelian|tagihan|top[ -]?up|isi saldo', hit.x));
+      ? (find('dari|from', [hit.x, ...rest]) ?? (sold ? nameAfter('di|at', hit.x) : null))
+      : (find('ke|kepada|di|to|at|untuk', [hit.x, ...title]) ?? find('ke|kepada', rest) ?? nameAfter('pembayaran|pembelian|tagihan|top[ -]?up|isi (?:saldo|ulang)', hit.x));
   const other = brandOfName(who);
   const counterpart = who?.split(/\batas nama /i).pop()?.slice(0, 40).trim() || null;
   const hint = /\b(?:kategori|category)\s+([^.,\n]{2,40}?)(?:\s+(?:pada|tgl|tanggal|on)\b|[.,\n]|$)/i.exec(all)?.[1]?.trim() ?? null;

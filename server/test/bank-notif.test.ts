@@ -52,6 +52,26 @@ describe('Baca notifikasi bank/e-wallet', () => {
     expect(p('id.dana', 'DANA', 'Pembayaran Rp 48.500 di Indomaret berhasil')).toMatchObject({ otherBrand: null });
   });
 
+  it('toko menerima pembayaran QRIS = pemasukan atas nama tokonya', () => {
+    // Notifikasi asli DANA dari HP pengguna, 23 Des 2026.
+    expect(p('id.dana', 'Pembayaran Masuk', 'Rp50.000 diterima di Orzkiah Fish It, Sembako.')).toEqual({ brand: 'dana', type: 'INCOME', amount: 50000, counterpart: 'Orzkiah Fish It', otherBrand: null, hint: null });
+    expect(p('com.gojek.gopay', 'GoPay', 'Pembayaran QRIS masuk Rp20.000 dari BUDI')).toMatchObject({ type: 'INCOME', amount: 20000, counterpart: 'BUDI' });
+    expect(p('id.dana', 'Pembayaran diterima', 'Rp15.000 dari SITI')).toMatchObject({ type: 'INCOME', amount: 15000, counterpart: 'SITI' });
+    expect(p('id.dana', 'Payment received', 'Rp15.000 received at Warung Sari')).toMatchObject({ type: 'INCOME', amount: 15000 });
+    // Yang membayar tetap pengeluaran.
+    expect(p('id.dana', 'Pembayaran Berhasil', 'Rp50.000 dibayarkan ke Orzkiah Fish It, Sembako.')).toMatchObject({ type: 'EXPENSE', counterpart: 'Orzkiah Fish It' });
+    expect(p('com.shopee.id', 'Pembayaran diterima', 'Pembayaran Rp75.000 untuk pesanan 2412ABC telah diterima.')).toMatchObject({ type: 'EXPENSE', amount: 75000 });
+  });
+
+  it('bayar dari BCA ke toko sendiri di DANA = satu transfer', () => {
+    const r = addNotifs([
+      { pkg: 'com.bca.mybca.omni.android', title: 'Catatan Finansial', text: 'Pengeluaran sebesar IDR 50,000.00 di kategori Belanja Bulanan.', at: 1e12 },
+      { pkg: 'id.dana', title: 'Pembayaran Masuk', text: 'Rp50.000 diterima di Orzkiah Fish It, Sembako.', at: 1e12 + 5000 },
+    ], [], []);
+    expect(r.items).toHaveLength(1);
+    expect(r.items[0]).toMatchObject({ type: 'EXPENSE', brand: 'bca', otherBrand: 'dana', amount: 50000 });
+  });
+
   it('pasangan keluar-masuk antar aplikasi = transfer', () => {
     const out = { type: 'EXPENSE', amount: 100000, brand: 'dana', at: 1_000_000 };
     expect(isTransferPair(out, { type: 'INCOME', amount: 100000, brand: 'bca', at: 1_000_000 + 5 * 60_000 })).toBe(true);
