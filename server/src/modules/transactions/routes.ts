@@ -70,6 +70,8 @@ export async function transactionRoutes(app: FastifyInstance) {
   app.get('/transactions', async (req) => {
     const q = ListQuery.parse(req.query);
     const where = buildWhere(req.userId, q);
+    // Yang tertunda tidak masuk total, kecuali memang itu yang difilter.
+    const counted = q.status ? where : { AND: [where, { status: 'COMPLETED' as const }] };
     const [items, total, sums] = await Promise.all([
       prisma.transaction.findMany({
         where,
@@ -79,11 +81,16 @@ export async function transactionRoutes(app: FastifyInstance) {
         take: q.pageSize,
       }),
       prisma.transaction.count({ where }),
-      prisma.transaction.groupBy({ by: ['type'], where: { AND: [where, { status: 'COMPLETED' }] }, _sum: { amount: true } }),
+      prisma.transaction.groupBy({ by: ['type'], where: counted, _sum: { amount: true } }),
     ]);
     const sum = (t: string) => Number(sums.find((s) => s.type === t)?._sum.amount ?? 0);
+    // Total per hari dari seluruh transaksi hari itu: satu hari bisa terpotong di batas halaman.
+    const dates = [...new Set(items.map((t) => isoDate(t.date)))];
+    const perDay = await prisma.transaction.groupBy({ by: ['date', 'type'], where: { AND: [counted, { date: { in: dates.map(toDbDate) } }] }, _sum: { amount: true } });
+    const daySum = (d: string, t: string) => Number(perDay.find((r) => isoDate(r.date) === d && r.type === t)?._sum.amount ?? 0);
     return {
       items: items.map(serializeTx),
+      days: dates.map((date) => ({ date, income: daySum(date, 'INCOME'), expense: daySum(date, 'EXPENSE') })),
       page: q.page,
       pageSize: q.pageSize,
       total,

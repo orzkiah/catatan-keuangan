@@ -80,6 +80,8 @@ export type TransactionList = {
   total: number;
   totalPages: number;
   summary: { income: number; expense: number; transfer: number; net: number };
+  /** Total per hari dari seluruh transaksi hari itu, bukan hanya yang ada di halaman ini; tidak ada pada server versi lama. */
+  days?: { date: string; income: number; expense: number }[];
 };
 
 export type SafeToSpend = {
@@ -123,6 +125,8 @@ export type Dashboard = {
     monthly: { month: string; from?: string; income: number; expense: number }[];
     categoryBreakdown: { category: RefShort; total: number; percentage: number }[];
     balanceTrend: { date: string; balance: number }[];
+    /** Saldo sebelum hari pertama periode; tidak ada pada respons server versi lama. */
+    startBalance?: number;
   };
   recent: Transaction[];
   /** Ringkasan otomatis; bisa kosong (server lama/cache lama tidak mengirimnya). */
@@ -253,6 +257,8 @@ export type Debt = {
   installmentsPaid: number;
   overdueCount: number;
   nextPayment: { id: string; dueDate: string; amount: number } | null;
+  /** Semua cicilan yang belum dibayar sampai ±40 hari ke depan, termasuk yang terlambat; tidak ada pada server versi lama. */
+  dueSoon?: { dueDate: string; amount: number }[];
   account: { id: string; name: string } | null;
   note: string | null;
   status: DebtStatus;

@@ -1,4 +1,5 @@
 // Export transaksi (CSV/Excel) & import CSV. Format kolom ekspor = format impor, jadi berkas hasil export bisa diimpor kembali.
+import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { isValidISODate, isValidTime, parseDMY } from '../../../../shared/dates.ts';
@@ -39,9 +40,9 @@ function parseDate(v: string): string | null {
   return parseDMY(s.replace(/-/g, '/'));
 }
 
-/** "Rp1.500.000", "1500000", "-25.000", "1500000,00" → bilangan bulat positif. */
+/** "Rp1.500.000", "1500000", "-25.000", "1500000,50" → bilangan bulat positif (desimal dibuang). */
 function parseAmount(v: string): number | null {
-  const s = v.trim().replace(/[,.]00$/, '');
+  const s = v.trim().replace(/[,.]\d{1,2}$/, '');
   const digits = s.replace(/[^0-9]/g, '');
   if (!digits) return null;
   const n = Number(digits);
@@ -173,6 +174,8 @@ export async function ioRoutes(app: FastifyInstance) {
         .filter(Boolean)
         .slice(0, 10);
 
+      if (tags.some((t) => t.length > 40)) errors.push('tag maksimal 40 karakter');
+
       if (errors.length) return failed.push({ row: line, message: errors.join('; ') });
       valid.push({
         line,
@@ -208,29 +211,13 @@ export async function ioRoutes(app: FastifyInstance) {
     if (!dryRun && toInsert.length) {
       await prisma.$transaction(
         async (tx) => {
-          const tagCache = new Map<string, string>();
-          for (const v of toInsert) {
-            const tagIds: string[] = [];
-            for (const name of v.data.tags) {
-              let id = tagCache.get(name);
-              if (!id) {
-                id = (await tx.tag.upsert({ where: { userId_name: { userId, name } }, update: {}, create: { userId, name } })).id;
-                tagCache.set(name, id);
-              }
-              tagIds.push(id);
-            }
-            const { tags: _t, amount, date, paymentMethod, ...rest } = v.data;
-            await tx.transaction.create({
-              data: {
-                ...rest,
-                userId,
-                amount: BigInt(amount),
-                date: toDbDate(date),
-                paymentMethod: paymentMethod as never,
-                tags: { create: [...new Set(tagIds)].map((tagId) => ({ tagId })) },
-              },
-            });
-          }
+          const names = [...new Set(toInsert.flatMap((v) => v.data.tags))];
+          await tx.tag.createMany({ data: names.map((name) => ({ userId, name })), skipDuplicates: true });
+          const tagId = new Map((await tx.tag.findMany({ where: { userId, name: { in: names } } })).map((t) => [t.name, t.id]));
+          const rows = toInsert.map((v) => ({ id: randomUUID(), ...v.data }));
+          const data = rows.map(({ tags: _t, amount, date, paymentMethod, ...rest }) => ({ ...rest, userId, amount: BigInt(amount), date: toDbDate(date), paymentMethod: paymentMethod as never }));
+          for (let i = 0; i < data.length; i += 2000) await tx.transaction.createMany({ data: data.slice(i, i + 2000) });
+          await tx.transactionTag.createMany({ data: rows.flatMap((r) => [...new Set(r.tags)].map((name) => ({ transactionId: r.id, tagId: tagId.get(name)! }))) });
         },
         { timeout: 60_000 },
       );

@@ -67,7 +67,9 @@ function BalanceCard({ d, style, flows }: { d: Dashboard; style: object; flows?:
   const t = CARD_THEMES[useTheme().cardTheme];
   const onDark = t.ink === '#FFFFFF';
   const trend = d.charts.balanceTrend;
-  const delta = trend.length > 1 ? trend[trend.length - 1]!.balance - trend[0]!.balance : null;
+  // Dibandingkan dengan saldo sebelum hari pertama, supaya transaksi di tanggal itu ikut terhitung.
+  const start = d.charts.startBalance ?? (trend.length > 1 ? trend[0]!.balance : null);
+  const delta = trend.length && start !== null ? trend[trend.length - 1]!.balance - start : null;
   return (
     // Lapisan luar membawa bayangan & tepi tebal (efek timbul); lapisan dalam memotong isi ke sudut bulat.
     <View style={[style, styles.goldOuter, { boxShadow: `0px 6px 0px ${t.edge}, ${styles.goldOuter.boxShadow}` }]} testID="card-balance">

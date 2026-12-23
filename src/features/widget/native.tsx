@@ -40,6 +40,6 @@ async function handler(props: WidgetTaskHandlerProps) {
 
 export const register = () => registerWidgetTaskHandler(handler);
 
-export function update(d: WidgetData) {
+export function update(d: WidgetData | null) {
   requestWidgetUpdate({ widgetName: WIDGET_NAME, renderWidget: () => <BalanceWidget d={d} />, widgetNotFound: () => undefined });
 }

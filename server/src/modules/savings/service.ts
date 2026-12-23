@@ -67,7 +67,12 @@ export async function summarizeGoal(goal: GoalRow, today = todayJakarta()) {
     daysLeft = diffDays(today, deadline);
     const monthsLeft = Math.max(1, Math.ceil(daysLeft / 30));
     requiredPerMonth = remaining === 0 ? 0 : daysLeft <= 0 ? remaining : Math.ceil(remaining / monthsLeft);
-    onTrack = remaining === 0 || (estimatedDate !== null && estimatedDate <= deadline);
+    // Tertinggal = laju 3 bulan terakhir tidak cukup DAN terkumpulnya kalah dari garis lurus menuju tenggat.
+    // Garisnya digeser sebulan (atau seperempat jalan untuk target pendek), karena orang biasanya menabung sebulan sekali.
+    const start = todayJakarta(goal.createdAt);
+    const total = Math.max(1, diffDays(start, deadline));
+    const expected = (target * (diffDays(start, today) - Math.min(30, total / 4))) / total;
+    onTrack = remaining === 0 || (daysLeft > 0 && collected >= expected) || (estimatedDate !== null && estimatedDate <= deadline);
   }
   return {
     id: goal.id,

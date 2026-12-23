@@ -8,7 +8,7 @@ import { prisma } from '../../db.ts';
 import { badRequest } from '../../lib/errors.ts';
 import { isoDate, toDbDate } from '../../lib/serialize.ts';
 import { dailyNetChanges, totalBalance } from '../../services/ledger.ts';
-import { occurrencesBetween, occurrenceStatus, runRecurring } from '../recurring/service.ts';
+import { isBilled, occurrencesBetween, occurrenceStatus, runRecurring } from '../recurring/service.ts';
 import { buildWhere } from '../transactions/routes.ts';
 import { serializeTx, txInclude } from '../transactions/service.ts';
 
@@ -61,6 +61,7 @@ export async function calendarSchedules(userId: string, from: string, to: string
       const tone: Tone = r.type === 'INCOME' ? 'income' : r.type === 'TRANSFER' ? 'transfer' : 'bill';
       for (const d of occurrencesBetween(r, from, to)) {
         const txId = paidMap.get(`${r.id}|${d}`) ?? null;
+        if (!txId && !isBilled(r, d)) continue;
         out.push({
           id: `rec:${r.id}:${d}`,
           source: 'RECURRING',
@@ -81,13 +82,14 @@ export async function calendarSchedules(userId: string, from: string, to: string
   // 2. Utang & piutang: cicilan terjadwal + jatuh tempo pinjaman tanpa cicilan
   const debts = await prisma.debt.findMany({
     where: { userId },
-    include: { payments: { where: { dueDate: { gte: toDbDate(from), lte: toDbDate(to) } } } },
+    include: { payments: true },
   });
   for (const debt of debts) {
     const verb = debt.kind === 'PAYABLE' ? 'Bayar' : 'Terima';
     if (debt.installmentCount) {
       for (const p of debt.payments) {
         const d = isoDate(p.dueDate);
+        if (d < from || d > to) continue;
         out.push({
           id: `debt:${p.id}`,
           source: 'DEBT',
@@ -111,7 +113,8 @@ export async function calendarSchedules(userId: string, from: string, to: string
           kind: debt.kind === 'PAYABLE' ? 'DEBT_DUE' : 'RECEIVABLE_DUE',
           title: `Jatuh tempo ${debt.kind === 'PAYABLE' ? 'utang' : 'piutang'} · ${debt.counterparty}`,
           date: d,
-          amount: Number(debt.principal),
+          // Sisa yang belum dibayar; bila sudah lunas, nominal awalnya.
+          amount: Number(debt.principal) - debt.payments.reduce((s, p) => s + Number(p.amount), 0) || Number(debt.principal),
           status: occurrenceStatus(d, debt.status === 'PAID', today) as Schedule['status'],
           tone: debt.kind === 'PAYABLE' ? 'bill' : 'income',
           debtId: debt.id,

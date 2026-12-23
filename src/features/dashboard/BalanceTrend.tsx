@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from 'react-native-svg';
-import { formatRupiah, formatRupiahShort } from '@shared/money';
+import { currencySymbol, formatRupiah, formatRupiahShort } from '@shared/money';
 import { Text } from '@/components';
 import { CARD_THEMES } from '@/theme/cardThemes';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -43,7 +43,8 @@ function smooth(pts: [number, number][]) {
   return d;
 }
 
-export function BalanceTrend({ points }: { points: { label: string; value: number }[] }) {
+/** `start`: saldo sebelum hari pertama, supaya transaksi di hari pertama ikut terhitung sebagai perubahan. */
+export function BalanceTrend({ points, start }: { points: { label: string; value: number }[]; start?: number }) {
   // Garis mengikuti warna kartu saldo yang dipilih di Pengaturan.
   const LINE = CARD_THEMES[useTheme().cardTheme].accent;
   const [width, setWidth] = useState(0);
@@ -56,9 +57,8 @@ export function BalanceTrend({ points }: { points: { label: string; value: numbe
   const clip = useAnimatedStyle(() => ({ width: width * reveal.value }));
 
   if (!points.length) return null;
-  const first = points[0]!.value;
   const last = points[points.length - 1]!.value;
-  const change = last - first;
+  const change = last - (start ?? points[0]!.value);
   const values = points.map((p) => p.value);
   const minV = Math.min(...values);
   const maxV = Math.max(...values);
@@ -140,7 +140,7 @@ export function BalanceTrend({ points }: { points: { label: string; value: numbe
           {points[0]!.label}
         </Text>
         <Text variant="tiny" style={{ color: '#7D8291' }}>
-          {`Rp${formatRupiahShort(lo)} – Rp${formatRupiahShort(hi)}`}
+          {[minV, maxV].map((v) => currencySymbol() + formatRupiahShort(v)).join(' – ')}
         </Text>
         <Text variant="tiny" style={{ color: '#7D8291' }}>
           {points[points.length - 1]!.label}

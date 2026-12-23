@@ -3,7 +3,7 @@ import { addDays, addMonths, diffDays } from '../../../shared/dates.ts';
 import { cycleStart } from '../../../shared/periods.ts';
 import { prisma } from '../db.ts';
 import { isoDate, toDbDate } from '../lib/serialize.ts';
-import { nextOccurrence, occurrencesBetween } from '../modules/recurring/service.ts';
+import { isBilled, nextOccurrence, occurrencesBetween } from '../modules/recurring/service.ts';
 import { accountBalances } from './ledger.ts';
 
 /** Akun yang uangnya siap dipakai (tabungan dan kartu kredit tidak dihitung). */
@@ -37,11 +37,11 @@ export async function safeToSpend(userId: string, today: string, paydayDay = 1):
     accountBalances(userId, today),
     prisma.recurringTransaction.findMany({
       where: { userId, isActive: true, OR: [{ type: 'EXPENSE' }, { type: 'INCOME', kind: 'SALARY' }] },
-      select: { id: true, type: true, mode: true, amount: true, accountId: true, frequency: true, interval: true, startDate: true, endDate: true },
+      select: { id: true, type: true, mode: true, amount: true, accountId: true, frequency: true, interval: true, startDate: true, endDate: true, nextRunDate: true },
     }),
-    // Tagihan rutin yang dibayar hari ini tidak memakan jatah harian.
+    // Tagihan rutin dan utang yang dibayar hari ini sudah disisihkan (bills), jadi tidak memakan jatah harian.
     prisma.transaction.aggregate({
-      where: { userId, status: 'COMPLETED', type: 'EXPENSE', recurringId: null, date: toDbDate(today), account: { type: { in: [...SPENDABLE] } } },
+      where: { userId, status: 'COMPLETED', type: 'EXPENSE', recurringId: null, debtPayment: null, date: toDbDate(today), account: { type: { in: [...SPENDABLE] } } },
       _sum: { amount: true },
     }),
   ]);
@@ -71,9 +71,14 @@ export async function safeToSpend(userId: string, today: string, paydayDay = 1):
     where: { status: 'SCHEDULED', dueDate: { lt: toDbDate(payday) }, debt: { userId, kind: 'PAYABLE' } },
     _sum: { amount: true },
   });
-  let due = Number(inst._sum.amount ?? 0);
+  // Utang sekali bayar: sisanya disisihkan bila jatuh tempo sebelum gajian.
+  const lump = await prisma.debt.findMany({
+    where: { userId, kind: 'PAYABLE', isInstallment: false, status: { not: 'PAID' }, dueDate: { lt: toDbDate(payday) } },
+    select: { principal: true, payments: { select: { amount: true } } },
+  });
+  let due = Number(inst._sum.amount ?? 0) + lump.reduce((s, d) => s + Number(d.principal) - d.payments.reduce((a, p) => a + Number(p.amount), 0), 0);
   for (const r of bills) {
-    const dates = occurrencesBetween(r, r.mode === 'REMINDER' ? since : today, addDays(payday, -1));
+    const dates = occurrencesBetween(r, r.mode === 'REMINDER' ? since : today, addDays(payday, -1)).filter((d) => isBilled(r, d));
     due += dates.filter((d) => !paidSet.has(`${r.id}|${d}`)).length * Number(r.amount);
   }
 

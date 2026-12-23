@@ -67,9 +67,9 @@ describe('Laporan', () => {
 
   it('rata-rata pada rentang yang dirinci harian disebut per hari, walau lebih dari sebulan', async () => {
     const u = await registerUser(app);
-    await u.call('POST', '/transactions', { type: 'EXPENSE', name: 'Belanja', amount: 610_000, date: '2026-11-10', time: '09:00', tags: [], accountId: u.cash.id, categoryId: u.category('Kebutuhan Pokok').id });
-    // 1 Nov – 31 Des = 61 hari.
-    const r = await report(u, 'expense', 'from=2026-11-01&to=2026-12-31');
+    await u.call('POST', '/transactions', { type: 'EXPENSE', name: 'Belanja', amount: 610_000, date: '2026-10-10', time: '09:00', tags: [], accountId: u.cash.id, categoryId: u.category('Kebutuhan Pokok').id });
+    // 1 Okt – 30 Nov = 61 hari, semuanya sudah lewat.
+    const r = await report(u, 'expense', 'from=2026-10-01&to=2026-11-30');
     expect(item(r, 'avg')).toMatchObject({ value: 10_000, label: 'Rata-rata per hari' });
   });
 

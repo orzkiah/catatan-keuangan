@@ -11,15 +11,18 @@ const AccountType = z.enum(['CASH', 'BANK', 'EWALLET', 'DIGITAL_WALLET', 'SAVING
 const color = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Warna harus format #RRGGBB.');
 const isoDateSchema = z.string().refine(isValidISODate, 'Tanggal tidak valid.');
 
-const AccountBody = z.object({
+// Tanpa nilai bawaan: .partial() tetap mengisi .default(), sehingga mengubah satu kolom (mis. arsip) menimpa kolom lain.
+const AccountFields = z.object({
   name: z.string().trim().min(1, 'Nama akun wajib diisi.').max(60),
   type: AccountType,
-  initialBalance: z.number().int('Saldo awal harus bilangan bulat.').min(-MAX_AMOUNT).max(MAX_AMOUNT).default(0),
+  initialBalance: z.number().int('Saldo awal harus bilangan bulat.').min(-MAX_AMOUNT).max(MAX_AMOUNT),
   description: z.string().trim().max(255).nullish(),
-  color: color.default('#2D4BFF'),
-  icon: z.string().max(40).default('wallet'),
+  color,
+  icon: z.string().max(40),
 });
-const AccountUpdate = AccountBody.partial().extend({ isArchived: z.boolean().optional() });
+const f = AccountFields.shape;
+const AccountBody = AccountFields.extend({ initialBalance: f.initialBalance.default(0), color: f.color.default('#2D4BFF'), icon: f.icon.default('wallet') });
+const AccountUpdate = AccountFields.partial().extend({ isArchived: z.boolean().optional() });
 const ReconcileBody = z.object({
   actualBalance: z.number().int().min(-MAX_AMOUNT).max(MAX_AMOUNT),
   date: isoDateSchema.optional(),

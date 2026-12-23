@@ -77,6 +77,9 @@ export default function TransactionsScreen() {
     return [...map.entries()].map(([date, items]) => ({ date, items }));
   }, [data, filters.sort]);
 
+  // Transaksi terakhir di halaman terakhir dihapus: mundur ke halaman yang masih ada isinya.
+  if (data && page > Math.max(1, data.totalPages)) setPage(Math.max(1, data.totalPages));
+
   const activeCount = [filters.categoryId, filters.accountId, filters.status, filters.from || filters.to, filters.sort !== 'date_desc' ? 1 : null].filter(Boolean).length;
 
   return (
@@ -164,7 +167,7 @@ export default function TransactionsScreen() {
                 {formatWithDay(g.date)}
               </Text>
               <Text variant="caption" color="textMuted">
-                {formatRupiah(dayNet(g.items), { sign: true })}
+                {formatRupiah(dayNet(g, data), { sign: true })}
               </Text>
             </View>
           ) : null}
@@ -271,7 +274,9 @@ export default function TransactionsScreen() {
 }
 
 /** Pemasukan − pengeluaran dalam satu hari (transfer & penyesuaian tidak dihitung). */
-function dayNet(items: { type: string; amount: number }[]) {
+function dayNet({ date, items }: { date: string | null; items: { type: string; amount: number }[] }, data?: TransactionList) {
+  const day = data?.days?.find((d) => d.date === date);
+  if (day) return day.income - day.expense;
   return items.reduce((s, t) => s + (t.type === 'INCOME' ? t.amount : t.type === 'EXPENSE' ? -t.amount : 0), 0);
 }
 

@@ -4,7 +4,7 @@ import { addDays, isValidISODate, todayJakarta } from '../../../../shared/dates.
 import { MAX_AMOUNT } from '../../../../shared/money.ts';
 import { prisma } from '../../db.ts';
 import { badRequest, notFound } from '../../lib/errors.ts';
-import { toDbDate } from '../../lib/serialize.ts';
+import { isoDate, toDbDate } from '../../lib/serialize.ts';
 import { attachmentKeys, removeFiles } from '../attachments/routes.ts';
 import { afterExpenseChange } from '../budgets/service.ts';
 import { serializeTx, txInclude } from '../transactions/service.ts';
@@ -78,13 +78,16 @@ export async function recurringRoutes(app: FastifyInstance) {
 
   app.put('/recurring/:id', async (req) => {
     const { id } = Id.parse(req.params);
-    await getOwnedRecurring(req.userId, id);
+    const old = await getOwnedRecurring(req.userId, id);
     const v = RecurringBody.parse(req.body);
     await validateRecurringRefs(req.userId, v);
     // Perubahan berlaku mulai hari ini: kejadian lampau yang sudah tercatat tidak diubah dan tidak dibuat ulang.
+    // Tagihan yang jadwalnya tidak berubah (mis. hanya nominalnya) tetap menagih tunggakan lama.
+    const sameSchedule =
+      v.mode === 'REMINDER' && old.mode === v.mode && old.isActive && old.frequency === v.frequency && old.interval === v.interval && isoDate(old.startDate) === v.startDate;
     const today = todayJakarta();
     const next = nextOccurrence({ ...v, endDate: v.endDate ?? null }, v.startDate > today ? v.startDate : today) ?? addDays(today, 1);
-    await prisma.recurringTransaction.update({ where: { id }, data: { ...recurringData(v), nextRunDate: toDbDate(next) } });
+    await prisma.recurringTransaction.update({ where: { id }, data: { ...recurringData(v), ...(sameSchedule ? {} : { nextRunDate: toDbDate(next) }) } });
     await runRecurring({ userId: req.userId, log: req.log });
     return { recurring: await serializeRecurring(await getOwnedRecurring(req.userId, id)) };
   });
@@ -94,6 +97,7 @@ export async function recurringRoutes(app: FastifyInstance) {
     await getOwnedRecurring(req.userId, id);
     // Transaksi yang sudah tercatat tetap ada (relasi di-set NULL), hanya jadwalnya yang dihapus.
     await prisma.recurringTransaction.delete({ where: { id } });
+    await prisma.notification.deleteMany({ where: { userId: req.userId, link: `/recurring/${id}` } });
     return reply.status(204).send();
   });
 

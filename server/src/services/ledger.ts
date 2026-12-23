@@ -1,6 +1,7 @@
 // Satu-satunya tempat rumus saldo. Lihat docs/01 §1.5:
 // saldo = saldo_awal + pemasukan − pengeluaran + transfer_masuk − transfer_keluar ± penyesuaian
 // Hanya transaksi berstatus COMPLETED dengan tanggal ≤ asOf yang dihitung.
+import { todayJakarta } from '../../../shared/dates.ts';
 import { prisma } from '../db.ts';
 import { toDbDate } from '../lib/serialize.ts';
 
@@ -31,12 +32,21 @@ export async function accountBalances(userId: string, asOf: string): Promise<Map
   return new Map(rows.map((r) => [r.id, Number(r.balance)]));
 }
 
-/** Total saldo seluruh akun (opsional: satu akun saja). */
+/**
+ * Total saldo seluruh akun (opsional: satu akun saja). Uang yang tersisa di akun arsip tidak dihitung, sama seperti di layar Akun.
+ * Yang dikurangi sisa SAAT INI, bukan saldo pada asOf: akun yang dikosongkan lalu diarsipkan tetap ada di grafik masa lalu,
+ * sehingga memindahkan uangnya ke akun lain tidak terlihat sebagai kenaikan saldo.
+ */
 export async function totalBalance(userId: string, asOf: string, accountId?: string): Promise<number> {
   const map = await accountBalances(userId, asOf);
   if (accountId) return map.get(accountId) ?? 0;
   let sum = 0;
   for (const v of map.values()) sum += v;
+  const archived = await prisma.account.findMany({ where: { userId, isArchived: true }, select: { id: true } });
+  if (archived.length) {
+    const now = await accountBalances(userId, todayJakarta());
+    for (const a of archived) sum -= now.get(a.id) ?? 0;
+  }
   return sum;
 }
 

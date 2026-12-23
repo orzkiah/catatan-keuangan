@@ -1,31 +1,29 @@
 // Transaksi terdeteksi dari notifikasi bank/e-wallet (Android). Disimpan di HP sampai dicatat atau diabaikan.
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
-import { isTransferPair, parseBankNotif, WATCH_PREFIXES, type NotifGuess, type RawNotif } from '@shared/bankNotif';
-import { nowTimeJakarta, todayJakarta } from '@shared/dates';
+import { addNotifs, WATCH_PREFIXES, type Detected, type NotifLog, type RawNotif } from '@shared/bankNotif';
 import { readJSON, writeJSON } from '@/lib/persist';
 import reader from '../../../modules/notif-reader';
 
-export type Detected = NotifGuess & { id: string; pkg: string; at: number; date: string; time: string; raw: string };
+export type { Detected };
 
 const FILE = 'detected';
-const MAX = 50;
+const LOG_FILE = 'detected-log';
 let items: Detected[] = [];
+/** Diagnosa: notifikasi bank/e-wallet terakhir yang sampai ke Rupialog dan hasil bacanya. */
+let log: NotifLog[] = [];
 let loaded = false;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
-const save = () => writeJSON(FILE, items);
-
-/** Diagnosa: notifikasi bank/e-wallet terakhir yang sampai ke Rupialog dan hasil bacanya. */
-export type LogEntry = { pkg: string; title: string; text: string; at: number; result: 'saved' | 'skipped' | 'dupe' | 'paired' };
-const LOG_FILE = 'detected-log';
-let log: LogEntry[] = [];
-const logListeners = new Set<() => void>();
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => void listeners.delete(l);
+};
 
 /** Modul native ada (APK baru di Android)? */
 export const autoCaptureSupported = !!reader;
 
-export function autoCaptureEnabled(): boolean {
+function allowed(): boolean {
   try {
     return !!reader?.isEnabled();
   } catch {
@@ -37,59 +35,64 @@ export function openAutoCaptureSettings() {
   reader?.openSettings();
 }
 
-/** Ambil notifikasi yang terkumpul di layanan native, urai, lalu tambahkan ke daftar terdeteksi. */
-export async function syncDetected() {
+/** stuck = izinnya ada, tapi Android memutus layanannya (biasanya penghemat baterai): selama itu tidak ada yang tercatat. */
+export type CaptureStatus = 'off' | 'on' | 'stuck';
+let status: CaptureStatus = allowed() ? 'on' : 'off';
+let downSince = 0;
+let triedAt = 0;
+
+function checkStatus() {
+  const now = Date.now();
+  const on = allowed();
+  // APK lama tidak punya isConnected; di sana hanya izinnya yang bisa diperiksa.
+  const down = on && reader?.isConnected?.() === false;
+  downSince = down ? downSince || now : 0;
+  const downFor = down ? now - downSince : 0;
+  // Sesudah aplikasi dibuka, Android sendiri butuh sebentar untuk menyambung. Lewat dari itu diminta; baru disebut putus bila tetap gagal.
+  if (downFor > 3_000 && now - triedAt > 60_000) {
+    triedAt = now;
+    reader?.reconnect?.();
+  }
+  const next = !on ? 'off' : downFor > 10_000 ? 'stuck' : 'on';
+  if (next === status) return;
+  status = next;
+  emit();
+}
+
+let running: Promise<void> | null = null;
+/**
+ * Ambil notifikasi yang terkumpul di layanan native, urai, lalu tambahkan ke daftar terdeteksi.
+ * Satu jalur saja: dua panggilan bersamaan saat aplikasi dibuka bisa menimpa draf baru dengan isi berkas lama.
+ */
+export function syncDetected(): Promise<void> {
+  running ??= sync().finally(() => (running = null));
+  return running;
+}
+
+async function sync() {
   if (!loaded) {
-    items = (await readJSON<Detected[]>(FILE)) ?? [];
-    log = (await readJSON<LogEntry[]>(LOG_FILE)) ?? [];
-    rules = (await readJSON<Record<string, Rule>>(RULES_FILE)) ?? {};
+    const [i, l, r] = await Promise.all([readJSON<Detected[]>(FILE), readJSON<NotifLog[]>(LOG_FILE), readJSON<Record<string, Rule>>(RULES_FILE)]);
+    if (!loaded) [items, log, rules] = [i ?? [], l ?? [], r ?? {}];
     loaded = true;
     emit();
+    try {
+      // Layanan hanya menyimpan notifikasi dari aplikasi di daftar ini; dikirim dari JS agar bisa diperbarui lewat OTA.
+      reader?.setWatch(WATCH_PREFIXES);
+    } catch {
+      return;
+    }
   }
-  if (!reader) return;
-  try {
-    // Selalu kirim daftar aplikasi: layanan hanya menyimpan notifikasi dari aplikasi di daftar ini.
-    reader.setWatch(WATCH_PREFIXES);
-  } catch {
-    return;
-  }
-  if (!autoCaptureEnabled()) return;
   let raw: RawNotif[] = [];
   try {
-    raw = JSON.parse(reader.takePending()) as RawNotif[];
+    checkStatus();
+    if (reader && status !== 'off') raw = JSON.parse(reader.takePending()) as RawNotif[];
   } catch {
     return;
   }
-  const fresh: Detected[] = [];
-  const entries: LogEntry[] = [];
-  let paired = false;
-  for (const n of raw) {
-    const g = parseBankNotif(n);
-    const id = g ? `${n.pkg}:${n.at}:${g.amount}` : '';
-    const dupe = !!g && (items.some((i) => i.id === id) || fresh.some((i) => i.id === id));
-    // Keluar dari satu aplikasi + masuk ke aplikasi lain, nominal sama: satu transfer antar-akun sendiri.
-    const mate = g && !dupe ? [...fresh, ...items].find((i) => (!i.otherBrand || i.otherBrand === g.brand) && (!g.otherBrand || g.otherBrand === i.brand) && isTransferPair(i, { ...g, at: n.at })) : undefined;
-    entries.push({ pkg: n.pkg, title: n.title, text: n.text.slice(0, 300), at: n.at, result: !g ? 'skipped' : dupe ? 'dupe' : mate ? 'paired' : 'saved' });
-    if (!g || dupe) continue;
-    if (mate) {
-      if (mate.type === 'INCOME') Object.assign(mate, { type: 'EXPENSE', otherBrand: mate.brand, brand: g.brand, counterpart: g.counterpart ?? mate.counterpart });
-      else mate.otherBrand = g.brand;
-      mate.raw = `${mate.raw}\n${n.title} — ${n.text}`.slice(0, 400);
-      paired = true;
-      continue;
-    }
-    const d = new Date(n.at || Date.now());
-    fresh.push({ ...g, id, pkg: n.pkg, at: n.at, date: todayJakarta(d), time: nowTimeJakarta(d), raw: `${n.title} — ${n.text}`.slice(0, 300) });
-  }
-  if (entries.length) {
-    log = [...entries.reverse(), ...log].slice(0, 20);
-    await writeJSON(LOG_FILE, log);
-    logListeners.forEach((l) => l());
-  }
-  if (!fresh.length && !paired) return;
-  items = [...fresh.reverse(), ...items].slice(0, MAX);
-  await save();
+  if (!raw.length) return;
+  ({ items, log } = addNotifs(raw, items, log));
   emit();
+  await Promise.all([writeJSON(FILE, items), writeJSON(LOG_FILE, log)]);
 }
 
 /** Pilihan pengguna untuk penerima/petunjuk yang sama, dipakai lagi lain kali (nama & kategori). */
@@ -113,36 +116,40 @@ export async function saveRule(key: string, rule: Rule) {
 export async function resolveDetected(id: string) {
   if (!items.some((i) => i.id === id)) return;
   items = items.filter((i) => i.id !== id);
-  await save();
+  emit();
+  await writeJSON(FILE, items);
+}
+
+/** Akun lain masuk di HP ini: draf, riwayat, dan kebiasaan pemilik sebelumnya tidak ikut. Berkasnya dihapus di lib/auth. */
+export function forgetDetected() {
+  [items, log, rules, loaded] = [[], [], {}, true];
+  try {
+    reader?.setWatch(WATCH_PREFIXES);
+    reader?.takePending();
+  } catch {
+    // Modul lama/rusak: tidak ada antrean yang perlu dibuang.
+  }
   emit();
 }
 
-export function useDetected(): Detected[] {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => items,
-  );
-}
+export const useDetected = () => useSyncExternalStore(subscribe, () => items);
+export const useDetectedLog = () => useSyncExternalStore(subscribe, () => log);
+export const useAutoCaptureStatus = () => useSyncExternalStore(subscribe, () => status);
 
-export function useDetectedLog(): LogEntry[] {
-  return useSyncExternalStore(
-    (l) => {
-      logListeners.add(l);
-      return () => logListeners.delete(l);
-    },
-    () => log,
-  );
-}
-
-/** Pasang sekali di layout: ambil notifikasi baru saat aplikasi dibuka atau kembali aktif. */
+/** Pasang sekali di layout: ambil notifikasi baru saat aplikasi dibuka, kembali aktif, dan selama terbuka. */
 export function AutoCaptureSync() {
   useEffect(() => {
     void syncDetected();
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && void syncDetected());
-    return () => sub.remove();
+    if (!reader) return;
+    const tick = () => {
+      if (AppState.currentState === 'active') void syncDetected();
+    };
+    const sub = AppState.addEventListener('change', tick);
+    const timer = setInterval(tick, 5_000);
+    return () => {
+      sub.remove();
+      clearInterval(timer);
+    };
   }, []);
   return null;
 }

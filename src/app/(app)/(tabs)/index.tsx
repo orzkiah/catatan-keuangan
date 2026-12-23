@@ -28,6 +28,7 @@ import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
 
 export default function DashboardScreen() {
+  'use no memo'; // todayJakarta() dan tanggal gajian berubah tanpa props/state baru: jangan dibekukan React Compiler
   const api = useApi();
   const { isDesktop } = useBreakpoint();
   const [picked, setPeriod] = useState<Period>(() => periodRange('month', todayJakarta()));
@@ -241,7 +242,7 @@ function DashboardBody({ d, isDesktop, periodRow }: { d: Dashboard; isDesktop: b
         </Card>
 
         <Animated.View entering={FadeInDown.delay(320).duration(450)} style={[styles.chartCard, isDesktop && styles.chartCardDesktop]}>
-          <BalanceTrend points={d.charts.balanceTrend.map((p) => ({ label: formatShort(p.date), value: p.balance }))} />
+          <BalanceTrend points={d.charts.balanceTrend.map((p) => ({ label: formatShort(p.date), value: p.balance }))} start={d.charts.startBalance} />
         </Animated.View>
 
         <Card style={[styles.chartCard, isDesktop && styles.chartCardDesktop]}>

@@ -23,7 +23,9 @@ export function registerErrorHandler(app: FastifyInstance) {
     }
     const pe = err as PrismaLikeError;
     if (pe.code === 'P2002') {
-      return reply.status(409).send({ error: { code: 'CONFLICT', message: 'Data dengan nama/kunci yang sama sudah ada.' } });
+      // Semua batasan unik untuk nama berakhiran _name_key (accounts_user_id_name_key, dst.).
+      const message = err.message.includes('_name_key') ? 'Nama ini sudah dipakai. Gunakan nama lain.' : 'Data yang sama sudah tersimpan.';
+      return reply.status(409).send({ error: { code: 'CONFLICT', message } });
     }
     if (pe.code === 'P2003') {
       return reply

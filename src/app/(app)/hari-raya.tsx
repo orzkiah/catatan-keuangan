@@ -8,7 +8,7 @@ import { Button, Card, DateField, Divider, IconTile, MoneyField, Screen, Segment
 import { accountOptions, refreshFinance, useAccounts, useCategories, useRecurring } from '@/features/data';
 import { shortDate } from '@/features/savings/GoalCard';
 import { GoalForm } from '@/features/savings/forms';
-import { errorMessage, fieldErrors, useApi } from '@/lib/auth';
+import { errorMessage, fieldErrors, useApi, useAuth } from '@/lib/auth';
 import { readJSON, writeJSON } from '@/lib/persist';
 import type { Category, Recurring } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -252,14 +252,17 @@ const PRICE_FILE = 'zakat-gold-price';
 
 function ZakatCard({ cats, income: defaultIncome, wealth: defaultWealth }: { cats?: Category[]; income: number; wealth: number }) {
   const [gold, setGold] = useState<number | null>(null);
-  const [income, setIncome] = useState<number | null>(null);
-  const [wealth, setWealth] = useState<number | null>(null);
+  // undefined = belum disentuh (pakai angka otomatis); null = sengaja dikosongkan.
+  const [income, setIncome] = useState<number | null>();
+  const [wealth, setWealth] = useState<number | null>();
+  const { hideAmounts } = useAuth();
   // Harga emas terakhir diingat di perangkat; harga berubah tiap hari, jadi pengguna yang mengisinya.
   useEffect(() => {
     readJSON<number>(PRICE_FILE).then((v) => v && setGold(v));
   }, []);
-  const inc = income ?? defaultIncome;
-  const wl = wealth ?? defaultWealth;
+  const inc = income === undefined ? defaultIncome : (income ?? 0);
+  const wl = wealth === undefined ? defaultWealth : (wealth ?? 0);
+  const shown = (typed: number | null | undefined, auto: number) => (typed === undefined ? (hideAmounts ? null : auto || null) : typed);
   const nisab = gold ? gold * NISAB_GRAM : 0;
   const zIncome = nisab && inc >= nisab / 12 ? inc * RATE : 0;
   const zWealth = nisab && wl >= nisab ? wl * RATE : 0;
@@ -293,8 +296,8 @@ function ZakatCard({ cats, income: defaultIncome, wealth: defaultWealth }: { cat
         />
         {gold ? (
           <>
-            <MoneyField label="Penghasilan bulan ini" value={inc || null} onChange={setIncome} hint={defaultIncome && income === null ? 'Diisi dari jadwal gaji & pemasukan rutin' : undefined} />
-            <MoneyField label="Total harta (saldo & tabungan)" value={wl || null} onChange={setWealth} hint={wealth === null ? 'Diisi dari total saldo semua akun' : undefined} />
+            <MoneyField label="Penghasilan bulan ini" value={shown(income, defaultIncome)} onChange={setIncome} hint={defaultIncome && income === undefined ? 'Memakai jadwal gaji & pemasukan rutin' : undefined} />
+            <MoneyField label="Total harta (saldo & tabungan)" value={shown(wealth, defaultWealth)} onChange={setWealth} hint={wealth === undefined ? 'Memakai total saldo semua akun' : undefined} />
           </>
         ) : null}
       </View>

@@ -256,6 +256,8 @@ describe('Notifikasi & pengingat', () => {
     });
     await u.call('POST', '/debts', { kind: 'PAYABLE', counterparty: 'Bank', principal: 600_000, startDate: addDays(today, -30), isInstallment: true, installmentCount: 2, accountId: u.cash.id, recordCashflow: false });
     await u.call('POST', '/savings', { name: 'Laptop', targetAmount: 10_000_000, deadline: addMonths(today, 2) });
+    // Target baru belum bisa disebut tertinggal; yang ini sudah berjalan sebulan tanpa setoran.
+    await prisma.savingsGoal.updateMany({ where: { userId: u.user.id }, data: { createdAt: new Date(`${addMonths(today, -1)}T12:00:00+07:00`) } });
 
     const keys = await checkReminders(u.user.id, { now: '21:00' });
     const types = (await prisma.notification.findMany({ where: { userId: u.user.id } })).map((n) => n.type).sort();

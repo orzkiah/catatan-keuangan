@@ -21,8 +21,8 @@ export function registerWidget() {
   }
 }
 
-/** Simpan data terbaru (dibaca widget saat aplikasi tertutup) lalu gambar ulang widget yang terpasang. */
-export async function updateWidget(d: WidgetData) {
+/** Simpan data terbaru (dibaca widget saat aplikasi tertutup) lalu gambar ulang widget yang terpasang. null = kosongkan. */
+export async function updateWidget(d: WidgetData | null) {
   if (!lib) return;
   await writeJSON('widget', d);
   try {

@@ -102,7 +102,9 @@ function InstallmentSummary({ items }: { items: Debt[] }) {
   const active = items.filter((d) => d.kind === 'PAYABLE' && d.isInstallment && d.status !== 'PAID');
   if (!active.length) return null;
   const end = cycleEnd(todayJakarta());
-  const dueNow = active.reduce((s, d) => s + (d.nextPayment && d.nextPayment.dueDate <= end ? d.nextPayment.amount : 0), 0);
+  const dueNow = active
+    .flatMap((d) => d.dueSoon ?? (d.nextPayment ? [d.nextPayment] : []))
+    .reduce((s, p) => s + (p.dueDate <= end ? p.amount : 0), 0);
   const remaining = active.reduce((s, d) => s + d.remaining, 0);
   const interest = active.reduce((s, d) => s + (d.interest ?? 0), 0);
   return (

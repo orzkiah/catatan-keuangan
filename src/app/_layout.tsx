@@ -21,7 +21,7 @@ void SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
   const { colors, scheme } = useTheme();
-  const { status } = useAuth();
+  const { status, onboarded } = useAuth();
   const [fontsLoaded] = useFonts({
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
@@ -47,8 +47,8 @@ function RootNavigator() {
           contentStyle: { backgroundColor: colors.background },
         }}
       >
-        {/* Halaman keuangan hanya bisa dibuka setelah masuk. */}
-        <Stack.Protected guard={signedIn}>
+        {/* Halaman keuangan hanya bisa dibuka setelah masuk. Yang baru memasang aplikasi melihat perkenalan dulu. */}
+        <Stack.Protected guard={signedIn} redirectTo={onboarded ? "/login" : "/onboarding"}>
           <Stack.Screen name="(app)" />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>

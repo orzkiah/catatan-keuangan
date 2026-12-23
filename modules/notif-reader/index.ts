@@ -6,6 +6,10 @@ type NotifReader = {
   openSettings(): void;
   setWatch(keywords: string[]): void;
   takePending(): string;
+  /** Layanannya sedang tersambung ke Android? Tidak ada di APK lama. */
+  isConnected?(): boolean;
+  /** Minta Android menyambungkan layanannya lagi. Tidak ada di APK lama. */
+  reconnect?(): void;
 };
 
 export default requireOptionalNativeModule<NotifReader>('NotifReader');

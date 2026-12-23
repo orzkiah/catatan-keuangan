@@ -10,11 +10,10 @@ import { accountOptions, categoryPick, categoryPickerOptions, refreshFinance, sp
 import { errorMessage, fieldErrors, useApi, useAuth, useFetchRaw } from '@/lib/auth';
 import { uploadFile } from '@/lib/files';
 import { ocrSupported, scanReceipt, type ScanResult } from '@/lib/ocr';
-import { syncLocalNotifications } from '@/lib/localNotifications';
 import { enqueue, isNetworkError } from '@/lib/offline';
 import { resolveDetected, saveRule } from '@/features/autocapture/store';
 import { FavoriteChips, readLastPick, saveLastPick, useFavorites } from '@/features/transactions/quickEntry';
-import { PAYMENT_METHOD_LABEL, type PaymentMethod, type Transaction, type TxStatus } from '@/lib/types';
+import { PAYMENT_METHOD_LABEL, type Account, type Category, type PaymentMethod, type Transaction, type TxStatus } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, radius, spacing } from '@/theme/tokens';
 
@@ -35,6 +34,19 @@ type FormState = {
   note: string;
   tags: string[];
 };
+
+/** Pilihan yang diingat HP (terakhir, favorit, hasil deteksi) bisa menunjuk akun atau kategori yang sudah diarsipkan atau dihapus. */
+function dropGone(f: FormState, accounts?: Account[], categories?: Category[]): FormState {
+  const account = (id: string | null) => (accounts && !accounts.some((a) => a.id === id && !a.isArchived) ? null : id);
+  const cat = categories?.find((c) => c.id === f.categoryId);
+  return {
+    ...f,
+    accountId: account(f.accountId),
+    toAccountId: account(f.toAccountId),
+    categoryId: categories && !cat ? null : f.categoryId,
+    subcategoryId: categories && !cat?.subcategories.some((s) => s.id === f.subcategoryId) ? null : f.subcategoryId,
+  };
+}
 
 export default function TransactionForm() {
   // amount/name/time/accountId/detected: dikirim dari layar Transaksi terdeteksi (notifikasi bank/e-wallet).
@@ -61,7 +73,7 @@ export default function TransactionForm() {
   const accounts = useAccounts();
   const categories = useCategories();
 
-  const [form, setForm] = useState<FormState>({
+  const [draft, setForm] = useState<FormState>({
     type: params.type === 'INCOME' || params.type === 'TRANSFER' ? params.type : 'EXPENSE',
     name: params.name ?? '',
     amount: Number(params.amount) > 0 ? Number(params.amount) : null,
@@ -77,6 +89,7 @@ export default function TransactionForm() {
     note: '',
     tags: [],
   });
+  const form = editId ? draft : dropGone(draft, accounts.data?.items, categories.data?.items);
   const [tagInput, setTagInput] = useState('');
   const [moreOpen, setMoreOpen] = useState(false);
   const [errors, setErrors] = useState<Record<string, string | null | undefined>>({});
@@ -85,6 +98,8 @@ export default function TransactionForm() {
   const [loadError, setLoadError] = useState<string | null>(null);
   // Satu kunci idempotensi per form: tekan "Simpan" berkali-kali tetap hanya satu transaksi.
   const requestId = useRef(Crypto.randomUUID());
+  // Notifikasi bank asal isian ini; hanya berlaku untuk transaksi pertama yang disimpan dari form ini.
+  const source = useRef({ detected: params.detected, ruleKey: params.ruleKey });
 
   const favorites = useFavorites();
   const fetchRaw = useFetchRaw();
@@ -199,11 +214,24 @@ export default function TransactionForm() {
     return !Object.values(e).some(Boolean);
   };
 
+  const finish = (addAnother: boolean) => {
+    const { detected, ruleKey } = source.current;
+    if (detected) void resolveDetected(detected);
+    // Ingat nama & kategori pilihan pengguna untuk penerima yang sama berikutnya.
+    if (ruleKey && form.type !== 'TRANSFER') void saveRule(ruleKey, { name: form.name.trim(), categoryId: form.categoryId, subcategoryId: form.subcategoryId });
+    if (!addAnother) return close();
+    source.current = { detected: undefined, ruleKey: undefined };
+    requestId.current = Crypto.randomUUID();
+    setReceipt(null);
+    setForm((f) => ({ ...f, name: '', amount: null, note: '', tags: [], time: nowTimeJakarta() }));
+  };
+
   const save = async (addAnother = false) => {
     if (saving || !validate()) return;
     setSaving(true);
     const body = {
       ...form,
+      tags: addTag(),
       accountId,
       name: form.name.trim(),
       note: form.note.trim() || null,
@@ -220,26 +248,14 @@ export default function TransactionForm() {
         if (receipt) await uploadFile(fetchRaw, `/transactions/${res.transaction.id}/attachments`, receipt).catch(() => toast('Transaksi tersimpan, tapi foto struk gagal dilampirkan.', 'error'));
       }
       refreshFinance();
-      // Pengingat harian hari ini tidak perlu muncul lagi setelah ada transaksi.
-      void syncLocalNotifications(api).catch(() => undefined);
-      if (params.detected) void resolveDetected(params.detected);
-      // Ingat nama & kategori pilihan pengguna untuk penerima yang sama berikutnya.
-      if (params.ruleKey && form.type !== 'TRANSFER') void saveRule(params.ruleKey, { name: body.name, categoryId: form.categoryId, subcategoryId: form.subcategoryId });
       toast(editId ? 'Transaksi diperbarui' : 'Transaksi tersimpan');
-      if (addAnother) {
-        requestId.current = Crypto.randomUUID();
-        setForm((f) => ({ ...f, name: '', amount: null, note: '', tags: [], time: nowTimeJakarta() }));
-      } else close();
+      finish(addAnother);
     } catch (e) {
       // Tanpa sinyal: transaksi baru disimpan di HP dan dikirim otomatis saat online (edit tetap butuh koneksi).
       if (!editId && isNetworkError(e)) {
         await enqueue({ id: requestId.current, path: '/transactions', body, label: body.name, owner: user?.id ?? '' });
-        if (params.detected) void resolveDetected(params.detected);
-        toast('Tanpa sinyal — transaksi disimpan di HP dan dikirim otomatis saat online.', 'info');
-        if (addAnother) {
-          requestId.current = Crypto.randomUUID();
-          setForm((f) => ({ ...f, name: '', amount: null, note: '', tags: [], time: nowTimeJakarta() }));
-        } else close();
+        toast(`Tanpa sinyal — transaksi disimpan di HP dan dikirim otomatis saat online.${receipt ? ' Foto struknya tidak ikut; lampirkan lagi nanti.' : ''}`, receipt ? 'warning' : 'info');
+        finish(addAnother);
         return;
       }
       setErrors(fieldErrors(e));
@@ -264,9 +280,11 @@ export default function TransactionForm() {
   };
 
   const addTag = () => {
-    const t = tagInput.trim().toLowerCase().replace(/,/g, '');
-    if (t && !form.tags.includes(t) && form.tags.length < 10) set('tags', [...form.tags, t]);
+    const t = tagInput.trim().toLowerCase().replace(/,/g, '').slice(0, 40);
+    const next = t && !form.tags.includes(t) && form.tags.length < 10 ? [...form.tags, t] : form.tags;
+    set('tags', next);
     setTagInput('');
+    return next;
   };
 
   const onTimeChange = (v: string) => {

@@ -18,6 +18,8 @@ import { badRequest, notFound } from '../../lib/errors.ts';
 
 export const MAX_SIZE = 5 * 1024 * 1024;
 const MAX_PER_TX = 10;
+/** Berkas disimpan di database yang dipakai bersama; satu pengguna tidak boleh menghabiskannya. ±150 foto struk setelah diperkecil. */
+const MAX_PER_USER = 30 * 1024 * 1024;
 const URL_TTL_SECONDS = 600;
 const root = path.resolve(env.UPLOAD_DIR);
 
@@ -35,7 +37,8 @@ function sniff(buf: Buffer): { mime: string; ext: string } | null {
  *  HEIC dan PDF disimpan apa adanya; bila hasilnya tidak lebih kecil, berkas asli yang dipakai. */
 export async function shrink(buf: Buffer, kind: { mime: string; ext: string }, max: number) {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(kind.mime)) return { buf, kind };
-  const out = await sharp(buf)
+  // Batas piksel: PNG kecil bisa mengembang jadi ratusan megapiksel dan menghabiskan memori server.
+  const out = await sharp(buf, { limitInputPixels: 50_000_000 })
     .rotate()
     .resize(max, max, { fit: 'inside', withoutEnlargement: true })
     .flatten({ background: '#ffffff' })
@@ -188,6 +191,8 @@ export async function attachmentRoutes(app: FastifyInstance) {
       if (!req.isMultipart()) throw badRequest('Kirim berkas sebagai multipart/form-data dengan nama field "file".');
       const count = await prisma.attachment.count({ where });
       if (count >= MAX_PER_TX) throw badRequest(`Maksimal ${MAX_PER_TX} lampiran per ${owners[kind].label.toLowerCase()}.`);
+      const used = await prisma.attachment.aggregate({ where: { userId: req.userId }, _sum: { size: true } });
+      if ((used._sum.size ?? 0) >= MAX_PER_USER) throw badRequest('Ruang lampiran Anda sudah penuh (30 MB). Hapus lampiran lama untuk menambah yang baru.');
       const file = await req.file();
       if (!file) throw badRequest('Berkas belum dipilih.');
       const buf = await file.toBuffer().catch((e: { code?: string }) => {

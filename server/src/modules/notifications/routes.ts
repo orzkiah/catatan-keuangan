@@ -19,10 +19,10 @@ export async function notificationRoutes(app: FastifyInstance) {
     const q = z.object({ unread: z.enum(['true', 'false']).optional(), limit: z.coerce.number().int().min(1).max(100).default(50) }).parse(req.query);
     // Pengingat diperiksa juga saat daftar dibuka, agar tidak menunggu putaran penjadwal berikutnya.
     await checkReminders(req.userId).catch((e) => req.log.error(e, 'Gagal membuat pengingat'));
-    const where = { userId: req.userId, ...(q.unread === 'true' ? { readAt: null } : {}) };
+    const where = { userId: req.userId, dismissedAt: null, ...(q.unread === 'true' ? { readAt: null } : {}) };
     const [items, unreadCount] = await Promise.all([
       prisma.notification.findMany({ where, orderBy: { createdAt: 'desc' }, take: q.limit }),
-      prisma.notification.count({ where: { userId: req.userId, readAt: null } }),
+      prisma.notification.count({ where: { userId: req.userId, dismissedAt: null, readAt: null } }),
     ]);
     return {
       unreadCount,
@@ -58,7 +58,8 @@ export async function notificationRoutes(app: FastifyInstance) {
 
   app.delete('/notifications/:id', async (req, reply) => {
     const { id } = z.object({ id: z.uuid() }).parse(req.params);
-    const { count } = await prisma.notification.deleteMany({ where: { id, userId: req.userId } });
+    // Ditandai, bukan dihapus: pengingat yang sama (dedupeKey) akan dibuat lagi bila barisnya hilang.
+    const { count } = await prisma.notification.updateMany({ where: { id, userId: req.userId, dismissedAt: null }, data: { dismissedAt: new Date() } });
     if (!count) throw notFound('Notifikasi tidak ditemukan.');
     return reply.status(204).send();
   });

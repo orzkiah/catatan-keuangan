@@ -143,7 +143,7 @@ export default function GoalDetail() {
                   g.requiredPerMonth !== null && {
                     label: 'Agar tepat waktu',
                     value: `${formatRupiah(g.requiredPerMonth)}/bulan`,
-                    sub: g.onTrack === false ? 'Setoran saat ini belum cukup' : 'Setoran saat ini sudah cukup',
+                    sub: g.onTrack === false ? 'Setoran saat ini belum cukup' : g.monthlyAverage >= g.requiredPerMonth ? 'Setoran saat ini sudah cukup' : 'Masih sesuai jadwal',
                     tone: g.onTrack === false ? 'expense' : 'income',
                   },
                   { label: 'Rata-rata setoran', value: `${formatRupiah(g.monthlyAverage)}/bulan`, sub: '3 bulan terakhir' },

@@ -38,6 +38,14 @@ export function AccountForm({ visible, onClose, account }: { visible: boolean; o
     }
   }
 
+  // Pilihan "Tagihan" hanya terlihat di kartu kredit: begitu jenisnya diganti, tandanya tidak boleh tertinggal diam-diam.
+  const changeType = (t: AccountType) => {
+    if (t === type) return;
+    if (t === 'CREDIT_CARD') setNegative(true);
+    else if (type === 'CREDIT_CARD') setNegative(!!account && account.type !== 'CREDIT_CARD' && account.initialBalance < 0);
+    setType(t);
+  };
+
   const save = async () => {
     if (!name.trim()) return setErrors({ name: 'Nama akun wajib diisi.' });
     setSaving(true);
@@ -76,7 +84,8 @@ export function AccountForm({ visible, onClose, account }: { visible: boolean; o
           // Nama yang masih kosong atau sama dengan merek sebelumnya ikut diganti; nama buatan sendiri dibiarkan.
           if (b && (!name.trim() || name === brand?.name)) setName(b.name);
           if (b) {
-            setType(b.type);
+            // Kartu kredit dari sebuah bank tetap kartu kredit.
+            if (type !== 'CREDIT_CARD') changeType(b.type);
             setColor(b.color);
           }
           setBrand(b);
@@ -86,7 +95,7 @@ export function AccountForm({ visible, onClose, account }: { visible: boolean; o
       <Select
         label="Jenis akun"
         value={type}
-        onChange={(v) => v && setType(v)}
+        onChange={(v) => v && changeType(v)}
         options={(Object.keys(ACCOUNT_TYPE_LABEL) as AccountType[]).map((t) => ({ value: t, label: ACCOUNT_TYPE_LABEL[t], icon: iconByName(ACCOUNT_TYPE_ICON[t]) }))}
       />
       <MoneyField
@@ -96,19 +105,24 @@ export function AccountForm({ visible, onClose, account }: { visible: boolean; o
         error={errors.initialBalance}
         hint={account ? 'Mengubah saldo awal akan menghitung ulang saldo saat ini.' : 'Saldo saat akun mulai dicatat.'}
       />
-      {type === 'CREDIT_CARD' ? (
-        <Select
-          label="Saldo awal berupa"
-          value={negative ? 'debt' : 'credit'}
-          onChange={(v) => setNegative(v === 'debt')}
-          options={[
-            { value: 'debt', label: 'Tagihan (saldo negatif)' },
-            { value: 'credit', label: 'Kelebihan bayar (saldo positif)' },
-          ]}
-        />
-      ) : null}
+      {type === 'CREDIT_CARD' ? <CardBalanceKind label="Saldo awal berupa" owed={negative} onChange={setNegative} /> : null}
       <TextField label="Deskripsi" value={description} onChangeText={setDescription} placeholder="Opsional, mis. nomor rekening akhir 1234" maxLength={255} />
     </Sheet>
+  );
+}
+
+/** Saldo kartu kredit: kolom nominal tidak punya tanda minus, jadi arahnya dipilih di sini. */
+export function CardBalanceKind({ label, owed, onChange }: { label: string; owed: boolean; onChange: (owed: boolean) => void }) {
+  return (
+    <Select
+      label={label}
+      value={owed ? 'debt' : 'credit'}
+      onChange={(v) => onChange(v === 'debt')}
+      options={[
+        { value: 'debt', label: 'Tagihan (saldo negatif)' },
+        { value: 'credit', label: 'Kelebihan bayar (saldo positif)' },
+      ]}
+    />
   );
 }
 

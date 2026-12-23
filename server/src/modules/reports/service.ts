@@ -10,6 +10,7 @@ import {
   formatShort,
   MONTHS_SHORT_ID,
   startOfMonth,
+  todayJakarta,
 } from '../../../../shared/dates.ts';
 import { monthSlices, previousRange } from '../../../../shared/periods.ts';
 import type { Prisma } from '../../../generated/prisma/client.ts';
@@ -123,6 +124,9 @@ async function flowReport(userId: string, f: Filters, kind: 'INCOME' | 'EXPENSE'
   const total = sum(txs);
   const before = sum(prevTxs);
   const series = seriesBy(txs, f, [kind]);
+  // Hari/bulan yang belum tiba tidak ikut membagi, supaya rata-rata bulan berjalan tidak tampak terlalu kecil.
+  const today = todayJakarta();
+  const elapsed = series.filter((s) => s.from <= today).length || series.length;
   const cats = byCategory(txs);
   const prevCats = byCategory(prevTxs);
   const largest = txs.reduce<Tx | null>((m, t) => (!m || t.amount > m.amount ? t : m), null);
@@ -132,7 +136,7 @@ async function flowReport(userId: string, f: Filters, kind: 'INCOME' | 'EXPENSE'
     summary: [
       { key: kind === 'INCOME' ? 'income' : 'expense', label: `Total ${word}`, value: total, format: 'money', previous: before, changePct: changePct(total, before) },
       { key: 'count', label: 'Jumlah transaksi', value: txs.length, format: 'number' },
-      { key: 'avg', label: series[0]?.key.length === 7 ? 'Rata-rata per bulan' : 'Rata-rata per hari', value: series.length ? Math.round(total / series.length) : 0, format: 'money' },
+      { key: 'avg', label: series[0]?.key.length === 7 ? 'Rata-rata per bulan' : 'Rata-rata per hari', value: elapsed ? Math.round(total / elapsed) : 0, format: 'money' },
       { key: 'largest', label: `${kind === 'INCOME' ? 'Pemasukan' : 'Pengeluaran'} terbesar`, value: largest ? Number(largest.amount) : null, format: 'money', hint: largest ? `${largest.name} · ${formatDMY(isoDate(largest.date))}` : undefined },
     ],
     chart: { kind: 'bars', series: [{ key: kind, label: kind === 'INCOME' ? 'Pemasukan' : 'Pengeluaran', color: kind === 'INCOME' ? COLORS.income : COLORS.expense }], points: series.map((s) => ({ label: s.label, values: s.values })) },
@@ -218,13 +222,16 @@ async function balanceReport(userId: string, f: Filters): Promise<Partial<Report
   const days = eachDay(f.from, f.to);
   const step = Math.max(1, Math.ceil(days.length / 60));
   let running = opening;
+  let max = -Infinity;
+  let min = Infinity;
   const points: { label: string; value: number }[] = [];
   days.forEach((d, i) => {
     running += changes.get(d) ?? 0;
+    // Dari semua hari, bukan dari titik grafik yang sudah dijarangkan.
+    max = Math.max(max, running);
+    min = Math.min(min, running);
     if (i % step === 0 || i === days.length - 1) points.push({ label: `${Number(d.slice(8, 10))} ${MONTHS_SHORT_ID[Number(d.slice(5, 7)) - 1]}`, value: running });
   });
-  const max = points.reduce((m, p) => Math.max(m, p.value), -Infinity);
-  const min = points.reduce((m, p) => Math.min(m, p.value), Infinity);
   return {
     summary: [
       { key: 'opening', label: 'Saldo awal periode', value: opening, format: 'money' },
@@ -265,6 +272,7 @@ async function categoryReport(userId: string, f: Filters): Promise<Partial<Repor
     });
   });
   const top = byCategory(exp);
+  const rest = top.slice(8).reduce((s, c) => s + c.total, 0);
   return {
     previousPeriod: { ...prev, label: label(prev.from, prev.to) },
     summary: [
@@ -273,7 +281,7 @@ async function categoryReport(userId: string, f: Filters): Promise<Partial<Repor
       { key: 'top', label: 'Kategori pengeluaran terbesar', value: top[0]?.total ?? null, format: 'money', hint: top[0] ? `${top[0].name} · ${pct(top[0].total, totalExp).toLocaleString('id-ID')}%` : undefined },
       { key: 'categories', label: 'Kategori terpakai', value: rows.length, format: 'number' },
     ],
-    chart: { kind: 'donut', items: top.slice(0, 8).map((c) => ({ label: c.name, value: c.total, color: c.color })) },
+    chart: { kind: 'donut', items: [...top.slice(0, 8).map((c) => ({ label: c.name, value: c.total, color: c.color })), ...(rest ? [{ label: 'Kategori lain', value: rest, color: '#9AA6D8' }] : [])] },
     table: {
       title: 'Rincian per kategori',
       columns: [
@@ -415,8 +423,10 @@ async function savingsReport(userId: string, f: Filters): Promise<Partial<Report
 
 async function debtsReport(userId: string, f: Filters): Promise<Partial<Report>> {
   const debts = await prisma.debt.findMany({ where: { userId }, include: debtInclude, orderBy: { createdAt: 'asc' } });
+  const today = todayJakarta();
   const rows = debts.map((d) => {
-    const s = serializeDebt(d, f.to);
+    // Akhir periode bisa di depan; yang belum jatuh tempo hari ini belum terlambat.
+    const s = serializeDebt(d, f.to < today ? f.to : today);
     const inPeriod = d.payments
       .filter((p) => p.status === 'PAID' && p.paidAt && isoDate(p.paidAt) >= f.from && isoDate(p.paidAt) <= f.to)
       .reduce((a, p) => a + Number(p.amount), 0);
@@ -494,7 +504,7 @@ async function accountReport(userId: string, f: Filters): Promise<Partial<Report
       { key: 'accounts', label: 'Jumlah akun', value: rows.length, format: 'number' },
       { key: 'opening', label: 'Saldo awal', value: t('opening'), format: 'money' },
       { key: 'closing', label: 'Saldo akhir', value: t('closing'), format: 'money', previous: t('opening'), changePct: changePct(t('closing'), t('opening')) },
-      { key: 'transfer', label: 'Transfer antar-akun', value: t('transferIn'), format: 'money' },
+      { key: 'transfer', label: 'Transfer antar-akun', value: sum(txs, 'TRANSFER'), format: 'money' },
     ],
     chart: {
       kind: 'bars',
@@ -526,12 +536,20 @@ async function accountReport(userId: string, f: Filters): Promise<Partial<Report
 /** Laporan bulanan/tahunan sesuai format spesifikasi. */
 async function summaryReport(userId: string, f: Filters): Promise<Partial<Report>> {
   const prev = previousRange(f.from, f.to);
+  const entries = (r: { from: string; to: string }) =>
+    prisma.savingsTransaction.findMany({
+      where: {
+        goal: { userId },
+        date: { gte: toDbDate(r.from), lte: toDbDate(r.to) },
+        ...(f.accountId ? { transaction: { OR: [{ accountId: f.accountId }, { toAccountId: f.accountId }] } } : {}),
+      },
+    });
   const [txs, prevTxs, close, savingsEntries, prevSavings] = await Promise.all([
     loadTx(userId, f, ['INCOME', 'EXPENSE', 'TRANSFER']),
     loadTx(userId, f, ['INCOME', 'EXPENSE', 'TRANSFER'], prev),
     accountBalances(userId, f.to),
-    prisma.savingsTransaction.findMany({ where: { goal: { userId }, date: { gte: toDbDate(f.from), lte: toDbDate(f.to) } } }),
-    prisma.savingsTransaction.findMany({ where: { goal: { userId }, date: { gte: toDbDate(prev.from), lte: toDbDate(prev.to) } } }),
+    entries(f),
+    entries(prev),
   ]);
   const savedOf = (es: typeof savingsEntries) => es.reduce((s, e) => s + (e.kind === 'DEPOSIT' ? 1 : -1) * Number(e.amount), 0);
   const inc = sum(txs, 'INCOME');

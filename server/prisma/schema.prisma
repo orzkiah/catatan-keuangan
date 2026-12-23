@@ -161,6 +161,8 @@ model Session {
   userAgent String?   @map("user_agent") @db.VarChar(255)
   expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
   revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  /// Sesi yang digantikan saat token dirotasi (tanpa relasi: hanya untuk membedakan jawaban hilang dari token curian).
+  parentId String? @map("parent_id") @db.Uuid
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -526,6 +528,8 @@ model Notification {
   link      String?          @db.VarChar(255)
   dedupeKey String           @map("dedupe_key") @db.VarChar(160)
   readAt    DateTime?        @map("read_at") @db.Timestamptz(6)
+  /// Dihapus pengguna. Barisnya disimpan supaya pengingat yang sama tidak dibuat lagi.
+  dismissedAt DateTime?      @map("dismissed_at") @db.Timestamptz(6)
   createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

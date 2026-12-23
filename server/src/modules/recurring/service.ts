@@ -150,6 +150,12 @@ export function occurrenceStatus(date: string, paid: boolean, today: string): Oc
   return date < today ? 'OVERDUE' : 'UPCOMING';
 }
 
+/**
+ * Tanggal yang benar-benar ditagih: sejak jadwalnya terakhir diubah atau diaktifkan lagi (nextRunDate).
+ * Tanpa ini, mengganti tanggal tagihan membuat bulan-bulan yang sudah dibayar di tanggal lama tampak terlambat.
+ */
+export const isBilled = (r: { nextRunDate: Date }, date: string) => date >= isoDate(r.nextRunDate);
+
 export async function getOwnedRecurring(userId: string, id: string) {
   const r = await prisma.recurringTransaction.findFirst({ where: { id, userId }, include: recurringInclude });
   if (!r) throw notFound('Transaksi berulang tidak ditemukan.');
@@ -167,8 +173,9 @@ export async function serializeRecurring(r: Rec, today = todayJakarta()) {
     take: 400,
   });
   const paidSet = new Set(paid.map((p) => isoDate(p.occurrenceDate!)));
-  const unpaid = r.mode === 'REMINDER' ? dates.filter((d) => !paidSet.has(d)) : [];
-  const next = r.isActive ? nextOccurrence(r, addDays(today, 1)) : null;
+  const unpaid = r.mode === 'REMINDER' ? dates.filter((d) => isBilled(r, d) && !paidSet.has(d)) : [];
+  let next = r.isActive ? nextOccurrence(r, addDays(today, 1)) : null;
+  while (next && paidSet.has(next)) next = nextOccurrence(r, addDays(next, 1));
   return {
     id: r.id,
     name: r.name,
@@ -250,8 +257,11 @@ export async function payOccurrence(userId: string, id: string, date: string, ov
   if (over.accountId && !(await prisma.account.findFirst({ where: { id: over.accountId, userId } }))) throw badRequest('Akun tidak ditemukan.');
   const existing = await prisma.transaction.findUnique({ where: { recurringId_occurrenceDate: { recurringId: id, occurrenceDate: toDbDate(date) } } });
   if (existing) return { transactionId: existing.id, created: false };
+  // Dibayar sebelum jatuh tempo → uangnya keluar hari ini. Tanggal mendatang tidak mengurangi saldo.
+  const today = todayJakarta();
+  const paidDate = over.paidDate ?? (date > today ? today : date);
   try {
-    const t = await prisma.transaction.create({ data: txData(r, date, over) });
+    const t = await prisma.transaction.create({ data: txData(r, date, { ...over, paidDate }) });
     // Pengingat untuk jadwal ini tidak relevan lagi setelah dibayar.
     await prisma.notification.deleteMany({ where: { userId, dedupeKey: { startsWith: `bill:${id}:${date}:` } } });
     if (r.type === 'EXPENSE') await afterExpenseChange(userId, [isoDate(t.date)]);

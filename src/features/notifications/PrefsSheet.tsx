@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { isValidTime } from '@shared/dates';
 import { Button, Sheet, SwitchRow, Text, TextField, useToast } from '@/components';
 import { errorMessage, useApi } from '@/lib/auth';
-import { sendTestNotification, syncLocalNotifications } from '@/lib/localNotifications';
+import { sendTestNotification } from '@/lib/localNotifications';
 import { invalidate, useQuery } from '@/lib/query';
 import type { NotificationPrefs } from '@/lib/types';
 import { spacing } from '@/theme/tokens';
@@ -45,7 +45,6 @@ export function PrefsSheet({ visible, onClose }: { visible: boolean; onClose: ()
     try {
       await api('/notifications/prefs', { method: 'PUT', body: prefs });
       invalidate(['notifications']);
-      void syncLocalNotifications(api).catch(() => undefined);
       toast('Preferensi notifikasi disimpan', 'success');
       onClose();
     } catch (e) {

@@ -2,7 +2,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { Camera, FileText, ImagePlus, Paperclip, Trash2 } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Button, Card, IconButton, Text, useConfirm, useToast } from '@/components';
 import { API_URL } from '@/lib/api';
@@ -27,6 +27,8 @@ export function Attachments({ transactionId, noteId, onChange }: { transactionId
   const { data, error, loading, refetch } = useQuery(key, () => api<{ items: Attachment[] }>(`${base}/attachments`));
   const [busy, setBusy] = useState<string | null>(null);
   const items = data?.items ?? [];
+  // Tautan berkas hanya berlaku 10 menit: ambil yang baru tiap layar dibuka dan tiap lampiran diketuk.
+  useEffect(() => invalidate([key]), [key]);
 
   const upload = async (f: PickedFile & { size?: number | null }) => {
     if (f.size && f.size > MAX) throw new Error('Ukuran berkas maksimal 5 MB.');
@@ -76,7 +78,14 @@ export function Attachments({ transactionId, noteId, onChange }: { transactionId
     }
   };
 
-  const open = (a: Attachment) => void Linking.openURL(`${API_URL}${a.url}`);
+  const open = async (a: Attachment) => {
+    try {
+      const fresh = await api<{ items: Attachment[] }>(`${base}/attachments`);
+      await Linking.openURL(`${API_URL}${(fresh.items.find((x) => x.id === a.id) ?? a).url}`);
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    }
+  };
 
   return (
     <Card style={{ gap: spacing.md }}>
@@ -102,7 +111,7 @@ export function Attachments({ transactionId, noteId, onChange }: { transactionId
         <View style={styles.grid}>
           {items.map((a) => (
             <View key={a.id} style={[styles.item, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}>
-              <Pressable accessibilityRole="link" accessibilityLabel={`Buka ${a.fileName}`} onPress={() => open(a)} style={styles.thumbWrap}>
+              <Pressable accessibilityRole="link" accessibilityLabel={`Buka ${a.fileName}`} onPress={() => void open(a)} style={styles.thumbWrap}>
                 {a.isImage && a.mimeType !== 'image/heic' ? (
                   <Image source={{ uri: `${API_URL}${a.url}` }} style={styles.thumb} resizeMode="cover" accessibilityIgnoresInvertColors />
                 ) : (

@@ -2,7 +2,7 @@
 // Sisa = pokok − Σ pembayaran berstatus PAID. Setiap pembayaran membuat transaksi arus kas:
 //   bayar utang      → PENGELUARAN Keuangan › Pembayaran utang
 //   terima piutang   → PEMASUKAN Pendapatan lainnya
-import { addMonths, todayJakarta } from '../../../../shared/dates.ts';
+import { addDays, addMonths, todayJakarta } from '../../../../shared/dates.ts';
 import { formatRupiah } from '../../../../shared/money.ts';
 import type { Prisma } from '../../../generated/prisma/client.ts';
 import { prisma } from '../../db.ts';
@@ -70,6 +70,8 @@ export function serializeDebt(d: DebtRow, today = todayJakarta()) {
     installmentsPaid: d.payments.filter((p) => p.status === 'PAID').length,
     overdueCount: overdueInstallments.length,
     nextPayment: next ? { id: next.id, dueDate: isoDate(next.dueDate), amount: Number(next.amount) } : null,
+    /** Semua yang belum dibayar sampai ±40 hari ke depan (mencakup satu periode gajian), termasuk yang terlambat. */
+    dueSoon: d.payments.filter((p) => p.status === 'SCHEDULED' && isoDate(p.dueDate) <= addDays(today, 40)).map((p) => ({ dueDate: isoDate(p.dueDate), amount: Number(p.amount) })),
     account: d.account,
     note: d.note,
     status,
@@ -192,6 +194,7 @@ export async function recordPayment(userId: string, debtId: string, v: PaymentIn
         await tx.debtPayment.create({ data: { debtId, dueDate: t.date, amount: t.amount, status: 'PAID', paidAt: t.date, transactionId: t.id } });
         const after = computeStatus(await getOwnedDebt(userId, debtId, tx), todayJakarta());
         if (Number(debt.principal) - after.paid < 0) throw badRequest(`Nominal melebihi sisa (${formatRupiah(remaining)}).`);
+        if (after.remaining === 0) await tx.notification.deleteMany({ where: { userId, dedupeKey: { startsWith: `debt:${debtId}:` } } });
       }
       await settleDebt(tx, debtId);
     });

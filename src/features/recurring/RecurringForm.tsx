@@ -43,7 +43,9 @@ export function RecurringForm({
   const [startDate, setStartDate] = useState<string | null>(todayJakarta());
   const [endDate, setEndDate] = useState<string | null>(null);
   const [mode, setMode] = useState<RecurringMode>('AUTO');
-  const [kind, setKind] = useState<RecurringKind>('OTHER');
+  // null = belum dipilih sendiri: pengeluaran yang diingatkan biasanya tagihan.
+  const [pickedKind, setPickedKind] = useState<RecurringKind | null>(null);
+  const kind = pickedKind ?? (mode === 'REMINDER' && type !== 'INCOME' ? 'BILL' : 'OTHER');
   const [isActive, setIsActive] = useState(true);
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Record<string, string | null>>({});
@@ -65,7 +67,7 @@ export function RecurringForm({
       setStartDate(item?.startDate ?? todayJakarta());
       setEndDate(item?.endDate ?? null);
       setMode(item?.mode ?? initialMode);
-      setKind(item?.kind ?? (initialMode === 'REMINDER' ? 'BILL' : 'OTHER'));
+      setPickedKind(item?.kind ?? null);
       setIsActive(item?.isActive ?? true);
       setNote(item?.note ?? '');
       setErrors({});
@@ -165,7 +167,7 @@ export function RecurringForm({
       <Select
         label="Jenis jadwal"
         value={kind}
-        onChange={(v) => v && setKind(v)}
+        onChange={(v) => v && setPickedKind(v)}
         options={(Object.keys(RECURRING_KIND_LABEL) as RecurringKind[]).filter((k) => k !== 'ARISAN' || item?.kind === 'ARISAN').map((k) => ({ value: k, label: RECURRING_KIND_LABEL[k] }))}
       />
       <Select label={type === 'TRANSFER' ? 'Dari akun' : 'Akun'} required value={acc} onChange={setAccountId} options={accountOptions(accounts.data?.items)} error={errors.accountId} />

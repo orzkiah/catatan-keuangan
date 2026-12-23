@@ -30,6 +30,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   opts.signal?.addEventListener('abort', () => ctrl.abort());
   let res: Response;
+  let text: string;
   try {
     res = await fetch(`${API_URL}${path}`, {
       method: opts.method ?? 'GET',
@@ -41,6 +42,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       signal: ctrl.signal,
     });
+    text = await res.text(); // sinyal bisa putus di tengah jawaban: tetap galat jaringan
   } catch {
     throw ctrl.signal.aborted && !opts.signal?.aborted
       ? new ApiError(0, 'TIMEOUT', 'Server belum merespons. Coba lagi sebentar lagi.')
@@ -49,7 +51,6 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     clearTimeout(timer);
   }
 
-  const text = await res.text();
   const data = text ? safeJson(text) : null;
   if (!res.ok) {
     const err = (data as { error?: { code?: string; message?: string; details?: unknown } } | null)?.error;
@@ -75,7 +76,7 @@ export async function rawRequest(path: string, init: RequestInit = {}, token?: s
     throw new ApiError(0, 'NETWORK_ERROR', 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.');
   }
   if (!res.ok) {
-    const data = safeJson(await res.text()) as { error?: { code?: string; message?: string; details?: unknown } } | null;
+    const data = safeJson(await res.text().catch(() => '')) as { error?: { code?: string; message?: string; details?: unknown } } | null;
     throw new ApiError(res.status, data?.error?.code ?? 'HTTP_ERROR', data?.error?.message ?? `Permintaan gagal (${res.status}).`, data?.error?.details);
   }
   return res;

@@ -9,7 +9,7 @@ import { LocalNotifications } from '@/lib/localNotifications';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
 
 export default function AppLayout() {
-  const { status, hideAmounts } = useAuth();
+  const { status, user, hideAmounts } = useAuth();
   const { colors } = useTheme();
   const { isDesktop } = useBreakpoint();
 
@@ -20,8 +20,8 @@ export default function AppLayout() {
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.background }}>
       {Platform.OS !== 'web' ? <LocalNotifications /> : null}
       {isDesktop ? <Sidebar /> : null}
-      {/* Ganti mode sembunyikan nominal → layar dipasang ulang agar semua angka ikut berubah (posisi navigasi tetap). */}
-      <View key={hideAmounts ? 'amounts-hidden' : 'amounts-shown'} style={{ flex: 1 }}>
+      {/* Sembunyikan nominal, mata uang, atau format tanggal diganti → layar dipasang ulang agar semua angka ikut berubah (posisi navigasi tetap). */}
+      <View key={`${hideAmounts} ${user?.currency} ${user?.dateFormat}`} style={{ flex: 1 }}>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen

@@ -203,6 +203,7 @@ export async function debtRoutes(app: FastifyInstance) {
     const { id } = idParam.parse(req.params);
     await getOwnedDebt(req.userId, id);
     await prisma.debt.delete({ where: { id } });
+    await prisma.notification.deleteMany({ where: { userId: req.userId, link: `/debt/${id}` } });
     return reply.status(204).send();
   });
 

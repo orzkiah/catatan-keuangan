@@ -24,6 +24,7 @@
   ],
   "exclude": [
     "server",
+    "output",
     "node_modules"
   ]
 }

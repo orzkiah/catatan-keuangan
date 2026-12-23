@@ -127,7 +127,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
         expense: { previous: previous.expense, changePct: change(current.expense, previous.expense) },
         net: { previous: previous.income - previous.expense },
       },
-      charts: { monthly, categoryBreakdown, balanceTrend },
+      charts: { monthly, categoryBreakdown, balanceTrend, startBalance },
       recent: recent.map(serializeTx),
       insights,
       safeToSpend: safe,

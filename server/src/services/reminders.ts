@@ -6,7 +6,7 @@ import { formatRupiah } from '../../../shared/money.ts';
 import type { Prisma } from '../../generated/prisma/client.ts';
 import { prisma } from '../db.ts';
 import { isoDate, toDbDate } from '../lib/serialize.ts';
-import { occurrencesBetween, runRecurring } from '../modules/recurring/service.ts';
+import { isBilled, occurrencesBetween, runRecurring } from '../modules/recurring/service.ts';
 import { summarizeGoal } from '../modules/savings/service.ts';
 
 export type NotificationPrefs = {
@@ -27,6 +27,26 @@ type Log = { error: (o: unknown, m: string) => void };
 
 const when = (date: string, today: string) => (date === today ? 'hari ini' : date < today ? `sejak ${formatDMY(date)} (terlambat)` : `pada ${formatDMY(date)}`);
 
+/** Cicilan dan utang/piutang sekali bayar yang belum lunas dan jatuh tempo di [from, to]. */
+async function unpaidDebts(userId: string, from: string, to: string) {
+  const dueDate = { gte: toDbDate(from), lte: toDbDate(to) };
+  const [parts, lumps] = await Promise.all([
+    prisma.debtPayment.findMany({ where: { status: { not: 'PAID' }, dueDate, debt: { userId, status: { not: 'PAID' } } }, include: { debt: true } }),
+    prisma.debt.findMany({ where: { userId, isInstallment: false, status: { not: 'PAID' }, dueDate }, include: { payments: true } }),
+  ]);
+  const base = (d: (typeof lumps)[number] | (typeof parts)[number]['debt']) => ({ payable: d.kind === 'PAYABLE', who: `${d.kind === 'PAYABLE' ? 'ke' : 'dari'} ${d.counterparty}`, link: `/debt/${d.id}` });
+  return [
+    ...parts.map((p) => ({ ...base(p.debt), key: `inst:${p.id}`, what: 'Cicilan', date: isoDate(p.dueDate), amount: Number(p.amount) })),
+    ...lumps.map((d) => ({
+      ...base(d),
+      key: `debt:${d.id}:${isoDate(d.dueDate!)}`,
+      what: d.kind === 'PAYABLE' ? 'Utang' : 'Piutang',
+      date: isoDate(d.dueDate!),
+      amount: Number(d.principal) - d.payments.reduce((s, p) => s + Number(p.amount), 0),
+    })),
+  ];
+}
+
 export async function checkReminders(userId: string, opts: { today?: string; now?: string } = {}) {
   const today = opts.today ?? todayJakarta();
   const now = opts.now ?? nowTimeJakarta();
@@ -44,7 +64,7 @@ export async function checkReminders(userId: string, opts: { today?: string; now
       if (!dates.length) continue;
       const paid = await prisma.transaction.findMany({ where: { recurringId: r.id, occurrenceDate: { in: dates.map(toDbDate) } }, select: { occurrenceDate: true } });
       const paidSet = new Set(paid.map((p) => isoDate(p.occurrenceDate!)));
-      for (const d of dates.filter((x) => !paidSet.has(x))) {
+      for (const d of dates.filter((x) => isBilled(r, x) && !paidSet.has(x))) {
         const overdue = d < today;
         notes.push({
           userId,
@@ -59,23 +79,17 @@ export async function checkReminders(userId: string, opts: { today?: string; now
     }
   }
 
-  // Cicilan utang yang mendekati/lewat jatuh tempo dan belum dibayar.
+  // Utang & piutang (cicilan maupun sekali bayar) yang mendekati/lewat jatuh tempo dan belum dibayar.
   if (prefs.installments) {
-    const due = await prisma.debtPayment.findMany({
-      where: { status: { not: 'PAID' }, dueDate: { lte: toDbDate(soon), gte: toDbDate(addDays(today, -60)) }, debt: { userId, status: { not: 'PAID' } } },
-      include: { debt: { select: { id: true, kind: true, counterparty: true } } },
-    });
-    for (const p of due) {
-      const d = isoDate(p.dueDate);
-      const overdue = d < today;
-      const payable = p.debt.kind === 'PAYABLE';
+    for (const p of await unpaidDebts(userId, addDays(today, -60), soon)) {
+      const overdue = p.date < today;
       notes.push({
         userId,
         type: 'INSTALLMENT_UNPAID',
-        title: payable ? `Cicilan ke ${p.debt.counterparty} ${overdue ? 'belum dibayar' : 'segera jatuh tempo'}` : `Cicilan dari ${p.debt.counterparty} ${overdue ? 'belum diterima' : 'segera jatuh tempo'}`,
-        body: `${formatRupiah(Number(p.amount))} jatuh tempo ${when(d, today)}.`,
-        link: `/debt/${p.debt.id}`,
-        dedupeKey: `inst:${p.id}:${overdue ? 'late' : 'soon'}`,
+        title: `${p.what} ${p.who} ${!overdue ? 'segera jatuh tempo' : p.payable ? 'belum dibayar' : 'belum diterima'}`,
+        body: `${formatRupiah(p.amount)} jatuh tempo ${when(p.date, today)}.`,
+        link: p.link,
+        dedupeKey: `${p.key}:${overdue ? 'late' : 'soon'}`,
       });
     }
   }
@@ -133,7 +147,8 @@ export async function checkReminders(userId: string, opts: { today?: string; now
     }
   }
 
-  if (notes.length) await prisma.notification.createMany({ data: notes, skipDuplicates: true });
+  // Kolom judul 120 karakter: satu nama yang terlalu panjang akan menggagalkan semua pengingat pengguna ini.
+  if (notes.length) await prisma.notification.createMany({ data: notes.map((n) => ({ ...n, title: n.title.slice(0, 120) })), skipDuplicates: true });
   return notes.map((n) => n.dedupeKey);
 }
 
@@ -171,16 +186,8 @@ export async function upcomingSchedule(userId: string, opts: { today?: string; n
     }
   }
 
-  if (prefs.installments) {
-    const due = await prisma.debtPayment.findMany({
-      where: { status: { not: 'PAID' }, dueDate: { gte: toDbDate(today), lte: toDbDate(addDays(end, BILL_LEAD_DAYS)) }, debt: { userId, status: { not: 'PAID' } } },
-      include: { debt: { select: { id: true, kind: true, counterparty: true } } },
-    });
-    for (const p of due) {
-      const payable = p.debt.kind === 'PAYABLE';
-      dueNotes(`inst:${p.id}`, isoDate(p.dueDate), payable ? `Cicilan ke ${p.debt.counterparty}` : `Cicilan dari ${p.debt.counterparty}`, `${formatRupiah(Number(p.amount))} jatuh tempo.`, `/debt/${p.debt.id}`);
-    }
-  }
+  if (prefs.installments)
+    for (const p of await unpaidDebts(userId, today, addDays(end, BILL_LEAD_DAYS))) dueNotes(p.key, p.date, `${p.what} ${p.who}`, `${formatRupiah(p.amount)} jatuh tempo.`, p.link);
 
   if (prefs.dailyReminder) {
     const t = prefs.dailyReminderTime;
@@ -208,14 +215,21 @@ export async function runScheduledJobs(log?: Log) {
   for (const u of users) await checkReminders(u.id).catch((e) => log?.error(e, 'Gagal membuat pengingat'));
 }
 
-/** Penjadwal sederhana di dalam proses server (tiap 15 menit). Tidak dijalankan saat pengujian. */
-export function startScheduler(log: Log & { info: (m: string) => void }, everyMs = 15 * 60_000) {
+/**
+ * Penjadwal sederhana di dalam proses server. Tidak dijalankan saat pengujian.
+ * Tiap jam, bukan lebih sering: setiap putaran membangunkan database Neon ±5 menit dan kuota gratisnya terbatas.
+ * Pengingat di HP dijadwalkan di perangkat, dan daftar notifikasi/tagihan diperiksa ulang saat dibuka, jadi tidak menunggu putaran ini.
+ */
+export function startScheduler(log: Log & { info: (m: string) => void }, everyMs = 60 * 60_000) {
   let running = false;
   const tick = async () => {
     if (running) return;
     running = true;
     try {
       await runScheduledJobs(log);
+    } catch (e) {
+      // Tanpa ini, satu gangguan database mematikan seluruh server.
+      log.error(e, 'Penjadwal gagal, dicoba lagi di putaran berikutnya');
     } finally {
       running = false;
     }

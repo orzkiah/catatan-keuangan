@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { formatShort, todayJakarta } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
 import { Button, Card, DateField, Divider, EmptyState, ErrorState, IconTile, Loading, MoneyField, Screen, SectionHeader, Sheet, Text, useConfirm, useToast } from '@/components';
-import { AccountForm } from '@/features/accounts/AccountForm';
+import { AccountForm, CardBalanceKind } from '@/features/accounts/AccountForm';
 import { refreshFinance } from '@/features/data';
 import { ApiError } from '@/lib/api';
 import { errorMessage, useApi } from '@/lib/auth';
@@ -27,11 +27,20 @@ export default function AccountDetail() {
   );
   const [editOpen, setEditOpen] = useState(false);
   const [reconcileOpen, setReconcileOpen] = useState(false);
-  const [actual, setActual] = useState<number | null>(null);
+  const [amount, setAmount] = useState<number | null>(null);
+  const [owed, setOwed] = useState(false);
   const [date, setDate] = useState<string | null>(todayJakarta());
   const [busy, setBusy] = useState(false);
 
   const a = data?.account;
+  const actual = amount === null ? null : owed ? -amount : amount;
+  const openReconcile = (acc: Account) => {
+    const card = acc.type === 'CREDIT_CARD';
+    setOwed(card && acc.balance <= 0);
+    setAmount(card ? Math.abs(acc.balance) : Math.max(0, acc.balance));
+    setDate(todayJakarta());
+    setReconcileOpen(true);
+  };
   const branded = a ? !!brandForAccount(a) : false;
 
   const toggleArchive = async () => {
@@ -100,7 +109,7 @@ export default function AccountDetail() {
           </Card>
 
           <View style={styles.actions}>
-            <ActionBtn icon={Scale} label="Cocokkan" onPress={() => { setActual(a.balance); setDate(todayJakarta()); setReconcileOpen(true); }} />
+            <ActionBtn icon={Scale} label="Cocokkan" onPress={() => openReconcile(a)} />
             <ActionBtn icon={ArrowLeftRight} label="Transfer" onPress={() => router.push({ pathname: '/transaction/form', params: { type: 'TRANSFER', accountId: a.id } })} />
             <ActionBtn icon={Pencil} label="Edit" onPress={() => setEditOpen(true)} />
             <ActionBtn icon={a.isArchived ? ArchiveRestore : Archive} label={a.isArchived ? 'Aktifkan' : 'Arsipkan'} onPress={toggleArchive} />
@@ -154,7 +163,8 @@ export default function AccountDetail() {
             subtitle="Samakan saldo di aplikasi dengan saldo sebenarnya."
             footer={<Button title="Simpan" style={{ flex: 1 }} loading={busy} disabled={actual === null || !date} onPress={reconcile} />}
           >
-            <MoneyField label="Saldo sebenarnya" value={actual} onChange={setActual} required />
+            <MoneyField label="Saldo sebenarnya" value={amount} onChange={setAmount} required />
+            {a.type === 'CREDIT_CARD' ? <CardBalanceKind label="Berupa" owed={owed} onChange={setOwed} /> : null}
             <DateField label="Per tanggal" value={date} onChange={setDate} max={todayJakarta()} />
             {actual !== null && actual !== a.balance ? (
               <Text variant="caption" color="textMuted">

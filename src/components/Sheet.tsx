@@ -6,6 +6,7 @@ import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 import { IconButton } from './Button';
 import { Text } from './Text';
+import { ToastHost } from './Toast';
 
 /**
  * Panel modal: bottom sheet di HP, dialog di tengah layar pada tablet/desktop.
@@ -99,6 +100,7 @@ export function Sheet({
           {footer ? <View style={[styles.footer, { borderTopColor: colors.border }]}>{footer}</View> : null}
         </View>
       </KeyboardAvoidingView>
+      <ToastHost />
     </Modal>
   );
 }

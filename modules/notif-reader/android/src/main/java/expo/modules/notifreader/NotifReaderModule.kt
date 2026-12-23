@@ -19,6 +19,15 @@ class NotifReaderModule : Module() {
       flat.split(":").any { it.startsWith(context.packageName + "/") }
     }
 
+    /** Layanannya sedang tersambung? Izin yang aktif saja belum berarti notifikasi terbaca. */
+    Function("isConnected") {
+      NotifReaderService.connected
+    }
+
+    Function("reconnect") {
+      NotifReaderService.reconnect(context)
+    }
+
     Function("openSettings") {
       context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }

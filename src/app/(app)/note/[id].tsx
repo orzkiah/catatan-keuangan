@@ -48,15 +48,17 @@ export default function NoteEditor() {
 
   const addTag = (text = tagInput) => {
     const t = text.trim().toLowerCase().replace(/[,#]/g, '');
-    if (t && !tags.includes(t) && tags.length < 10) setTags([...tags, t.slice(0, 40)]);
+    const next = t && !tags.includes(t) && tags.length < 10 ? [...tags, t.slice(0, 40)] : tags;
+    setTags(next);
     setTagInput('');
+    return next;
   };
 
   const save = async () => {
     if (!title.trim()) return setErrors({ title: 'Judul wajib diisi.' });
     setSaving(true);
     try {
-      const body = { title: title.trim(), content, kind, noteDate: noteDate ?? undefined, tags };
+      const body = { title: title.trim(), content, kind, noteDate: noteDate ?? undefined, tags: addTag() };
       const r = isNew ? await api<{ note: Note }>('/notes', { method: 'POST', body }) : await api<{ note: Note }>(`/notes/${id}`, { method: 'PUT', body });
       invalidate(['notes', 'tags']);
       toast(isNew ? 'Catatan disimpan. Lampiran sekarang bisa ditambahkan.' : 'Catatan diperbarui', 'success');

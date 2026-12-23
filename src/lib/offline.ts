@@ -2,6 +2,7 @@
 // Aman dikirim ulang: tiap transaksi membawa clientRequestId sehingga server tidak membuat duplikat.
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
+import { todayJakarta } from '@shared/dates';
 import { request } from './api';
 import type { useApi } from './auth';
 import { readJSON, removeJSON, writeJSON } from './persist';
@@ -36,6 +37,7 @@ export async function enqueue(p: Omit<Pending, 'at'>) {
   queue = [...queue.filter((q) => q.id !== p.id), { ...p, at: Date.now() }];
   await save();
   emit();
+  setOnline(false); // masuk antrean berarti server baru saja tidak terjangkau
 }
 
 export function usePending(): Pending[] {
@@ -54,7 +56,10 @@ export const isNetworkError = (e: unknown) => (e as { status?: number } | null)?
 let flushing = false;
 type Api = ReturnType<typeof useApi>;
 
-/** Kirim antrean satu per satu. Berhenti di galat jaringan; data yang ditolak server dibuang agar tidak macet. */
+/** Jawaban yang berarti datanya sendiri ditolak. Selain ini (sesi habis, terlalu sering, server galat) transaksinya disimpan dan dicoba lagi. */
+const REJECTED = [400, 404, 409, 413, 422];
+
+/** Kirim antrean satu per satu. Berhenti bila belum bisa mengirim; data yang ditolak server dibuang agar tidak macet. */
 export async function flushQueue(api: Api): Promise<{ sent: number; rejected: Pending[] }> {
   const out = { sent: 0, rejected: [] as Pending[] };
   if (flushing || !queue.length) return out;
@@ -65,7 +70,9 @@ export async function flushQueue(api: Api): Promise<{ sent: number; rejected: Pe
         await api(item.path, { method: 'POST', body: item.body });
         out.sent++;
       } catch (e) {
-        if (isNetworkError(e)) break;
+        const status = (e as { status?: number }).status ?? 0;
+        if (status >= 500) continue; // satu transaksi yang bermasalah di server tidak menahan yang lain
+        if (!REJECTED.includes(status)) break;
         out.rejected.push(item);
       }
       queue = queue.filter((q) => q.id !== item.id);
@@ -84,7 +91,13 @@ export async function flushQueue(api: Api): Promise<{ sent: number; rejected: Pe
  */
 export function OfflineSync({ api, onResult }: { api: Api; onResult: (r: { sent: number; rejected: Pending[] }) => void }) {
   useEffect(() => {
+    let day = todayJakarta();
     const tick = async () => {
+      // Hari berganti selagi aplikasi terbuka: periode, saldo, dan jatuh tempo dimuat ulang.
+      if (day !== todayJakarta()) {
+        day = todayJakarta();
+        invalidateAll();
+      }
       if (!isOnline() || queue.length) {
         try {
           await request('/health');

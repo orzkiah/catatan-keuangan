@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brandForPackage, guessCategory, isTransferPair, parseBankNotif } from '../../shared/bankNotif.ts';
+import { addNotifs, brandForPackage, guessCategory, isTransferPair, parseBankNotif, type Detected, type NotifLog } from '../../shared/bankNotif.ts';
 
 const p = (pkg: string, title: string, text: string) => parseBankNotif({ pkg, title, text, at: 0 });
 
@@ -73,5 +73,157 @@ describe('Baca notifikasi bank/e-wallet', () => {
     expect(guessCategory({ type: 'EXPENSE', counterpart: null, hint: 'Kopi' }, cats)).toEqual({ categoryId: 'mm', subcategoryId: 'kopi' });
     expect(guessCategory({ type: 'INCOME', counterpart: 'PT MAJU payroll', hint: null }, cats)).toEqual({ categoryId: 'gj', subcategoryId: null });
     expect(guessCategory({ type: 'EXPENSE', counterpart: 'BUDI SANTOSO', hint: 'Transfer' }, cats)).toBe(null);
+  });
+});
+
+// Contoh kalimat. Hanya format myBCA yang diambil dari notifikasi asli; sisanya ragam kalimat yang wajar dikirim aplikasi bank/e-wallet.
+type Want = null | ['INCOME' | 'EXPENSE', number, (string | null)?];
+const SAMPLES: Record<string, [string, string, string, Want][]> = {
+  'pembayaran berhasil yang ikut menyebut promo, diskon, voucher, atau peringatan OTP': [
+    ['com.gojek.gopay', 'Pembayaran berhasil', 'Kamu membayar Rp45.000 ke Kopi Kenangan. Kamu hemat Rp5.000 dari promo GoPay.', ['EXPENSE', 45000, 'Kopi Kenangan']],
+    ['com.gojek.gopay', 'Pembayaran berhasil', 'Kamu hemat Rp5.000! Pembayaran Rp45.000 ke Kopi Kenangan berhasil', ['EXPENSE', 45000, 'Kopi Kenangan']],
+    ['com.shopeepay.id', 'Pembayaran Berhasil', 'Pembayaran Rp32.000 ke Ayam Geprek berhasil. Dapatkan voucher untuk transaksi berikutnya!', ['EXPENSE', 32000, 'Ayam Geprek']],
+    ['id.dana', 'Transaksi Berhasil', 'Kamu berhasil bayar Rp18.000 di Alfamart pakai diskon Rp2.000', ['EXPENSE', 18000, 'Alfamart']],
+    ['ovo.id', 'OVO', 'Pembayaran sebesar Rp27.500 di HokBen berhasil. Yuk cek OVO Points kamu', ['EXPENSE', 27500, 'HokBen']],
+    ['com.bca', 'm-BCA', 'Transfer Rp 500.000 ke DEWI berhasil. Jangan berikan kode OTP dan PIN Anda kepada siapa pun.', ['EXPENSE', 500000, 'DEWI']],
+    ['id.dana', 'DANA', 'Cashback Rp2.500 sudah diterima di saldo kamu', ['INCOME', 2500]],
+  ],
+  'kata yang mirip tanda promo atau tanda saldo': [
+    ['id.co.bri.brimo', 'Transaksi Berhasil', 'Pembayaran Rp350.000 ke SD Negeri 1 berhasil', ['EXPENSE', 350000, 'SD Negeri 1']],
+    ['id.dana', 'DANA', 'Isi saldo Rp100.000 dari BCA berhasil', ['INCOME', 100000]],
+    ['com.gojek.gopay', 'GoPay', 'Kamu membayar Rp20.000 ke Toko Jaya. Saldo GoPay kamu Rp80.000', ['EXPENSE', 20000, 'Toko Jaya']],
+    ['id.bmri.livin', "Livin' by Mandiri", 'Transfer Rp1.000.000 ke PT. SUMBER REJEKI berhasil. Biaya admin Rp6.500', ['EXPENSE', 1000000, 'PT SUMBER REJEKI']],
+  ],
+  'kata kerja lain': [
+    ['src.com.bni', 'BNI', 'Rekening Anda didebet Rp100.000 untuk pembayaran PLN', ['EXPENSE', 100000, 'PLN']],
+    ['id.bmri.livin', "Livin' by Mandiri", 'Dana sebesar Rp 1.250.000 telah masuk ke rekening Anda dari PT MAJU JAYA', ['INCOME', 1250000, 'PT MAJU JAYA']],
+    ['id.bmri.livin', "Livin' by Mandiri", 'Dana masuk Rp 750.000 dari CV KARYA untuk pembayaran invoice', ['INCOME', 750000, 'CV KARYA']],
+    ['id.bmri.livin', "Livin' by Mandiri", 'Transfer sebesar Rp 75.000 ke RINA berhasil dilakukan', ['EXPENSE', 75000, 'RINA']],
+    ['id.co.bankbkemobile.digitalbank', 'Transfer Masuk', 'Kamu mendapat transfer Rp200.000 dari DEWI LESTARI', ['INCOME', 200000, 'DEWI LESTARI']],
+    ['id.co.bankbkemobile.digitalbank', 'Bunga Harian', 'Bunga Rp1.250 telah ditambahkan ke saldo kamu', ['INCOME', 1250]],
+    ['com.gojek.gopay', 'GoPay', 'Saldo GoPay kamu berkurang Rp12.000 untuk GoRide', ['EXPENSE', 12000, 'GoRide']],
+    ['com.gojek.gopay', 'GoPay', 'Saldo GoPay kamu bertambah Rp50.000', ['INCOME', 50000]],
+    ['com.bcadigital.blu', 'blu', 'Uang Rp500.000 sudah ditarik tunai di ATM BCA', ['EXPENSE', 500000]],
+    ['id.co.cimbniaga.mobile.android', 'OCTO', 'Transaksi Kartu Kredit Rp250.000 di TOKOPEDIA berhasil', ['EXPENSE', 250000, 'TOKOPEDIA']],
+    ['com.shopeepay.id', 'Dana dikembalikan', 'Pesanan dibatalkan. Dana Rp120.000 telah dikembalikan ke ShopeePay', ['INCOME', 120000]],
+    ['com.bca', 'BCA mobile', 'Top up GoPay Rp50.000 berhasil', ['EXPENSE', 50000]],
+    ['com.bca', 'BCA mobile', 'Biaya admin bulanan Rp6.500 telah didebet dari rekening Anda', ['EXPENSE', 6500]],
+    ['com.bca', 'BCA mobile', 'Pembayaran tagihan PLN Rp150.000 berhasil', ['EXPENSE', 150000, 'PLN']],
+    ['com.bca', 'BCA mobile', 'Pembelian Pulsa Telkomsel Rp50.000 berhasil', ['EXPENSE', 50000, 'Pulsa Telkomsel']],
+    ['id.dana', 'DANA', 'Terima kasih, pembayaran Rp50.000 berhasil', ['EXPENSE', 50000]],
+    ['id.dana', 'DANA', 'BUDI mengirim Rp50.000 ke kamu', ['INCOME', 50000]],
+    ['id.co.bri.brimo', 'BRImo', 'Transfer gagal. Dana Rp100.000 telah dikembalikan ke rekening Anda', ['INCOME', 100000]],
+  ],
+  'susunan kalimat lain': [
+    ['com.jago.digitalBanking', 'Transfer Berhasil', 'Rp100.000\nKe SITI AMINAH\n23 Des 2026', ['EXPENSE', 100000, 'SITI AMINAH']],
+    ['com.jago.digitalBanking', 'Uang masuk Rp100.000', 'dari BUDI SANTOSO ke Kantong Utama', ['INCOME', 100000, 'BUDI SANTOSO']],
+    ['com.bca', 'BCA mobile', 'Transfer masuk Rp250.000 dari ANDI ke rekening 1234567890', ['INCOME', 250000, 'ANDI']],
+    ['com.bca', 'BCA mobile', 'Transfer Rp. 75.000,00 ke 1234567890 a.n. SITI AMINAH berhasil', ['EXPENSE', 75000, 'SITI AMINAH']],
+    ['com.bca', 'BCA mobile', 'Transaksi Rp100.000 di KOPI TUKU berhasil, hubungi 14000 jika bukan Anda.', ['EXPENSE', 100000, 'KOPI TUKU']],
+    ['com.bca', 'BCA mobile', 'Setoran tunai Rp500.000 berhasil', ['INCOME', 500000]],
+    ['src.com.bni', 'wondr by BNI', 'Kamu udah bayar Rp99.000 ke Netflix.com', ['EXPENSE', 99000, 'Netflix.com']],
+    ['com.jago.digitalBanking', 'Uang masuk!', 'Hore, ada Rp300.000 dari ANDI masuk ke Kantong Utama', ['INCOME', 300000, 'ANDI']],
+    ['com.jago.digitalBanking', 'Kamu belanja di Tokopedia', 'Rp150.000 dibayar pakai Kantong Belanja', ['EXPENSE', 150000, 'Tokopedia']],
+    ['id.dana', 'DANA', 'Saldo DANA Rp100.000 berhasil ditambahkan dari Mandiri', ['INCOME', 100000, 'Mandiri']],
+    ['com.telkom.mwallet', 'LinkAja', 'Kamu telah menerima saldo Rp20.000 dari 081234567890', ['INCOME', 20000]],
+    ['id.co.btn.mobilebanking.android', 'BTN', 'Rek 00012 DEBET Rp 50.000 TRF ke BUDI', ['EXPENSE', 50000, 'BUDI']],
+  ],
+  'HP berbahasa Inggris': [
+    ['com.jago.digitalBanking', 'Money received', 'You received Rp100.000 from BUDI SANTOSO', ['INCOME', 100000, 'BUDI SANTOSO']],
+    ['com.jago.digitalBanking', 'Payment successful', 'You paid Rp25.000 to Kopi Tuku', ['EXPENSE', 25000, 'Kopi Tuku']],
+    ['com.jago.digitalBanking', 'Transfer successful', 'You sent Rp300.000 to SITI AMINAH', ['EXPENSE', 300000, 'SITI AMINAH']],
+    ['com.bca.mybca.omni.android', 'Financial Diary', 'Expense of IDR 50,000.00 in category Food', ['EXPENSE', 50000]],
+    ['com.bca.mybca.omni.android', 'Financial Diary', 'Income of IDR 1,500,000.00 in category Transfer In', ['INCOME', 1500000]],
+  ],
+  'iklan, tagihan, kode, dan yang belum/tidak jadi: bukan transaksi': [
+    ['com.shopee.id', 'Gratis ongkir!', 'Yuk belanja, voucher Rp50.000 menunggu kamu', null],
+    ['com.shopee.id', 'Pembayaran ShopeePay lebih hemat', 'Bayar pakai ShopeePay, dapatkan diskon s.d. Rp10.000', null],
+    ['com.gojek.app', 'Top up sekarang', 'Top up GoPay minimal Rp50.000, bisa dapat cashback', null],
+    ['com.bca.mybca.omni.android', 'myBCA', 'Raih hadiah Rp1.000.000 dengan transaksi QRIS', null],
+    ['id.dana', 'Selamat!', 'Kamu menerima voucher Rp25.000. Pakai untuk bayar tagihan', null],
+    ['id.dana', 'DANA', 'Kode verifikasi 998877 untuk transaksi Rp50.000. Jangan berikan ke siapa pun.', null],
+    ['com.shopee.id', 'Pesanan', 'Segera bayar Rp120.000 sebelum pesanan dibatalkan', null],
+    ['com.gojek.gopay', 'GoPay Later', 'Tagihan kamu sebesar Rp250.000 jatuh tempo besok', null],
+    ['id.co.bri.brimo', 'BRImo', 'Transfer Rp100.000 ke BUDI sedang diproses', null],
+    ['com.gojek.gopay', 'GoPay', 'Saldo GoPay kamu Rp80.000. Transfer ke mana saja gratis', null],
+    ['id.co.cimbniaga.mobile.android', 'OCTO', 'Transaksi Rp50.000 di Tokopedia. Kode OTP: 123456', null],
+    ['com.bca.mybca.omni.android', 'Catatan Finansial', 'Total pengeluaran kamu bulan November sebesar IDR 2.500.000.00', null],
+    ['id.dana', 'DANA', 'Tagihan PLN kamu Rp150.000 sudah tersedia. Bayar sekarang', null],
+    ['com.shopee.id', 'Pesanan Dikirim', 'Pesanan 2412ABC senilai Rp120.000 telah dikirim', null],
+    ['id.bmri.livin', "Livin' by Mandiri", 'Dana Rp100.000 akan masuk ke rekening kamu besok', null],
+    ['com.gojek.gopay', 'GoPay', 'Limit transfer kamu sekarang Rp50.000.000', null],
+    ['id.dana', 'DANA', 'BUDI meminta Rp50.000 dari kamu. Bayar sekarang', null],
+    ['com.shopee.id', 'Paket dalam perjalanan', 'Paketmu senilai Rp89.900 sedang dikirim', null],
+    ['id.bmri.livin', 'Livin', 'Cashback 50% maks. Rp30.000 di Starbucks, bayar pakai QRIS', null],
+  ],
+};
+
+describe('Ragam kalimat notifikasi', () => {
+  for (const [group, rows] of Object.entries(SAMPLES))
+    it.each(rows)(`${group}: %s | %s | %s`, (pkg, title, text, want) => {
+      const g = p(pkg, title, text);
+      if (!want) return expect(g).toBe(null);
+      expect(g).toMatchObject({ type: want[0], amount: want[1] });
+      if (want[2] !== undefined) expect(g!.counterpart).toBe(want[2]);
+    });
+
+  it('isi saldo e-wallet dari aplikasi bank mengarah ke e-wallet itu', () => {
+    expect(p('com.bca', 'BCA mobile', 'Top up GoPay Rp50.000 berhasil')).toMatchObject({ brand: 'bca', otherBrand: 'gopay' });
+    expect(p('id.dana', 'DANA', 'Isi saldo Rp100.000 dari BCA berhasil')).toMatchObject({ brand: 'dana', otherBrand: 'bca' });
+    expect(p('com.jago.digitalBanking', 'Transfer berhasil', 'Transfer Rp100.000 ke rekening BCA 1234567890 berhasil')).toMatchObject({ brand: 'jago', otherBrand: 'bca' });
+    expect(p('com.gojek.gopay', 'GoPay', 'Transfer dari BCA ke GoPay Rp50.000 berhasil')).toMatchObject({ type: 'INCOME', brand: 'gopay', otherBrand: 'bca' });
+  });
+
+  it('Danamon bukan DANA', () => {
+    expect(brandForPackage('com.danamon.dbankpro')).toBe(null);
+    expect(brandForPackage('id.co.bankdanamon.mobile')).toBe(null);
+  });
+
+  it('nominal sama yang kebetulan berdekatan bukan transfer antar-akun', () => {
+    const paid = { type: 'EXPENSE', amount: 50000, brand: 'gopay', at: 0, counterpart: 'Kopi Kenangan', otherBrand: null };
+    const got = { type: 'INCOME', amount: 50000, brand: 'bca', counterpart: null, otherBrand: null };
+    expect(isTransferPair(paid, { ...got, at: 20 * 60_000 })).toBe(false);
+    expect(isTransferPair(paid, { ...got, at: 60_000, counterpart: 'BUDI' })).toBe(false);
+    // Salah satu notifikasi menyebut aplikasi lawannya, atau nama di kedua sisi sama (nama pemilik): transfer.
+    expect(isTransferPair({ ...paid, counterpart: 'BCA', otherBrand: 'bca' }, { ...got, at: 20 * 60_000 })).toBe(true);
+    expect(isTransferPair({ ...paid, counterpart: 'FAJAR R' }, { ...got, at: 60_000, counterpart: 'Fajar Rizki' })).toBe(true);
+  });
+});
+
+describe('Memasukkan notifikasi ke daftar terdeteksi', () => {
+  const T = Date.parse('2026-12-23T03:00:00Z');
+  const gopay = (at: number, text = 'Kamu membayar Rp25.000 ke Kopi Kenangan.') => ({ pkg: 'com.gojek.gopay', title: 'Pembayaran berhasil', text, at });
+  const add = (raw: Parameters<typeof addNotifs>[0], from: { items: Detected[]; log: NotifLog[] } = { items: [], log: [] }) => addNotifs(raw, from.items, from.log);
+
+  it('transaksi terbaru di atas, dengan tanggal dan jam WIB', () => {
+    const r = add([gopay(T), gopay(T + 5 * 60_000, 'Kamu membayar Rp9.000 ke Mixue.')]);
+    expect(r.items.map((i) => [i.counterpart, i.date, i.time])).toEqual([['Mixue', '2026-12-23', '10:05'], ['Kopi Kenangan', '2026-12-23', '10:00']]);
+  });
+
+  it('notifikasi yang dikirim ulang tidak dicatat dua kali, walau yang pertama sudah dicatat', () => {
+    const first = add([gopay(T)]);
+    const again = add([gopay(T + 20_000)], { items: [], log: first.log });
+    expect(again.items).toEqual([]);
+    expect(again.log[0]!.result).toBe('dupe');
+  });
+
+  it('dua pembayaran kembar yang berselang beberapa menit tetap dua transaksi', () => {
+    expect(add([gopay(T), gopay(T + 5 * 60_000)]).items).toHaveLength(2);
+  });
+
+  it('masuk ke BCA lalu keluar dari DANA = satu transfer DANA ke BCA', () => {
+    const r = add([
+      { pkg: 'com.bca.mybca.omni.android', title: 'Catatan Finansial', text: 'Pemasukan sebesar IDR 100.000.00 di kategori Transfer Masuk', at: T },
+      { pkg: 'id.dana', title: 'DANA', text: 'Kamu berhasil mengirim Rp100.000 ke BCA - 1234567890', at: T + 30_000 },
+    ]);
+    expect(r.items).toHaveLength(1);
+    expect(r.items[0]).toMatchObject({ type: 'EXPENSE', brand: 'dana', otherBrand: 'bca', amount: 100000 });
+    expect(r.log.map((l) => l.result)).toEqual(['paired', 'saved']);
+  });
+
+  it('yang bukan transaksi hanya masuk riwayat', () => {
+    const r = add([{ pkg: 'id.dana', title: 'Promo', text: 'Diskon hingga Rp20.000', at: T }]);
+    expect(r.items).toEqual([]);
+    expect(r.log[0]!.result).toBe('skipped');
   });
 });

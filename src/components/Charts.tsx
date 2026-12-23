@@ -68,7 +68,8 @@ export function GroupedBarChart({
   const { colors } = useTheme();
   const { width, onLayout } = useWidth();
   const [active, setActive] = useState<number | null>(null);
-  const max = niceMax(Math.max(0, ...data.flatMap((d) => d.values)));
+  const peak = Math.max(0, ...data.flatMap((d) => d.values));
+  const max = niceMax(peak);
   const padL = 44;
   const padB = 24;
   const chartW = width - padL;
@@ -128,7 +129,7 @@ export function GroupedBarChart({
       <View style={{ position: 'absolute', left: 0, top: 0, height: chartH, width: padL - 6, justifyContent: 'space-between', alignItems: 'flex-end' }} pointerEvents="none">
         {[...ticks].reverse().map((t) => (
           <Text key={t} variant="tiny" color="textFaint">
-            {formatRupiahShort(max * t)}
+            {peak || !t ? formatRupiahShort(max * t) : ''}
           </Text>
         ))}
       </View>
@@ -259,13 +260,13 @@ export function AreaLineChart({ points, height = 170, color }: { points: { label
         <Line x1={x(a)} x2={x(a)} y1={8} y2={height} stroke={line} strokeOpacity={0.3} />
         <Circle cx={x(a)} cy={y(points[a]!.value)} r={5} fill={colors.surface} stroke={line} strokeWidth={3} />
       </Svg>
-      <View style={{ position: 'absolute', left: 0, top: 0, height, width: padL - 6, justifyContent: 'space-between', alignItems: 'flex-end', paddingVertical: 2 }} pointerEvents="none">
-        <Text variant="tiny" color="textFaint">
-          {formatRupiahShort(hi)}
-        </Text>
-        <Text variant="tiny" color="textFaint">
-          {formatRupiahShort(lo)}
-        </Text>
+      {/* Label di ketinggian nilai tertinggi & terendah yang sebenarnya, bukan batas gambar yang diberi ruang. */}
+      <View style={{ position: 'absolute', left: 0, top: 0, height, width: padL - 6 }} pointerEvents="none">
+        {[...new Set([maxV, minV])].map((v) => (
+          <Text key={v} variant="tiny" color="textFaint" style={{ position: 'absolute', right: 0, top: y(v) - 8 }}>
+            {formatRupiahShort(v)}
+          </Text>
+        ))}
       </View>
       {/* Area sentuh: geser/tekan untuk melihat nilai di titik tertentu */}
       <View style={{ position: 'absolute', left: padL, top: 0, right: 0, height, flexDirection: 'row' }}>

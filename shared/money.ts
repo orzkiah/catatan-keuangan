@@ -42,7 +42,7 @@ export function withAmountsShown<T>(fn: () => T): T {
 /** Teks bebas dari server (mis. isi notifikasi) yang memuat nominal: samarkan angkanya bila mode privasi aktif. */
 export function maskAmountsInText(text: string): string {
   if (!amountsHidden) return text;
-  return text.replace(/(Rp|US\$|S\$|RM|€|¥) ?\d[\d.,]*/g, `${currencySymbolValue}${MASK}`);
+  return text.replace(/(Rp|IDR|US\$|S\$|RM|€|¥)\.?\s?\d[\d.,]*/gi, `${currencySymbolValue}${MASK}`);
 }
 
 /** 1500000 → "Rp1.500.000"; -25000 → "-Rp25.000" */
@@ -67,9 +67,13 @@ export function formatRupiahShort(value: number): string {
   return `${sign}${abs}`;
 }
 
-/** Mengurai input pengguna "1.500.000" / "Rp 1.500.000" → 1500000. Mengembalikan null jika tidak valid. */
+/**
+ * Mengurai input pengguna "1.500.000" / "Rp 1.500.000" → 1500000. Mengembalikan null jika tidak valid.
+ * Desimal tempelan ("150.000,00" atau "5,000.00") dibuang. Titik saja tidak dianggap desimal: "5.00" = "5.000" yang sedang dihapus satu angka.
+ */
 export function parseRupiahInput(text: string): number | null {
-  const digits = text.replace(/[^0-9]/g, '');
+  const whole = /,.*\./.test(text) ? text.replace(/\.\d*$/, '') : text.replace(/,\d{0,2}$/, '');
+  const digits = whole.replace(/[^0-9]/g, '');
   if (!digits) return null;
   const n = Number(digits);
   return Number.isSafeInteger(n) ? n : null;

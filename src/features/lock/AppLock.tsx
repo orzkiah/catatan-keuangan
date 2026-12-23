@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Sheet, Text } from '@/components';
 import { useAuth } from '@/lib/auth';
 import { bioEnabled, bioUnlock, checkPin, clearPin, hasPin, PIN_LENGTH, setPin } from '@/lib/pin';
+import { invalidate } from '@/lib/query';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
 
@@ -214,6 +215,7 @@ function PinFlow({ mode, onDone }: { mode: Mode; onDone: (on: boolean) => void }
       setError(undefined);
       if (mode === 'disable') {
         await clearPin();
+        invalidate(['dashboard']); // widget digambar ulang tanpa samaran
         return onDone(false);
       }
       return setStep('new');
@@ -228,6 +230,7 @@ function PinFlow({ mode, onDone }: { mode: Mode; onDone: (on: boolean) => void }
       return setError('PIN tidak sama. Ulangi dari awal.');
     }
     await setPin(pin);
+    invalidate(['dashboard']); // saldo di widget langsung disamarkan
     onDone(true);
   };
 

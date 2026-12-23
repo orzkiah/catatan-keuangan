@@ -45,3 +45,6 @@ example
 
 # catatan lokal (akun uji, dll.)
 *.local.md
+
+# video iklan jadi: terlalu besar untuk Git, bisa dirender ulang dari output/advertisement/video-ad
+output/**/*.mp4

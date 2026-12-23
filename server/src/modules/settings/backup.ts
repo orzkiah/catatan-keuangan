@@ -171,7 +171,7 @@ export async function restoreBackup(userId: string, b: BackupInput) {
   const m = new Mapper();
   const d = b.data;
   const cols = {
-    account: ['name', 'type', 'initialBalance', 'description', 'color', 'icon', 'isArchived', 'createdAt'],
+    account: ['name', 'type', 'initialBalance', 'description', 'color', 'icon', 'isArchived', 'sortOrder', 'createdAt'],
     category: ['name', 'type', 'color', 'icon', 'sortOrder', 'isSystem', 'createdAt'],
     tx: ['type', 'name', 'amount', 'date', 'time', 'paymentMethod', 'note', 'status', 'adjustmentSign', 'occurrenceDate', 'createdAt'],
     budget: ['month', 'totalLimit', 'maxSpending', 'savingTarget', 'createdAt'],

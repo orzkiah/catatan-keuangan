@@ -112,7 +112,8 @@ describe('perhitungan saldo & transfer', () => {
 
   it('rekonsiliasi membuat penyesuaian yang mengubah saldo tanpa masuk laporan', async () => {
     const { u, tx } = await setup();
-    await tx({ type: 'INCOME', name: 'Gaji', amount: 1_000_000, categoryId: u.category('Gaji').id });
+    // Jam 00:00 supaya selalu lebih awal dari penyesuaian (memakai jam sekarang), jam berapa pun uji dijalankan.
+    await tx({ type: 'INCOME', name: 'Gaji', amount: 1_000_000, time: '00:00', categoryId: u.category('Gaji').id });
     const r = await u.call('POST', `/accounts/${u.cash.id}/reconcile`, { actualBalance: 950_000 });
     expect(r.json()).toMatchObject({ adjusted: true, difference: -50_000 });
     expect((await u.call('GET', `/accounts/${u.cash.id}`)).json().account.balance).toBe(950_000);

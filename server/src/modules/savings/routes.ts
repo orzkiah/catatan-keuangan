@@ -18,16 +18,18 @@ const amount = (label: string) =>
     .max(MAX_AMOUNT, `${label} terlalu besar.`);
 const color = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Warna harus format #RRGGBB.');
 
-const GoalBody = z.object({
+// Tanpa nilai bawaan: .partial() tetap mengisi .default() (lihat AccountFields di modul akun).
+const GoalFields = z.object({
   name: z.string().trim().min(1, 'Nama target wajib diisi.').max(80, 'Nama target maksimal 80 karakter.'),
   targetAmount: amount('Nominal target'),
   deadline: isoDateSchema.nullish(),
   /** Kosong → akun tabungan baru dibuat otomatis dengan nama target. */
   savingsAccountId: z.uuid().nullish(),
-  color: color.default('#7339D6'),
-  icon: z.string().max(40).default('piggy-bank'),
+  color,
+  icon: z.string().max(40),
 });
-const GoalUpdate = GoalBody.partial().extend({ archived: z.boolean().optional() });
+const GoalBody = GoalFields.extend({ color: color.default('#7339D6'), icon: GoalFields.shape.icon.default('piggy-bank') });
+const GoalUpdate = GoalFields.partial().extend({ archived: z.boolean().optional() });
 
 const EntryBody = z.object({
   kind: z.enum(['DEPOSIT', 'WITHDRAW']),
@@ -45,8 +47,10 @@ async function resolveSavingsAccount(userId: string, name: string, savingsAccoun
   if (!savingsAccountId) {
     // Nama akun unik per pengguna: tambahkan nomor bila sudah ada.
     let accName = `Tabungan ${name}`.slice(0, 60);
-    for (let i = 2; await prisma.account.findFirst({ where: { userId, name: accName } }); i++) accName = `Tabungan ${name} ${i}`.slice(0, 60);
-    const acc = await prisma.account.create({ data: { userId, name: accName, type: 'SAVINGS', color: '#7339D6', icon: 'piggy-bank' } });
+    // Nomornya disisihkan dulu: nama panjang yang dipotong setelah diberi nomor akan selalu sama dan berputar tanpa henti.
+    for (let i = 2; await prisma.account.findFirst({ where: { userId, name: accName } }); i++) accName = `${`Tabungan ${name}`.slice(0, 59 - String(i).length)} ${i}`;
+    const max = await prisma.account.aggregate({ where: { userId }, _max: { sortOrder: true } });
+    const acc = await prisma.account.create({ data: { userId, name: accName, type: 'SAVINGS', color: '#7339D6', icon: 'piggy-bank', sortOrder: (max._max.sortOrder ?? -1) + 1 } });
     return acc.id;
   }
   const acc = await prisma.account.findFirst({ where: { id: savingsAccountId, userId } });

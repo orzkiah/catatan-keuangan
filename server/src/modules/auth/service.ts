@@ -83,7 +83,7 @@ export async function createDefaults(tx: Prisma.TransactionClient, userId: strin
   }
 }
 
-async function issueTokens(app: FastifyInstance, userId: string, userAgent?: string) {
+async function issueTokens(app: FastifyInstance, userId: string, userAgent?: string, parentId?: string) {
   const refreshToken = randomToken();
   const session = await prisma.session.create({
     data: {
@@ -91,6 +91,7 @@ async function issueTokens(app: FastifyInstance, userId: string, userAgent?: str
       tokenHash: sha256(refreshToken),
       userAgent: userAgent?.slice(0, 255),
       expiresAt: new Date(Date.now() + REFRESH_TTL_DAYS * 86_400_000),
+      parentId,
     },
   });
   const accessToken = app.jwt.sign({ sub: userId, sid: session.id });
@@ -106,13 +107,17 @@ export async function register(
   const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
   if (existing) throw conflict('Email sudah terdaftar. Silakan masuk atau gunakan email lain.');
   const passwordHash = await hashPassword(input.password);
-  const user = await prisma.$transaction(async (tx) => {
-    const u = await tx.user.create({
-      data: { name: input.name.trim(), email, passwordHash, notificationPrefs: DEFAULT_NOTIFICATION_PREFS },
-    });
-    await createDefaults(tx, u.id);
-    return u;
-  });
+  const user = await prisma.$transaction(
+    async (tx) => {
+      const u = await tx.user.create({
+        data: { name: input.name.trim(), email, passwordHash, notificationPrefs: DEFAULT_NOTIFICATION_PREFS },
+      });
+      await createDefaults(tx, u.id);
+      return u;
+    },
+    // Bawaan Prisma hanya 5 detik: bisa terlampaui saat banyak orang mendaftar bersamaan di server gratis.
+    { timeout: 60_000, maxWait: 10_000 },
+  );
   const tokens = await issueTokens(app, user.id, userAgent);
   return { user: publicUser(user), ...tokens };
 }
@@ -127,29 +132,35 @@ export async function login(app: FastifyInstance, input: { email: string; passwo
   return { user: publicUser(user), ...tokens };
 }
 
-/** Rotasi refresh token. Token lama yang dipakai ulang = tanda pencurian → semua sesi dicabut. */
+/** Dua permintaan refresh yang hampir bersamaan (mis. dua tab) sama-sama diterima. */
 const REUSE_GRACE_MS = 60_000;
 /** Pencabutan paksa (keluar semua perangkat, reset password, token dicuri) juga mengakhiri masa berlaku,
- *  sehingga masa tenggang di bawah hanya berlaku untuk token yang diganti lewat rotasi biasa. */
+ *  sehingga kelonggaran di bawah hanya berlaku untuk token yang diganti lewat rotasi biasa. */
 const FORCED_REVOKE = () => ({ revokedAt: new Date(), expiresAt: new Date() });
 
+/**
+ * Rotasi refresh token. Token lama yang dipakai lagi setelah penggantinya dipakai = tanda pencurian → semua sesi dicabut.
+ * Kalau penggantinya belum pernah dipakai, jawabannya hilang di jalan (sinyal jelek, atau aplikasi ditutup saat server
+ * gratis masih bangun): token lama diterima dan pengganti itu dicabut. Bila ternyata yang memakai token lama adalah
+ * pencuri, refresh berikutnya dari pemilik asli memakai token yang sudah dicabut, sehingga pencuriannya tetap ketahuan.
+ */
 export async function refresh(app: FastifyInstance, refreshToken: string, userAgent?: string) {
   const session = await prisma.session.findUnique({ where: { tokenHash: sha256(refreshToken) } });
   if (!session) throw unauthorized('Sesi tidak valid. Silakan masuk kembali.');
-  // Masa tenggang: token yang baru saja diganti boleh dipakai sekali lagi dalam 60 detik. Di HP dengan sinyal
-  // jelek, respons refresh bisa hilang di jalan sehingga aplikasi mengirim token lama lagi — itu bukan pencurian.
-  if (session.revokedAt && Date.now() - session.revokedAt.getTime() < REUSE_GRACE_MS && session.expiresAt >= new Date()) {
-    const user = await prisma.user.findUniqueOrThrow({ where: { id: session.userId } });
-    return { user: publicUser(user), ...(await issueTokens(app, user.id, userAgent)) };
+  const expired = session.expiresAt < new Date();
+  if (expired && !session.revokedAt) throw unauthorized('Sesi Anda telah berakhir. Silakan masuk kembali.');
+  if (session.revokedAt && (expired || Date.now() - session.revokedAt.getTime() >= REUSE_GRACE_MS)) {
+    const successors = await prisma.session.findMany({ where: { userId: session.userId, parentId: session.id } });
+    if (expired || !successors.length || successors.some((s) => s.revokedAt)) {
+      await prisma.session.updateMany({ where: { userId: session.userId, revokedAt: null }, data: FORCED_REVOKE() });
+      throw unauthorized('Sesi tidak valid. Silakan masuk kembali.');
+    }
+    await prisma.session.updateMany({ where: { id: { in: successors.map((s) => s.id) } }, data: FORCED_REVOKE() });
   }
-  if (session.revokedAt) {
-    await prisma.session.updateMany({ where: { userId: session.userId, revokedAt: null }, data: FORCED_REVOKE() });
-    throw unauthorized('Sesi tidak valid. Silakan masuk kembali.');
-  }
-  if (session.expiresAt < new Date()) throw unauthorized('Sesi Anda telah berakhir. Silakan masuk kembali.');
-  await prisma.session.update({ where: { id: session.id }, data: { revokedAt: new Date() } });
   const user = await prisma.user.findUniqueOrThrow({ where: { id: session.userId } });
-  const tokens = await issueTokens(app, user.id, userAgent);
+  // Pengganti dibuat dulu, baru token lama dicabut: gangguan database di antaranya tidak mengeluarkan pengguna.
+  const tokens = await issueTokens(app, user.id, userAgent, session.id);
+  if (!session.revokedAt) await prisma.session.update({ where: { id: session.id }, data: { revokedAt: new Date() } });
   return { user: publicUser(user), ...tokens };
 }
 
@@ -195,7 +206,8 @@ export async function resetPassword(token: string, newPassword: string) {
   const passwordHash = await hashPassword(newPassword);
   await prisma.$transaction([
     prisma.user.update({ where: { id: reset.userId }, data: { passwordHash } }),
-    prisma.passwordReset.update({ where: { id: reset.id }, data: { usedAt: new Date() } }),
+    // Kode lain yang pernah diminta ikut hangus.
+    prisma.passwordReset.updateMany({ where: { userId: reset.userId, usedAt: null }, data: { usedAt: new Date() } }),
     // Reset password mengeluarkan semua perangkat yang sedang masuk.
     prisma.session.updateMany({ where: { userId: reset.userId, revokedAt: null }, data: FORCED_REVOKE() }),
   ]);

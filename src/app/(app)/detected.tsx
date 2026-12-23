@@ -1,20 +1,25 @@
 import { router } from 'expo-router';
 import { BellRing, Check, X } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { brandForPackage, guessCategory } from '@shared/bankNotif';
-import { formatRupiah } from '@shared/money';
-import { Button, Card, EmptyState, Screen, Text } from '@/components';
+import { formatDMY, nowTimeJakarta, todayJakarta } from '@shared/dates';
+import { formatRupiah, maskAmountsInText } from '@shared/money';
+import { Badge, Button, Card, EmptyState, Screen, Text } from '@/components';
 import { brandForAccount, BRANDS, BrandLogo } from '@/features/accounts/brands';
-import { autoCaptureEnabled, autoCaptureSupported, openAutoCaptureSettings, resolveDetected, ruleFor, ruleKeyOf, useDetected, useDetectedLog, type Detected } from '@/features/autocapture/store';
+import { autoCaptureSupported, openAutoCaptureSettings, resolveDetected, ruleFor, ruleKeyOf, useAutoCaptureStatus, useDetected, useDetectedLog, type Detected } from '@/features/autocapture/store';
+import { CAPTURE_LABEL } from '@/features/autocapture/ui';
 import { useAccounts, useCategories } from '@/features/data';
 import type { Account, Category } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 
+const LOG_LABEL = { saved: 'terdeteksi', paired: 'digabung jadi transfer', dupe: 'sudah ada', skipped: 'dilewati (bukan transaksi)' };
+
 export default function DetectedScreen() {
   const items = useDetected();
   const log = useDetectedLog();
-  const enabled = autoCaptureEnabled();
+  const status = useAutoCaptureStatus();
+  const enabled = status !== 'off';
   const accounts = useAccounts();
   const categories = useCategories();
   const { colors } = useTheme();
@@ -79,7 +84,7 @@ export default function DetectedScreen() {
                 </Text>
               </View>
               <Text variant="caption" color="textMuted" numberOfLines={2}>
-                {d.raw}
+                {maskAmountsInText(d.raw)}
               </Text>
               <View style={styles.actions}>
                 <Button title="Abaikan" icon={X} variant="ghost" size="sm" onPress={() => void resolveDetected(d.id)} />
@@ -92,23 +97,34 @@ export default function DetectedScreen() {
 
       {autoCaptureSupported ? (
         <Card style={{ gap: spacing.sm, marginTop: spacing.xl }}>
-          <Text weight="600">Diagnosa</Text>
-          <Text variant="caption" color={enabled ? 'income' : 'expense'} weight="600">
-            Izin baca notifikasi: {enabled ? 'Aktif' : 'Belum diizinkan'}
+          <View style={styles.top}>
+            <Text weight="600" style={{ flex: 1 }}>
+              Diagnosa
+            </Text>
+            <Badge {...CAPTURE_LABEL[status]} />
+          </View>
+          {status === 'stuck' ? <Text variant="caption">Android menghentikan pembaca notifikasi. Rupialog sedang mencoba menyambungkannya lagi.</Text> : null}
+          <Text variant="caption" color="textMuted">
+            {enabled
+              ? 'Berhenti mencatat? Biasanya karena penghemat baterai. Di Info aplikasi, atur Baterai ke "Tanpa batasan" dan nyalakan "Mulai otomatis" bila ada. Setelah itu matikan dan nyalakan lagi izin notifikasinya.'
+              : 'Izinnya tidak bisa dinyalakan? Di Info aplikasi, ketuk ⋮ lalu "Izinkan setelan terbatas". Ini perlu untuk aplikasi yang dipasang dari luar Play Store.'}
           </Text>
-          {!enabled ? <Button title="Buka izin notifikasi" size="sm" onPress={openAutoCaptureSettings} /> : null}
+          <View style={styles.actions}>
+            <Button title="Info aplikasi" variant="secondary" size="sm" onPress={() => void Linking.openSettings()} />
+            <Button title="Izin notifikasi" variant={enabled ? 'secondary' : 'primary'} size="sm" onPress={openAutoCaptureSettings} />
+          </View>
           <Text variant="caption" color="textMuted">
             {log.length
-              ? 'Notifikasi bank & e-wallet terakhir yang diterima Rupialog:'
+              ? `Terakhir menerima notifikasi bank & e-wallet: ${formatDMY(todayJakarta(new Date(log[0]!.at)))} ${nowTimeJakarta(new Date(log[0]!.at))}`
               : 'Belum ada notifikasi bank & e-wallet yang diterima. Pastikan aplikasi bank Anda memunculkan notifikasi di HP untuk transaksi tersebut (BCA mobile biasanya tidak; myBCA bisa bila notifikasinya aktif).'}
           </Text>
           {log.map((l, i) => (
             <View key={`${l.at}-${i}`} style={[styles.log, { borderColor: colors.border }]}>
               <Text variant="caption" weight="600">
-                {BRANDS.find((b) => b.key === brandForPackage(l.pkg))?.name ?? l.pkg} · {l.result === 'saved' ? 'terdeteksi' : l.result === 'dupe' ? 'sudah ada' : 'dilewati (bukan transaksi)'}
+                {BRANDS.find((b) => b.key === brandForPackage(l.pkg))?.name ?? l.pkg} · {LOG_LABEL[l.result]}
               </Text>
               <Text variant="caption" color="textMuted" numberOfLines={3}>
-                {l.title}: {l.text}
+                {maskAmountsInText(`${l.title}: ${l.text}`)}
               </Text>
             </View>
           ))}
@@ -134,7 +150,8 @@ function draftOf(d: Detected, accounts: Account[], cats: Category[]): Draft {
     return { type: 'TRANSFER', name: `Transfer ${nameOf(out ? d.brand : d.otherBrand)} ke ${nameOf(out ? d.otherBrand : d.brand)}`, accountId: (out ? main : other).id, toAccountId: (out ? other : main).id };
   }
   const rule = ruleFor(ruleKeyOf(d));
-  const guess = rule?.categoryId ? { categoryId: rule.categoryId, subcategoryId: rule.subcategoryId } : guessCategory(d, cats);
+  // Kategori yang diingat bisa sudah dihapus.
+  const guess = rule?.categoryId && cats.some((c) => c.id === rule.categoryId) ? { categoryId: rule.categoryId, subcategoryId: rule.subcategoryId } : guessCategory(d, cats);
   const hint = d.hint && !/^transfer/i.test(d.hint) ? d.hint : null;
   const fallback = d.type === 'INCOME' ? `Uang masuk ${nameOf(d.brand)}` : `Pengeluaran ${nameOf(d.brand)}`;
   return { type: d.type, name: rule?.name || d.counterpart || hint || fallback, accountId: main?.id, categoryId: guess?.categoryId, subcategoryId: guess?.subcategoryId };
