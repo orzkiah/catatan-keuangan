@@ -1,7 +1,7 @@
 // Transaksi terdeteksi dari notifikasi bank/e-wallet (Android). Disimpan di HP sampai dicatat atau diabaikan.
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
-import { addNotifs, WATCH_PREFIXES, type Detected, type NotifLog, type RawNotif } from '@shared/bankNotif';
+import { addNotifs, rereadDetected, WATCH_PREFIXES, type Detected, type NotifLog, type RawNotif } from '@shared/bankNotif';
 import { readJSON, writeJSON } from '@/lib/persist';
 import reader from '../../../modules/notif-reader';
 
@@ -72,7 +72,7 @@ export function syncDetected(): Promise<void> {
 async function sync() {
   if (!loaded) {
     const [i, l, r] = await Promise.all([readJSON<Detected[]>(FILE), readJSON<NotifLog[]>(LOG_FILE), readJSON<Record<string, Rule>>(RULES_FILE)]);
-    if (!loaded) [items, log, rules] = [i ?? [], l ?? [], r ?? {}];
+    if (!loaded) [items, log, rules] = [rereadDetected(i ?? []), l ?? [], r ?? {}];
     loaded = true;
     emit();
     try {

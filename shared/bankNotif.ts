@@ -298,3 +298,17 @@ export function guessCategory(g: Pick<NotifGuess, 'type' | 'counterpart' | 'hint
   const rule = (g.type === 'INCOME' ? INCOME_WORDS : EXPENSE_WORDS).find(([re]) => re.test(text));
   return rule ? byName(rule[1]) : null;
 }
+
+/**
+ * Draf yang belum dicatat dibaca ulang dari teksnya, supaya perbaikan pembaca juga berlaku untuk yang sudah terlanjur masuk.
+ * Yang sudah digabung (dua baris) atau kini tidak dikenali dibiarkan apa adanya.
+ */
+export function rereadDetected(items: Detected[]): Detected[] {
+  let out: Detected[] = [];
+  for (const i of [...items].sort((a, b) => a.at - b.at)) {
+    const cut = i.raw.indexOf(' — ');
+    const next = cut < 0 || i.raw.includes('\n') ? out : addNotifs([{ pkg: i.pkg, title: i.raw.slice(0, cut), text: i.raw.slice(cut + 3), at: i.at }], out, []).items;
+    out = next === out ? [i, ...out] : next;
+  }
+  return out;
+}

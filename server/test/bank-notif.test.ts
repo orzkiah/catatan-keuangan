@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addNotifs, brandForPackage, guessCategory, isTransferPair, parseBankNotif, type Detected, type NotifLog } from '../../shared/bankNotif.ts';
+import { addNotifs, brandForPackage, guessCategory, isTransferPair, parseBankNotif, rereadDetected, type Detected, type NotifLog } from '../../shared/bankNotif.ts';
 
 const p = (pkg: string, title: string, text: string) => parseBankNotif({ pkg, title, text, at: 0 });
 
@@ -245,5 +245,28 @@ describe('Memasukkan notifikasi ke daftar terdeteksi', () => {
     const r = add([{ pkg: 'id.dana', title: 'Promo', text: 'Diskon hingga Rp20.000', at: T }]);
     expect(r.items).toEqual([]);
     expect(r.log[0]!.result).toBe('skipped');
+  });
+});
+
+describe('draf lama dibaca ulang sesudah pembaca diperbarui', () => {
+  const at = new Date('2026-12-23T07:29:00Z').getTime();
+  const old = (over: Partial<Detected>): Detected => ({ brand: 'dana', type: 'EXPENSE', amount: 100, counterpart: null, otherBrand: null, hint: null, id: 'x', pkg: 'id.dana', at, date: '2026-12-23', time: '14:29', raw: '', ...over });
+  const dana = old({ id: `id.dana:${at}:100`, counterpart: 'Orzkiah Fish It', raw: 'Pembayaran Masuk — Rp100 diterima di Orzkiah Fish It, Sembako.' });
+  const bca = old({ id: `com.bca.mybca.omni.android:${at + 1000}:100`, brand: 'bca', pkg: 'com.bca.mybca.omni.android', at: at + 1000, hint: 'Belanja Bulanan', raw: 'Catatan Finansial — Pengeluaran sebesar IDR 100.00 di kategori Belanja Bulanan.' });
+
+  it('arah yang salah dibetulkan', () => {
+    expect(rereadDetected([dana])).toMatchObject([{ id: dana.id, type: 'INCOME', amount: 100, counterpart: 'Orzkiah Fish It', time: '14:29' }]);
+  });
+  it('BCA keluar dan DANA masuk yang tadinya terpisah menjadi satu transfer', () => {
+    const r = rereadDetected([bca, dana]);
+    expect(r).toHaveLength(1);
+    expect(new Set([r[0]!.brand, r[0]!.otherBrand])).toEqual(new Set(['bca', 'dana']));
+  });
+  it('yang sudah digabung atau kini tidak dikenali tetap disimpan, urutan tetap', () => {
+    const paired = old({ id: 'p', at: at - 5000, otherBrand: 'bca', raw: 'Kirim — Rp100 ke BCA\nTransfer masuk — Rp100 dari DANA' });
+    const odd = old({ id: 'o', at: at + 9000, amount: 777, raw: 'Info — kalimat yang tidak dikenali' });
+    const same = [odd, paired];
+    expect(rereadDetected(same)).toEqual(same);
+    expect(rereadDetected(rereadDetected([bca, dana]))).toEqual(rereadDetected([bca, dana]));
   });
 });

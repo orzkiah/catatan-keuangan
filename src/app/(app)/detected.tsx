@@ -9,6 +9,7 @@ import { brandForAccount, BRANDS, BrandLogo } from '@/features/accounts/brands';
 import { autoCaptureSupported, openAutoCaptureSettings, resolveDetected, ruleFor, ruleKeyOf, useAutoCaptureStatus, useDetected, useDetectedLog, type Detected } from '@/features/autocapture/store';
 import { CAPTURE_LABEL } from '@/features/autocapture/ui';
 import { useAccounts, useCategories } from '@/features/data';
+import { appVersionDate } from '@/lib/appUpdate';
 import type { Account, Category } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
@@ -118,6 +119,11 @@ export default function DetectedScreen() {
               ? `Terakhir menerima notifikasi bank & e-wallet: ${formatDMY(todayJakarta(new Date(log[0]!.at)))} ${nowTimeJakarta(new Date(log[0]!.at))}`
               : 'Belum ada notifikasi bank & e-wallet yang diterima. Pastikan aplikasi bank Anda memunculkan notifikasi di HP untuk transaksi tersebut (BCA mobile biasanya tidak; myBCA bisa bila notifikasinya aktif).'}
           </Text>
+          {appVersionDate ? (
+            <Text variant="caption" color="textMuted">
+              Versi aplikasi: {formatDMY(todayJakarta(appVersionDate))} {nowTimeJakarta(appVersionDate)}
+            </Text>
+          ) : null}
           {log.map((l, i) => (
             <View key={`${l.at}-${i}`} style={[styles.log, { borderColor: colors.border }]}>
               <Text variant="caption" weight="600">

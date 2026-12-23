@@ -1,21 +1,23 @@
-import { CloudOff, RefreshCw } from 'lucide-react-native';
+import { CloudOff, Download, RefreshCw } from 'lucide-react-native';
 import { useCallback } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text, useToast } from '@/components';
 import { useAccounts, useCategories } from '@/features/data';
+import { applyAppUpdate, useAppUpdateReady } from '@/lib/appUpdate';
 import { useApi } from '@/lib/auth';
 import { OfflineSync, usePending, type Pending } from '@/lib/offline';
 import { useOnline } from '@/lib/query';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 
-/** Pita kecil di atas menu bawah saat offline / ada transaksi yang menunggu dikirim, plus penyinkron antrean. */
+/** Pita kecil di atas menu bawah saat offline, ada transaksi yang menunggu dikirim, atau versi baru siap; plus penyinkron antrean. */
 export function OfflineBanner() {
   const api = useApi();
   const toast = useToast();
   const online = useOnline();
   const pending = usePending();
+  const updateReady = useAppUpdateReady();
   const { colors } = useTheme();
   const { isDesktop } = useBreakpoint();
   const insets = useSafeAreaInsets();
@@ -31,6 +33,8 @@ export function OfflineBanner() {
     [toast],
   );
 
+  // 84 = tinggi menu bawah / tombol Simpan di kaki layar, supaya judul dan tombol tidak tertutup.
+  const bottom = isDesktop ? spacing.xl : Math.max(insets.bottom, spacing.md) + 84;
   const show = !online || pending.length > 0;
   const text = !online
     ? `Offline · menampilkan data terakhir${pending.length ? ` · ${pending.length} transaksi menunggu dikirim` : ''}`
@@ -40,14 +44,22 @@ export function OfflineBanner() {
     <>
       <OfflineSync api={api} onResult={onResult} />
       {show ? (
-        // 84 = tinggi menu bawah / tombol Simpan di kaki layar, supaya judul dan tombol tidak tertutup.
-        <View style={[styles.wrap, { bottom: isDesktop ? spacing.xl : Math.max(insets.bottom, spacing.md) + 84 }]} pointerEvents="none">
+        <View style={[styles.wrap, { bottom }]} pointerEvents="none">
           <View accessibilityRole="alert" style={[styles.bar, { backgroundColor: online ? colors.primarySoft : colors.surfaceAlt, borderColor: colors.border }]}>
             {online ? <RefreshCw size={14} color={colors.primaryText} /> : <CloudOff size={14} color={colors.textMuted} />}
             <Text variant="tiny" color={online ? 'primary' : 'textMuted'} numberOfLines={2} style={{ flexShrink: 1 }}>
               {text}
             </Text>
           </View>
+        </View>
+      ) : updateReady ? (
+        <View style={[styles.wrap, { bottom }]} pointerEvents="box-none">
+          <Pressable accessibilityRole="button" onPress={applyAppUpdate} hitSlop={8} style={[styles.bar, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}>
+            <Download size={14} color={colors.primaryText} />
+            <Text variant="tiny" color="primary">
+              Versi baru siap · Ketuk untuk memuat ulang
+            </Text>
+          </Pressable>
         </View>
       ) : null}
     </>
