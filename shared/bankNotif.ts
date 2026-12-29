@@ -93,8 +93,15 @@ const REFUND = words('dikembalikan|pengembalian|refund(?:ed)?');
 // Rekap harian penjual memuat transaksi yang sudah dikabarkan satu per satu.
 const NOT_YET = /^cek\b|\b(?:rekap|ringkasan)\b|\btotal (?:transaksi|pemasukan|pengeluaran)\b.*\b(?:hari|minggu|bulan)\b|\b(?:segera|sebelum|jatuh tempo|akan|belum|besok|siapkan|meminta|minta|permintaan|otp|kode verifikasi)\b|\b(?:pesanan|paket|barang)\w*\b.*\b(?:dikirim|dikemas|diantar|tiba|sampai)\b/i;
 // Tawaran, batas, tagihan, dan rekap juga memuat nominal: dilewati kecuali kalimatnya menyebut transaksinya sudah jadi.
-const OFFER = /\b(?:promo|diskon|voucher|kupon|dapatkan|nikmati|raih|menangkan|undian|yuk|ayo|hingga|s\/d|up to|gratis|hemat|bisa|minimal|maksimal|mulai|limit|batas|tagihan|cicilan|total (?:pengeluaran|pemasukan|transaksi)|rekap|ringkasan|(?:bulan|minggu) (?:ini|lalu)|mencapai|melebihi|klaim|undang|ajak)\b|^(?:bayar|selesaikan|lunasi|lakukan)\b/i;
+const OFFER = /\b(?:promo|diskon|voucher|kupon|dapatkan|nikmati|raih|menangkan|undian|yuk|ayo|hingga|s\/d|up to|gratis|hemat|bisa|minimal|maksimal|mulai|limit|batas|tagihan|cicilan|total (?:pengeluaran|pemasukan|transaksi)|rekap|ringkasan|(?:bulan|minggu) (?:ini|lalu)|mencapai|melebihi|klaim|undang|ajak|(?:beli|jual|nabung|investasi) (?:lagi|sekarang|(?=rp|idr)))\b|^(?:bayar|selesaikan|lunasi|lakukan)\b/i;
 const DONE = words('berhasil|sukses|membayar|dibayar\\w*|menerima|diterima|masuk|mengirim|terkirim|dikembalikan|ditambahkan|dikredit\\w*|dideb[ie]t|ditarik|berkurang|bertambah|terpotong|dipotong|received|paid|sent|successful\\w*|completed');
+// Iklan emas/investasi berbunyi seperti transaksi ("Beli emas Rp10.000", "Pembelian emas Rp500.000 dapat cashback"),
+// jadi hanya dipercaya bila judul atau kalimatnya menyebut transaksinya sudah terjadi. Toko/orang bernama "Emas" tidak ikut.
+const INVEST =
+  /\b(?:(?:mem)?beli|(?:men)?jual|pembelian|penjualan|transaksi|(?:me)?nabung|tabungan|setor(?:an)?|investasi|cicil(?:an)?|gadai|harga|nilai|saldo|bonus|dapat|punya|(?:me)?miliki|dana|gopay|livin'?|bsi) (?:emas|logam mulia|perak|reksa ?dana|saham|obligasi|sbn|kripto|bitcoin)(?:-?mu)?\b|^(?:emas|logam mulia)\b|\bemas(?:-?mu\b| (?:kamu|anda|antam|pegadaian|batangan|digital|gratis)\b)/i;
+const SETTLED = words(
+  '(?:berhasil|sukses)(?! (?:naik|turun|tembus|menembus|mencapai|cetak|mencetak))|(?:telah|sudah|udah) (?:(?:mem|men|di)\\w+|masuk|terjual|terkirim|terbayar)|(?:kamu|anda) (?:membeli|menjual|(?:telah|sudah|udah) (?:beli|jual))|(?:membayar|menerima|mengirim) (?=rp|idr|uang|dana|transfer|pembayaran)|diterima|dideb[ie]t|terpotong|dipotong|terjual|successful\\w*|completed',
+);
 
 // Arah uang ditentukan kata yang muncul lebih dulu: "Dana masuk … untuk pembayaran invoice" = masuk.
 const IN = /\b(?:pemasukan|income|dikembalikan|pengembalian|refund(?:ed)?|masuk|setor(?:an)?|ngirim (?:ke )?(?:kamu|anda)|transfer in|diterima|menerima|nerima|terima(?! ?kasih)|mendapat(?:kan)?|dap[ae]t (?=rp|idr|uang|dana|transfer|kiriman|saldo|cashback|bunga)|received|bertambah|ditambahkan|dikredit\w*|kredit|cr|dikirimi|credited|(?:mengirim\w*|kirim|(?:men)?transfer)(?: \S+){0,5}? (?:ke|kepada|untuk) (?:kamu|anda))\b/i;
@@ -131,6 +138,9 @@ const BALANCE = /(isi |pengisian |penarikan |tarik |pencairan |top[ -]?up |ke |d
 const CUT = /\b(?:hemat|diskon|potongan|voucher|kupon|poin|points?|promo|hingga|s\/d|up to|raih|menangkan|dapatkan|minimal|min|maksimal|maks|mulai|limit|batas)(?: \S+)?[ :]*$/i;
 // 'Saldo DANA Rp100.000 berhasil ditambahkan' justru transaksinya.
 const ADDED = /^\s*(?:(?:telah|sudah|udah|berhasil|sukses) )*(?:ditambahkan|masuk|diterima|terkirim)\b/i;
+// Harga barang ("Harga emas hari ini Rp2.400.000", "Rp2.350.000/gram") bukan uang yang berpindah.
+const PRICE = /\bharga(?: \S+){0,3}[ :]*$/i;
+const PER_UNIT = /^\s*(?:\/|per )\s*(?:gr|gram|unit|lot|lembar)\b/i;
 const SIDE = /\b(?:biaya (?:admin\w*|layanan|transaksi|transfer)|admin|cashback)(?: \S+)?[ :]*$/i;
 
 function amountIn(x: string): { main?: number; side?: number } {
@@ -138,8 +148,9 @@ function amountIn(x: string): { main?: number; side?: number } {
   for (const m of x.matchAll(AMOUNT)) {
     const n = parseMoney(m[1]!.replace(/[.,]+$/, ''));
     const before = x.slice(0, m.index);
+    const after = x.slice(m.index + m[0].length);
     const balance = BALANCE.exec(before);
-    if (!n || (balance && !balance[1] && !ADDED.test(x.slice(m.index + m[0].length))) || CUT.test(before)) continue;
+    if (!n || PRICE.test(before) || PER_UNIT.test(after) || (balance && !balance[1] && !ADDED.test(after)) || CUT.test(before)) continue;
     if (!SIDE.test(before)) return { main: n };
     side ??= n;
   }
@@ -170,12 +181,16 @@ export function parseBankNotif(n: RawNotif): NotifGuess | null {
 
   const isOffer = (x: string) => OFFER.test(x) && !DONE.test(x);
   const offers = parts.some(isOffer);
+  const investTitle = title.some((x) => INVEST.test(x));
+  // Status bisa jadi judul atau kalimat pendek sendiri: "Transaksi Berhasil. Beli emas Rp20.000".
+  const settled = [...title, ...parts.filter((x) => x.split(' ').length <= 3)].some((x) => SETTLED.test(x));
   let main: { amount: number; x: string } | undefined;
   let side: typeof main;
   for (const x of parts) {
     if (NOT_YET.test(x) || isOffer(x) || (FAILED.test(x) && !REFUND.test(x))) continue;
     // "Rp50.000 untuk kamu" di tengah iklan: tanpa kata transaksi di kalimatnya sendiri, jangan dipercaya.
     if (offers && !isTx(x)) continue;
+    if ((investTitle || INVEST.test(x)) && !settled && !SETTLED.test(x)) continue;
     const a = amountIn(x);
     if (a.main) {
       main = { amount: a.main, x };
