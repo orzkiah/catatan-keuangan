@@ -289,11 +289,18 @@ const INCOME_WORDS: [RegExp, string][] = [
   [/cashback|refund|pengembalian|hadiah/i, 'Pendapatan lainnya'],
 ];
 
+const CARD = '(?:e-?toll?|kartu tol|e-?money|flazz|brizzi|tap ?cash)';
+const FILL = '(?:top[ -]?up|isi (?:saldo|ulang)|pengisian)';
+/** Mengisi kartu tol (bukan belanja memakai kartunya). */
+const ETOLL = new RegExp(`\\b${FILL}\\b.*\\b${CARD}\\b|\\b${CARD}\\b.*\\b${FILL}\\b|\\b(?:untuk|pembelian) (?:e-?toll?|kartu tol)\\b`, 'i');
+export const ETOLL_NAME = 'Top up e-toll';
+export const isEtollTopUp = (d: { type: string; raw?: string }) => d.type === 'EXPENSE' && ETOLL.test(d.raw ?? '');
+
 type Cat = { id: string; name: string; type: string; subcategories?: { id: string; name: string }[] };
 const norm = (x: string) => x.toLowerCase().replace(/&/g, 'dan').replace(/[^a-z0-9]+/g, ' ').trim();
 
 /** Kategori (dan subkategori) dari petunjuk aplikasi bank atau kata kunci nama toko. null bila tidak yakin. */
-export function guessCategory(g: Pick<NotifGuess, 'type' | 'counterpart' | 'hint'>, cats: Cat[]): { categoryId: string; subcategoryId: string | null } | null {
+export function guessCategory(g: Pick<NotifGuess, 'type' | 'counterpart' | 'hint'> & { raw?: string }, cats: Cat[]): { categoryId: string; subcategoryId: string | null } | null {
   const own = cats.filter((c) => c.type === g.type);
   const byName = (name: string) => {
     const n = norm(name);
@@ -305,6 +312,7 @@ export function guessCategory(g: Pick<NotifGuess, 'type' | 'counterpart' | 'hint
     const c = own.find((x) => norm(x.name) === n) ?? own.find((x) => norm(x.name).includes(n) || n.includes(norm(x.name)));
     return c ? { categoryId: c.id, subcategoryId: null } : null;
   };
+  if (isEtollTopUp(g)) return byName(ETOLL_NAME) ?? byName('Transportasi');
   if (g.hint && !/^transfer/i.test(g.hint)) {
     const hit = byName(g.hint);
     if (hit) return hit;

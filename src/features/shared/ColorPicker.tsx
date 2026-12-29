@@ -63,7 +63,7 @@ export function IconPicker({
                 borderColor: color,
               }}
             >
-              <Icon size={20} color={active ? color : colors.textMuted} />
+              <Icon size={20} color={color} />
             </Pressable>
           );
         })}

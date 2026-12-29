@@ -3,7 +3,7 @@ export { Card } from './Card';
 export { DateField, DatePickerSheet, DateRangeCalendar } from './DatePicker';
 export { FeedbackProvider, useConfirm, useToast } from './Feedback';
 export { FieldError, FieldFrame, FieldLabel, MoneyField, PasswordField, SearchField, TextField } from './Input';
-export { Badge, Divider, EmptyState, ErrorState, IconTile, InfoList, Loading, ProgressBar, Row, SectionHeader, SwitchRow, toneColors } from './Misc';
+export { Badge, Chip, Divider, EmptyState, ErrorState, IconTile, InfoList, Loading, ProgressBar, Row, SectionHeader, SwitchRow, toneColors } from './Misc';
 export { HideAmountsButton } from './HideAmountsButton';
 export { Screen } from './Screen';
 export { UserAvatar } from './UserAvatar';

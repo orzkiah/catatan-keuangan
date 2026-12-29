@@ -77,6 +77,27 @@ export function IconTile({ icon: Icon, color }: { icon: LucideIcon; color: strin
   );
 }
 
+/** Pilihan kecil yang mengalir ke baris berikutnya (subkategori). */
+export function Chip({ label, icon: Icon, active, role = 'button', accessibilityLabel, onPress }: { label: string; icon?: LucideIcon; active?: boolean; role?: 'button' | 'menuitem'; accessibilityLabel?: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  const fg = active ? colors.onPrimary : Icon ? colors.primaryText : colors.text;
+  return (
+    <Pressable
+      accessibilityRole={role}
+      aria-selected={active}
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      hitSlop={4}
+      style={({ pressed }) => [styles.chip, { backgroundColor: active ? colors.primary : pressed ? colors.border : colors.surfaceAlt }]}
+    >
+      {Icon ? <Icon size={14} color={fg} strokeWidth={2.4} /> : null}
+      <Text variant="label" weight={active ? '600' : '500'} style={{ color: fg, flexShrink: 1 }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 /** Baris hidup/mati: judul, keterangan singkat, dan saklar di kanan. */
 export function SwitchRow({ title, hint, value, onChange, testID }: { title: string; hint?: string; value: boolean; onChange: (v: boolean) => void; testID?: string }) {
   const { colors } = useTheme();
@@ -218,6 +239,7 @@ const styles = StyleSheet.create({
   emptyIcon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
   loading: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.xxxl },
   section: { flexDirection: 'row', alignItems: 'center', minHeight: 32, marginTop: spacing.xxl, marginBottom: spacing.sm },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.md, maxWidth: '100%' },
   tile: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, minHeight: 48 },
   info: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.md, paddingVertical: spacing.md },

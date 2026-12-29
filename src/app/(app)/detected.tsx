@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { BellRing, Check, X } from 'lucide-react-native';
 import { Linking, StyleSheet, View } from 'react-native';
-import { brandForPackage, guessCategory } from '@shared/bankNotif';
+import { brandForPackage, ETOLL_NAME, guessCategory, isEtollTopUp } from '@shared/bankNotif';
 import { formatDMY, nowTimeJakarta, todayJakarta } from '@shared/dates';
 import { formatRupiah, maskAmountsInText } from '@shared/money';
 import { Badge, Button, Card, EmptyState, Screen, Text } from '@/components';
@@ -160,7 +160,7 @@ function draftOf(d: Detected, accounts: Account[], cats: Category[]): Draft {
   const guess = rule?.categoryId && cats.some((c) => c.id === rule.categoryId) ? { categoryId: rule.categoryId, subcategoryId: rule.subcategoryId } : guessCategory(d, cats);
   const hint = d.hint && !/^transfer/i.test(d.hint) ? d.hint : null;
   const fallback = d.type === 'INCOME' ? `Uang masuk ${nameOf(d.brand)}` : `Pengeluaran ${nameOf(d.brand)}`;
-  return { type: d.type, name: rule?.name || d.counterpart || hint || fallback, accountId: main?.id, categoryId: guess?.categoryId, subcategoryId: guess?.subcategoryId };
+  return { type: d.type, name: rule?.name || (isEtollTopUp(d) && ETOLL_NAME) || d.counterpart || hint || fallback, accountId: main?.id, categoryId: guess?.categoryId, subcategoryId: guess?.subcategoryId };
 }
 
 const styles = StyleSheet.create({

@@ -46,6 +46,9 @@ export async function categoryRoutes(app: FastifyInstance) {
       include: { subcategories: { orderBy: { name: 'asc' } } },
       orderBy: [{ type: 'asc' }, { sortOrder: 'asc' }, { name: 'asc' }],
     });
+    // "Lainnya" selalu penutup, juga di bawah kategori buatan pengguna.
+    const last = (c: { isSystem: boolean; name: string }) => Number(c.isSystem && /lainnya$/i.test(c.name));
+    categories.sort((a, b) => (a.type === b.type ? last(a) - last(b) : 0));
     const usage = await prisma.transaction.groupBy({
       by: ['categoryId'],
       where: {

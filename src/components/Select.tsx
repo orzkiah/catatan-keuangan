@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 import { FieldError, FieldFrame, FieldLabel, SearchField } from './Input';
-import { IconTile } from './Misc';
+import { Chip, IconTile } from './Misc';
 import { Sheet } from './Sheet';
 import { Text } from './Text';
 
@@ -14,7 +14,7 @@ export type SelectOption<V extends string | number> = {
   description?: string;
   icon?: LucideIcon;
   color?: string;
-  /** Opsi bertingkat (mis. subkategori) ditampilkan menjorok */
+  /** Opsi bertingkat (mis. subkategori): tampil sebagai pilihan kecil di dalam kotak induknya. */
   indent?: boolean;
   group?: string;
   /** Teks di kolom setelah dipilih & ikut dicari, mis. "Tagihan › Listrik" */
@@ -56,10 +56,16 @@ export function Select<V extends string | number>({
   const [query, setQuery] = useState('');
   const selected = options.find((o) => o.value === value);
 
+  // Tiap opsi beserta subpilihannya. Induk tetap tampil walau yang cocok hanya subpilihannya.
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return options;
-    return options.filter((o) => (o.fullLabel ?? o.label).toLowerCase().includes(q) || o.group?.toLowerCase().includes(q));
+    const match = (o: SelectOption<V>) => !q || (o.fullLabel ?? o.label).toLowerCase().includes(q) || o.group?.toLowerCase().includes(q);
+    const blocks: { o: SelectOption<V>; subs: SelectOption<V>[] }[] = [];
+    for (const o of options) {
+      if (o.indent) blocks.at(-1)?.subs.push(o);
+      else blocks.push({ o, subs: [] });
+    }
+    return blocks.map((b) => ({ ...b, subs: b.subs.filter(match) })).filter((b) => b.subs.length || match(b.o));
   }, [options, query]);
 
   const choose = (v: V | null) => {
@@ -112,10 +118,10 @@ export function Select<V extends string | number>({
         {allowClear ? (
           <OptionRow label={clearLabel} active={value === null || value === undefined} onPress={() => choose(null)} />
         ) : null}
-        {filtered.map((o, i) => {
-          const showGroup = o.group && o.group !== filtered[i - 1]?.group;
+        {filtered.map(({ o, subs }, i) => {
+          const showGroup = o.group && o.group !== filtered[i - 1]?.o.group;
           return (
-            <View key={String(o.value)}>
+            <View key={String(o.value)} style={subs.length ? [styles.block, { borderColor: colors.border }] : undefined}>
               {showGroup ? (
                 <Text variant="label" color="textMuted" style={styles.group}>
                   {o.group}
@@ -124,12 +130,18 @@ export function Select<V extends string | number>({
               <OptionRow
                 label={o.label}
                 description={o.description}
-                icon={o.indent ? undefined : o.icon}
+                icon={o.icon}
                 color={o.color}
-                indent={o.indent}
                 active={o.value === value}
                 onPress={() => choose(o.value)}
               />
+              {subs.length ? (
+                <View style={styles.subs}>
+                  {subs.map((x) => (
+                    <Chip key={String(x.value)} role="menuitem" label={x.label} active={x.value === value} onPress={() => choose(x.value)} />
+                  ))}
+                </View>
+              ) : null}
             </View>
           );
         })}
@@ -148,7 +160,6 @@ function OptionRow({
   description,
   icon: Icon,
   color,
-  indent,
   active,
   onPress,
 }: {
@@ -156,7 +167,6 @@ function OptionRow({
   description?: string;
   icon?: LucideIcon;
   color?: string;
-  indent?: boolean;
   active: boolean;
   onPress: () => void;
 }) {
@@ -170,8 +180,6 @@ function OptionRow({
         styles.option,
         {
           backgroundColor: active ? colors.primarySoft : pressed ? colors.surfaceAlt : 'transparent',
-          // Subpilihan sejajar dengan teks induknya (setelah ikon).
-          paddingLeft: indent ? spacing.md * 2 + 30 : spacing.md,
         },
       ]}
     >
@@ -247,12 +255,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    paddingVertical: spacing.md,
-    paddingRight: spacing.md,
+    padding: spacing.md,
     borderRadius: radius.md,
     minHeight: 48,
   },
-  optIcon: { width: 30, height: 30, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  block: { borderWidth: 1, borderRadius: radius.lg, marginBottom: spacing.sm },
+  subs: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.md },
+  optIcon: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   check: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   seg: { flexDirection: 'row', borderRadius: radius.md, padding: 4, gap: 4 },
   // Lebar mengikuti panjang label supaya "Pengeluaran" tidak berhimpitan dengan tetangganya di HP sempit.

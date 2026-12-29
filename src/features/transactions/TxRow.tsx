@@ -3,7 +3,7 @@ import { Clock } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { formatShort } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
-import { Text } from '@/components';
+import { IconTile, Text } from '@/components';
 import { ADJUSTMENT_ICON, iconByName, TRANSFER_ICON } from '@/lib/icons';
 import type { Transaction } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -51,11 +51,7 @@ export function TxRow({ t, showDate = true, onPress, boxed }: { t: Transaction; 
         { backgroundColor: pressed || hovered ? colors.surfaceAlt : boxed ? colors.surface : 'transparent' },
       ]}
     >
-      {/* Ikon netral; warna kategori hanya sebagai titik kecil (data, bukan hiasan). */}
-      <View style={[styles.icon, { backgroundColor: colors.surfaceAlt }]}>
-        <v.Icon size={18} color={colors.textMuted} strokeWidth={1.75} />
-        <View style={[styles.dot, { backgroundColor: v.iconColor, borderColor: colors.surface }]} />
-      </View>
+      <IconTile icon={v.Icon} color={v.iconColor} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text weight="500" numberOfLines={1}>
           {t.name}
@@ -83,6 +79,4 @@ export function TxRow({ t, showDate = true, onPress, boxed }: { t: Transaction; 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: spacing.sm, borderRadius: radius.md, minHeight: 60 },
   boxed: { borderWidth: 1, borderRadius: radius.lg, paddingHorizontal: spacing.lg, paddingVertical: spacing.lg, minHeight: 76 },
-  icon: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  dot: { position: 'absolute', right: -2, bottom: -2, width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
 });

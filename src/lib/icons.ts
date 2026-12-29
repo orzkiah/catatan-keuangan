@@ -1,82 +1,31 @@
-import {
-  ArrowLeftRight,
-  Award,
-  Baby,
-  HandHeart,
-  Banknote,
-  Briefcase,
-  Building2,
-  Car,
-  CreditCard,
-  Gift,
-  GraduationCap,
-  HeartPulse,
-  Home,
-  Landmark,
-  Laptop,
-  MoreHorizontal,
-  PawPrint,
-  Percent,
-  PiggyBank,
-  Plane,
-  ShieldCheck,
-  PlusCircle,
-  Receipt,
-  Scale,
-  ShoppingBag,
-  ShoppingBasket,
-  Smartphone,
-  Sparkles,
-  Store,
-  Tag,
-  TrendingUp,
-  Utensils,
-  Wallet,
-  Wifi,
-  Zap,
-  type LucideIcon,
-} from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
+import { createElement } from 'react';
+import { parse, SvgAst, type JsxAST } from 'react-native-svg';
+import { CATEGORY_ART, categoryXml } from './categoryArt';
 import type { AccountType } from './types';
 
-/** Ikon yang bisa dipilih pengguna untuk kategori/akun. Nama = nama ikon Lucide (disimpan di DB). */
-export const ICONS: Record<string, LucideIcon> = {
-  briefcase: Briefcase,
-  laptop: Laptop,
-  award: Award,
-  percent: Percent,
-  store: Store,
-  'trending-up': TrendingUp,
-  gift: Gift,
-  'plus-circle': PlusCircle,
-  'shopping-basket': ShoppingBasket,
-  car: Car,
-  utensils: Utensils,
-  receipt: Receipt,
-  home: Home,
-  'heart-pulse': HeartPulse,
-  'graduation-cap': GraduationCap,
-  sparkles: Sparkles,
-  landmark: Landmark,
-  'more-horizontal': MoreHorizontal,
-  'shopping-bag': ShoppingBag,
-  zap: Zap,
-  wifi: Wifi,
-  'paw-print': PawPrint,
-  tag: Tag,
-  wallet: Wallet,
-  banknote: Banknote,
-  'building-2': Building2,
-  smartphone: Smartphone,
-  'credit-card': CreditCard,
-  'piggy-bank': PiggyBank,
-  plane: Plane,
-  'shield-check': ShieldCheck,
-  baby: Baby,
-  'hand-heart': HandHeart,
-};
+// Satu gambar dipakai banyak baris (daftar transaksi), jadi hasil urainya disimpan.
+const drawn = new Map<string, JsxAST | null>();
+
+function character(name: string): LucideIcon {
+  const Character = ({ size = 24, color = '' }: { size?: number | string; color?: string }) => {
+    const key = name + color;
+    if (!drawn.has(key)) drawn.set(key, parse(categoryXml(name, color)));
+    // Ukuran dari pemakai dihitung untuk ikon garis; karakter butuh lebih besar agar wajahnya terbaca.
+    const px = Number(size) * 1.7;
+    return createElement(SvgAst, { ast: drawn.get(key)!, override: { width: px, height: px } });
+  };
+  // ponytail: menyamar sebagai LucideIcon seperti logo bank; pemakai hanya mengirim size/color.
+  return Character as unknown as LucideIcon;
+}
+
+const { transfer, adjustment, ...choices } = Object.fromEntries(Object.keys(CATEGORY_ART).map((k) => [k, character(k)]));
+
+/** Karakter yang bisa dipilih pengguna untuk kategori/akun/target. Kunci = nama ikon yang disimpan di DB. */
+export const ICONS: Record<string, LucideIcon> = choices;
 
 export function iconByName(name?: string | null): LucideIcon {
-  return (name && ICONS[name]) || Tag;
+  return (name && ICONS[name]) || ICONS.tag!;
 }
 
 export const ACCOUNT_TYPE_ICON: Record<AccountType, string> = {
@@ -88,8 +37,8 @@ export const ACCOUNT_TYPE_ICON: Record<AccountType, string> = {
   CREDIT_CARD: 'credit-card',
 };
 
-export const TRANSFER_ICON = ArrowLeftRight;
-export const ADJUSTMENT_ICON = Scale;
+export const TRANSFER_ICON = transfer!;
+export const ADJUSTMENT_ICON = adjustment!;
 
 /** Palet warna yang bisa dipilih untuk kategori & akun */
 export const SWATCHES = [

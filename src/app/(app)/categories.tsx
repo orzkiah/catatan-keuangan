@@ -1,9 +1,9 @@
-import { ChevronDown, ChevronUp, Pencil, Plus, Trash2, X } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { formatRupiah } from '@shared/money';
 import { describePeriod } from '@shared/periods';
-import { Button, Card, Divider, ErrorState, IconButton, IconTile, Loading, ProgressBar, Screen, Segmented, Select, Sheet, Text, TextField, useConfirm, useToast } from '@/components';
+import { Button, Card, Chip, Divider, ErrorState, IconButton, IconTile, Loading, ProgressBar, Screen, Segmented, Select, Sheet, Text, TextField, useConfirm, useToast } from '@/components';
 import { refreshFinance, useCategories } from '@/features/data';
 import { ColorPicker, IconPicker } from '@/features/shared/ColorPicker';
 import { ApiError } from '@/lib/api';
@@ -68,16 +68,19 @@ function CategoryCard({ c, all, onEdit }: { c: Category; all: Category[]; onEdit
   const toast = useToast();
   const confirm = useConfirm();
   const [open, setOpen] = useState(false);
-  const [newSub, setNewSub] = useState('');
+  // Subkategori yang sedang diubah; tanpa id = menambah baru.
+  const [sub, setSub] = useState<{ id?: string; name: string } | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [reassign, setReassign] = useState<string | null>(null);
   const used = c.count > 0;
 
-  const addSub = async () => {
-    if (!newSub.trim()) return;
+  const saveSub = async () => {
+    const name = sub?.name.trim();
+    if (!sub || !name) return;
     try {
-      await api(`/categories/${c.id}/subcategories`, { method: 'POST', body: { name: newSub.trim() } });
-      setNewSub('');
+      if (sub.id) await api(`/subcategories/${sub.id}`, { method: 'PUT', body: { name } });
+      else await api(`/categories/${c.id}/subcategories`, { method: 'POST', body: { name } });
+      setSub(null);
       refreshFinance();
     } catch (e) {
       toast(errorMessage(e), 'error');
@@ -88,6 +91,7 @@ function CategoryCard({ c, all, onEdit }: { c: Category; all: Category[]; onEdit
     if (!(await confirm({ title: `Hapus subkategori "${name}"?`, message: 'Transaksi yang memakai subkategori ini tetap ada, hanya subkategorinya dikosongkan.', confirmLabel: 'Hapus', destructive: true }))) return;
     try {
       await api(`/subcategories/${id}`, { method: 'DELETE' });
+      setSub(null);
       refreshFinance();
     } catch (e) {
       toast(errorMessage(e), 'error');
@@ -142,7 +146,7 @@ function CategoryCard({ c, all, onEdit }: { c: Category; all: Category[]; onEdit
               {used ? <Text weight="600">{c.percentage.toLocaleString('id-ID')}%</Text> : null}
             </View>
             <Text variant="caption" color="textMuted" numberOfLines={1}>
-              {used ? `${formatRupiah(c.total)} · ${c.count} transaksi` : 'Belum dipakai'}
+              {used ? `${formatRupiah(c.total)} · ${c.count} transaksi` : c.subcategories.length ? `${c.subcategories.length} subkategori` : 'Belum ada subkategori'}
             </Text>
           </View>
           {used ? <ProgressBar value={c.percentage} color={c.color} height={6} /> : null}
@@ -152,19 +156,27 @@ function CategoryCard({ c, all, onEdit }: { c: Category; all: Category[]; onEdit
       {open ? (
         <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.lg }}>
           <Divider style={{ marginBottom: spacing.md }} />
-          {c.subcategories.map((s) => (
-            <SubRow key={s.id} id={s.id} name={s.name} onDelete={() => removeSub(s.id, s.name)} />
-          ))}
-          <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start', marginTop: spacing.sm }}>
-            <View style={{ flex: 1 }}>
-              <TextField value={newSub} onChangeText={setNewSub} placeholder="Subkategori baru" onSubmitEditing={addSub} maxLength={60} />
+          <View style={styles.subs}>
+            {c.subcategories.map((s) => (
+              <Chip key={s.id} label={s.name} active={sub?.id === s.id} accessibilityLabel={`Ubah ${s.name}`} onPress={() => setSub({ id: s.id, name: s.name })} />
+            ))}
+            <Chip label="Tambah" icon={Plus} accessibilityLabel="Tambah subkategori" onPress={() => setSub({ name: '' })} />
+          </View>
+          {sub ? (
+            <View key={sub.id ?? 'baru'}>
+              <TextField label={sub.id ? 'Ubah subkategori' : 'Subkategori baru'} value={sub.name} onChangeText={(name) => setSub({ ...sub, name })} onSubmitEditing={saveSub} autoFocus maxLength={60} />
+              <View style={styles.subActions}>
+                <Button title="Simpan" size="sm" style={{ flex: 1 }} disabled={!sub.name.trim()} onPress={saveSub} />
+                <Button title="Batal" variant="outline" size="sm" style={{ flex: 1 }} onPress={() => setSub(null)} />
+                {sub.id ? <IconButton icon={Trash2} accessibilityLabel={`Hapus ${sub.name}`} color={colors.expense} onPress={() => removeSub(sub.id!, c.subcategories.find((s) => s.id === sub.id)?.name ?? sub.name)} /> : null}
+              </View>
             </View>
-            <IconButton icon={Plus} accessibilityLabel="Tambah subkategori" variant="primary" size={48} onPress={addSub} />
-          </View>
-          <View style={{ flexDirection: 'row', gap: spacing.md }}>
-            <Button title="Edit kategori" icon={Pencil} variant="secondary" size="sm" style={{ flex: 1 }} onPress={onEdit} />
-            <Button title="Hapus" icon={Trash2} variant="dangerSoft" size="sm" style={{ flex: 1 }} onPress={remove} />
-          </View>
+          ) : (
+            <View style={{ flexDirection: 'row', gap: spacing.md }}>
+              <Button title="Edit kategori" icon={Pencil} variant="secondary" size="sm" style={{ flex: 1 }} onPress={onEdit} />
+              <Button title="Hapus" icon={Trash2} variant="dangerSoft" size="sm" style={{ flex: 1 }} onPress={remove} />
+            </View>
+          )}
         </View>
       ) : null}
       <Sheet
@@ -183,42 +195,6 @@ function CategoryCard({ c, all, onEdit }: { c: Category; all: Category[]; onEdit
         />
       </Sheet>
     </Card>
-  );
-}
-
-function SubRow({ id, name, onDelete }: { id: string; name: string; onDelete: () => void }) {
-  const api = useApi();
-  const toast = useToast();
-  const { colors } = useTheme();
-  const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState(name);
-  const save = async () => {
-    if (!value.trim() || value.trim() === name) return setEditing(false);
-    try {
-      await api(`/subcategories/${id}`, { method: 'PUT', body: { name: value.trim() } });
-      refreshFinance();
-      setEditing(false);
-    } catch (e) {
-      toast(errorMessage(e), 'error');
-    }
-  };
-  if (editing) {
-    return (
-      <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' }}>
-        <View style={{ flex: 1 }}>
-          <TextField value={value} onChangeText={setValue} onSubmitEditing={save} autoFocus maxLength={60} />
-        </View>
-        <Button title="Simpan" size="sm" onPress={save} style={{ marginTop: 4 }} />
-        <IconButton icon={X} accessibilityLabel="Batal" onPress={() => setEditing(false)} />
-      </View>
-    );
-  }
-  return (
-    <View style={styles.sub}>
-      <Text style={{ flex: 1 }}>{name}</Text>
-      <IconButton icon={Pencil} accessibilityLabel={`Ubah ${name}`} variant="plain" size={36} color={colors.textMuted} onPress={() => setEditing(true)} />
-      <IconButton icon={Trash2} accessibilityLabel={`Hapus ${name}`} variant="plain" size={36} color={colors.textMuted} onPress={onDelete} />
-    </View>
   );
 }
 
@@ -292,5 +268,6 @@ function CategoryForm({ visible, category, defaultType, onClose }: { visible: bo
 const styles = StyleSheet.create({
   total: { flexDirection: 'row', justifyContent: 'space-between', marginVertical: spacing.md, paddingHorizontal: spacing.lg },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg },
-  sub: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
+  subs: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.lg },
+  subActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
 });

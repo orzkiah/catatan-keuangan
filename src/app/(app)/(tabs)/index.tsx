@@ -23,6 +23,7 @@ import { useNotifications } from '@/features/data';
 import { PeriodPicker } from '@/features/shared/PeriodPicker';
 import { TxRow } from '@/features/transactions/TxRow';
 import { useApi, useAuth } from '@/lib/auth';
+import { iconByName } from '@/lib/icons';
 import { qs, useQuery } from '@/lib/query';
 import type { Dashboard } from '@/lib/types';
 import { useBreakpoint, useTheme } from '@/theme/ThemeProvider';
@@ -226,10 +227,12 @@ function DashboardBody({ d, isDesktop, periodRow }: { d: Dashboard; isDesktop: b
             </Text>
           ) : (
             <View style={{ gap: spacing.lg }}>
-              {d.charts.categoryBreakdown.slice(0, 6).map((c, i) => (
+              {d.charts.categoryBreakdown.slice(0, 6).map((c, i) => {
+                const v = { Icon: iconByName(c.category.icon) };
+                return (
                 <View key={c.category.id} style={{ gap: spacing.sm }} accessibilityLabel={`${c.category.name}: ${formatRupiah(c.total)}, ${c.percentage}%`}>
                   <View style={styles.catRow}>
-                    <View style={[styles.catDot, { backgroundColor: c.category.color }]} />
+                    <v.Icon size={15} color={c.category.color} />
                     <Text variant="label" style={{ flex: 1 }} numberOfLines={1}>
                       {c.category.name}
                     </Text>
@@ -244,7 +247,8 @@ function DashboardBody({ d, isDesktop, periodRow }: { d: Dashboard; isDesktop: b
                     <View style={[styles.catFill, { width: `${Math.min(100, c.percentage)}%`, backgroundColor: i === 0 ? colors.primaryText : colors.textFaint }]} />
                   </View>
                 </View>
-              ))}
+                );
+              })}
             </View>
           )}
         </Card>
@@ -353,7 +357,6 @@ const styles = StyleSheet.create({
   // Grafik utama: dua kali lebih lebar dari kartu di sebelahnya.
   chartCardMain: { flexGrow: 2, flexBasis: 560 },
   catRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  catDot: { width: 8, height: 8, borderRadius: 4 },
   catTrack: { height: 4, borderRadius: 2, overflow: 'hidden' },
   catFill: { height: 4, borderRadius: 2 },
 });

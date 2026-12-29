@@ -1,5 +1,6 @@
 // Kategori bawaan sesuai spesifikasi. Dibuat untuk setiap pengguna baru saat mendaftar;
-// pengguna lama mendapat tambahan lewat migrasi 20261212090000_more_categories.
+// pengguna lama disamakan lewat migrasi (terakhir 20261229120000_rapikan_kategori).
+// Urutannya dari yang paling sering dipakai. Satu nama subkategori hanya ada di satu kategori.
 // Nama ikon memakai nama ikon Lucide (dipetakan ke komponen di aplikasi).
 
 type DefaultCategory = { name: string; icon: string; color: string; subcategories?: string[] };
@@ -17,40 +18,34 @@ export const DEFAULT_INCOME_CATEGORIES: DefaultCategory[] = [
 
 export const DEFAULT_EXPENSE_CATEGORIES: DefaultCategory[] = [
   {
-    name: 'Kebutuhan Pokok',
-    icon: 'shopping-basket',
-    color: '#0E9F8E',
-    subcategories: ['Belanja bulanan', 'Sembako', 'Air minum', 'Kebutuhan rumah', 'Gas LPG', 'Laundry', 'Perlengkapan mandi'],
-  },
-  {
     name: 'Makanan dan Minuman',
     icon: 'utensils',
     color: '#E8590C',
     subcategories: ['Makan sehari-hari', 'Kopi', 'Restoran', 'Delivery makanan', 'Jajan / camilan'],
   },
   {
+    name: 'Kebutuhan Pokok',
+    icon: 'shopping-basket',
+    color: '#0E9F8E',
+    subcategories: ['Belanja bulanan', 'Sembako', 'Air minum', 'Kebutuhan rumah', 'Gas LPG', 'Laundry', 'Perlengkapan mandi'],
+  },
+  {
     name: 'Transportasi',
     icon: 'car',
     color: '#0F7BD8',
-    subcategories: ['Bensin', 'Transportasi umum', 'Ojek online', 'Parkir', 'Tol', 'Servis kendaraan', 'Cuci kendaraan', 'Pajak kendaraan', 'Tiket perjalanan'],
+    subcategories: ['Bensin', 'Transportasi umum', 'Ojek online', 'Parkir', 'Tol', 'Top up e-toll', 'Servis kendaraan', 'Cuci kendaraan', 'Pajak kendaraan', 'Tiket perjalanan'],
   },
   {
     name: 'Tagihan dan Utilitas',
     icon: 'receipt',
     color: '#C96A00',
-    subcategories: ['Listrik', 'Air PDAM', 'Internet / WiFi', 'Pulsa', 'Paket data', 'TV kabel', 'BPJS', 'Iuran lingkungan', 'Cicilan'],
+    subcategories: ['Listrik', 'Air PDAM', 'Internet / WiFi', 'Pulsa', 'Paket data', 'TV kabel', 'BPJS', 'Iuran lingkungan'],
   },
   {
     name: 'Tempat Tinggal',
     icon: 'home',
     color: '#7A5AF8',
-    subcategories: ['Sewa atau kontrakan', 'Cicilan KPR', 'Kebutuhan rumah', 'Perawatan rumah', 'Perabot dan elektronik', 'Pajak PBB'],
-  },
-  {
-    name: 'Usaha dan Karyawan',
-    icon: 'building-2',
-    color: '#5B6B8C',
-    subcategories: ['Gaji karyawan', 'Bahan baku / stok', 'Sewa tempat usaha', 'Operasional usaha', 'Iklan dan promosi', 'Ongkos kirim'],
+    subcategories: ['Sewa atau kontrakan', 'Cicilan KPR', 'Perawatan rumah', 'Perabot dan elektronik', 'Pajak PBB'],
   },
   {
     name: 'Keluarga dan Anak',
@@ -80,19 +75,19 @@ export const DEFAULT_EXPENSE_CATEGORIES: DefaultCategory[] = [
     name: 'Sosial dan Ibadah',
     icon: 'hand-heart',
     color: '#139A4B',
-    subcategories: ['Zakat', 'Infak / sedekah', 'Kondangan', 'Arisan', 'Sumbangan'],
+    subcategories: ['Zakat', 'Infak / sedekah', 'Kondangan', 'Arisan', 'Donasi / sumbangan'],
   },
   {
     name: 'Keuangan',
     icon: 'landmark',
     color: '#7339D6',
-    subcategories: ['Tabungan', 'Dana darurat', 'Investasi', 'Pembayaran utang', 'Asuransi', 'Pajak', 'Biaya admin bank'],
+    subcategories: ['Tabungan', 'Dana darurat', 'Investasi', 'Cicilan / paylater', 'Pembayaran utang', 'Asuransi', 'Pajak', 'Biaya admin bank'],
   },
-  { name: 'Lainnya', icon: 'more-horizontal', color: '#5E6680', subcategories: ['Donasi', 'Hadiah', 'Pengeluaran tidak terduga'] },
-];
-
-/** Subkategori lama yang diganti namanya (kategori, nama lama, nama baru). */
-export const RENAMED_SUBCATEGORIES: [string, string, string][] = [
-  ['Tagihan dan Utilitas', 'Internet', 'Internet / WiFi'],
-  ['Tagihan dan Utilitas', 'Air', 'Air PDAM'],
+  {
+    name: 'Usaha dan Karyawan',
+    icon: 'building-2',
+    color: '#5B6B8C',
+    subcategories: ['Gaji karyawan', 'Bahan baku / stok', 'Sewa tempat usaha', 'Operasional usaha', 'Iklan dan promosi', 'Ongkos kirim'],
+  },
+  { name: 'Lainnya', icon: 'more-horizontal', color: '#5E6680', subcategories: ['Hadiah', 'Pengeluaran tidak terduga'] },
 ];

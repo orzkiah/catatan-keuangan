@@ -5,6 +5,7 @@ import { formatRupiah, formatRupiahShort } from '@shared/money';
 import { Button, ProgressBar, Text } from '@/components';
 import { Legend } from '@/components/Charts';
 import { budgetColor } from '@/features/budgets/colors';
+import { iconByName } from '@/lib/icons';
 import type { Dashboard } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
@@ -48,10 +49,11 @@ export function BudgetChart({ budget }: { budget: NonNullable<Dashboard['budget'
           </View>
           {shown.map((c) => {
             const color = budgetColor(c.percentage, colors);
+            const v = { Icon: iconByName(c.category.icon) };
             return (
               <View key={c.category.id} style={{ gap: spacing.xs }} accessibilityLabel={`${c.category.name}: ${formatRupiah(c.spent)} dari ${formatRupiah(c.limit)}, ${c.percentage}%`}>
                 <View style={styles.rowHead}>
-                  <View style={[styles.dot, { backgroundColor: c.category.color }]} />
+                  <v.Icon size={14} color={c.category.color} />
                   <Text variant="caption" weight="500" numberOfLines={1} style={{ flex: 1 }}>
                     {c.category.name}
                   </Text>
@@ -87,7 +89,6 @@ const styles = StyleSheet.create({
   stat: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.sm },
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   rowHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  dot: { width: 8, height: 8, borderRadius: 4 },
   track: { height: 10, borderRadius: radius.pill, overflow: 'hidden' },
   bar: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: radius.pill },
   fill: { top: 2, bottom: 2 },
