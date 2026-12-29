@@ -4,13 +4,14 @@ import { Banknote, Bell, Briefcase, CalendarDays, Check, CreditCard, DatabaseBac
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AutoCaptureSetting } from '@/features/autocapture/ui';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { DATE_FORMATS, formatDMY, todayJakarta } from '@shared/dates';
 import { CURRENCIES } from '@shared/money';
 import { Badge, Button, Card, Divider, ErrorState, IconTile, Loading, Screen, Segmented, Select, SwitchRow, Text, useConfirm, useToast } from '@/components';
 import { isSoundOn, setSoundOn, soundAvailable } from '@/features/celebrate/sound';
 import { PinSheet } from '@/features/lock/AppLock';
 import { PrefsSheet } from '@/features/notifications/PrefsSheet';
+import { walletPath } from '@/features/dashboard/WalletCard';
 import { ConfirmPasswordSheet, MenuRow } from '@/features/settings/parts';
 import { errorMessage, useAuth } from '@/lib/auth';
 import { downloadFromApi, readPickedText } from '@/lib/files';
@@ -232,7 +233,8 @@ export default function SettingsScreen() {
                         ))}
                       </LinearGradient>
                     </Defs>
-                    <Rect width="40" height="40" rx="9" fill={`url(#sw${id})`} />
+                    <Path d={walletPath(40, 38, 1, 10, 4)} fill={`url(#sw${id})`} />
+                    <Circle cx="32" cy="22" r="4" fill="#FFBD59" stroke={t.ink} strokeOpacity={0.35} />
                   </Svg>
                   {on ? (
                     <View style={styles.check}>

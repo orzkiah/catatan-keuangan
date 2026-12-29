@@ -7,7 +7,7 @@ import { formatRupiah, percentParts } from '@shared/money';
 import { SortableList, type Positions } from '@/components/SortableList';
 import { Button, Card, EmptyState, ErrorState, HideAmountsButton, Loading, Screen, SectionHeader, Text, useToast } from '@/components';
 import { AccountForm } from '@/features/accounts/AccountForm';
-import { CardSurface } from '@/features/dashboard/HeroCards';
+import { PEEK, WalletCard } from '@/features/dashboard/WalletCard';
 import { CARD_THEMES } from '@/theme/cardThemes';
 import { refreshFinance, useAccounts } from '@/features/data';
 import { errorMessage, useApi } from '@/lib/auth';
@@ -105,8 +105,7 @@ function TotalPanel({ accounts, total, onSort }: { accounts: Account[]; total: n
   const t = CARD_THEMES[useTheme().cardTheme];
   const onDark = t.ink === '#FFFFFF';
   return (
-    <View style={styles.panel}>
-      <CardSurface t={t} />
+    <WalletCard t={t} style={styles.panel}>
       <View style={{ gap: 6 }}>
         <Text variant="label" style={{ color: t.ink2 }}>
           Total saldo semua akun
@@ -158,7 +157,7 @@ function TotalPanel({ accounts, total, onSort }: { accounts: Account[]; total: n
           </Pressable>
         ) : null}
       </View>
-    </View>
+    </WalletCard>
   );
 }
 
@@ -270,7 +269,7 @@ function AccountCard({ a, isDesktop }: { a: Account; isDesktop: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  panel: { borderRadius: 28, overflow: 'hidden', padding: 22, gap: 18, marginBottom: spacing.xl },
+  panel: { gap: 18, marginTop: PEEK - spacing.sm, marginBottom: spacing.xxl },
   bar: { flexDirection: 'row', height: 10, gap: 3 },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   legendDot: { width: 8, height: 8, borderRadius: 2 },

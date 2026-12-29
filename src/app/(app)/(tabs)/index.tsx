@@ -12,6 +12,7 @@ import { GroupedBarChart, Legend } from '@/components/Charts';
 import { BalanceTrend } from '@/features/dashboard/BalanceTrend';
 import { BudgetChart } from '@/features/dashboard/BudgetChart';
 import { HeroCards } from '@/features/dashboard/HeroCards';
+import { PEEK } from '@/features/dashboard/WalletCard';
 import { QuickMenu } from '@/features/dashboard/QuickMenu';
 import { DetectedBanner } from '@/features/autocapture/ui';
 import { InsightCard } from '@/features/dashboard/InsightCard';
@@ -51,7 +52,7 @@ export default function DashboardScreen() {
   const { colors } = useTheme();
   const { user } = useAuth();
 
-  // HP: avatar, nama, tanggal & lonceng di atas pita warna tema; kartu saldo emas menumpang di pita itu.
+  // HP: avatar, nama, tanggal & lonceng di atas pita warna tema; kartu dompet menumpang di pita itu.
   const header = !isDesktop ? (
     <View style={styles.header}>
       <Pressable accessibilityRole="button" accessibilityLabel="Profil" onPress={() => router.navigate('/more')} style={styles.avatarRing}>
@@ -132,17 +133,24 @@ function HeaderBand() {
   );
 }
 
+// Kartu saldo dan menu hanya meluncur masuk sekali; sesudah itu tetap diam saat nominal disembunyikan.
+let greeted = false;
+
 function DashboardBody({ d, isDesktop, periodRow }: { d: Dashboard; isDesktop: boolean; periodRow: React.ReactNode }) {
   const { colors } = useTheme();
   const isEmpty = d.recent.length === 0;
   const ratio = d.expenseRatio;
+  const [first] = useState(() => !greeted);
+  useEffect(() => {
+    greeted = true;
+  }, []);
 
   return (
     <View>
-      <Animated.View entering={FadeInDown.duration(450)} style={[styles.row, { marginBottom: spacing.xxl }]}>
+      <Animated.View entering={first ? FadeInDown.duration(450) : undefined} style={[styles.row, { marginTop: PEEK - spacing.sm, marginBottom: spacing.xxl + spacing.lg }]}>
         <HeroCards d={d} isPhone={!isDesktop} />
       </Animated.View>
-      <Animated.View entering={FadeInDown.duration(450).delay(80)} style={{ marginBottom: spacing.xxl }}>
+      <Animated.View entering={first ? FadeInDown.duration(450).delay(80) : undefined} style={{ marginBottom: spacing.xxl }}>
         <QuickMenu />
       </Animated.View>
       {d.safeToSpend ? <SafeToSpendCard s={d.safeToSpend} /> : null}
@@ -330,7 +338,7 @@ const styles = StyleSheet.create({
   bellOnColor: { borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.14)', borderColor: 'rgba(255,255,255,0.22)' },
   avatarRing: { padding: 2, borderRadius: 24, backgroundColor: '#fff' },
   // Pita menembus padding samping layar dan berhenti di tengah kartu saldo.
-  band: { position: 'absolute', top: 0, left: -spacing.lg, right: -spacing.lg, height: 200, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' },
+  band: { position: 'absolute', top: 0, left: -spacing.lg, right: -spacing.lg, height: 226, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' },
   bandRing: { position: 'absolute', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
   tileTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
   badge: { position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
