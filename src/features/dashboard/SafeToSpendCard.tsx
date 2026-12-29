@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
-import { ChevronRight, ShieldCheck } from 'lucide-react-native';
+import { ChevronRight } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { formatShort } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
 import { IconTile, Text } from '@/components';
+import { iconByName, OVER_ICON } from '@/lib/icons';
 import type { SafeToSpend } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
@@ -23,7 +24,7 @@ export function SafeToSpendCard({ s }: { s: SafeToSpend }) {
       style={({ pressed }) => [styles.card, { backgroundColor: pressed ? colors.surfaceAlt : colors.surface, borderColor: colors.border }]}
     >
       <View style={styles.top}>
-        <IconTile icon={ShieldCheck} color={over ? colors.expense : colors.income} />
+        <IconTile icon={over ? OVER_ICON : iconByName('shield-check')} color={over ? colors.expense : colors.income} />
         <View style={{ flex: 1 }}>
           <Text variant="caption" color="textMuted">
             {over ? 'Melewati jatah hari ini' : 'Aman dibelanjakan hari ini'}

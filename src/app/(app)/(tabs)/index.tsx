@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Bell, ChevronRight, PieChart, PiggyBank, Plus, Receipt, Scale, type LucideIcon } from 'lucide-react-native';
+import { Bell, ChevronRight, Plus, Receipt } from 'lucide-react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useEffect, useState } from 'react';
@@ -7,13 +7,14 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { formatMonthYear, formatShort, formatWithDay, MONTHS_SHORT_ID, nowTimeJakarta, todayJakarta } from '@shared/dates';
 import { formatRupiah } from '@shared/money';
 import { periodRange, type Period } from '@shared/periods';
-import { Badge, Button, Card, EmptyState, ErrorState, IconTile, Loading, Screen, SectionHeader, Text, UserAvatar } from '@/components';
+import { Badge, Button, Card, EmptyState, ErrorState, Loading, Screen, SectionHeader, Text, UserAvatar } from '@/components';
 import { GroupedBarChart, Legend } from '@/components/Charts';
 import { BalanceTrend } from '@/features/dashboard/BalanceTrend';
 import { BudgetChart } from '@/features/dashboard/BudgetChart';
 import { HeroCards } from '@/features/dashboard/HeroCards';
 import { PEEK } from '@/features/dashboard/WalletCard';
 import { QuickMenu } from '@/features/dashboard/QuickMenu';
+import { MenuCharacter, type MenuCharacterName } from '@/features/menu/MenuCharacter';
 import { DetectedBanner } from '@/features/autocapture/ui';
 import { InsightCard } from '@/features/dashboard/InsightCard';
 import { SafeToSpendCard } from '@/features/dashboard/SafeToSpendCard';
@@ -191,18 +192,18 @@ function DashboardBody({ d, isDesktop, periodRow }: { d: Dashboard; isDesktop: b
           sub={d.budget ? `${d.budget.percentage.toLocaleString('id-ID')}% terpakai, ${MONTHS_SHORT_ID[Number(d.budget.month.slice(5)) - 1]}` : 'Ketuk untuk mengatur'}
           onPress={() => router.push('/budget')}
           isDesktop={isDesktop}
-          icon={PieChart}
+          character="budget"
         />
-        <StatTile label="Total tabungan" value={formatRupiah(d.totalSavings)} sub="Dari semua target" onPress={() => router.push('/savings')} isDesktop={isDesktop} icon={PiggyBank} />
+        <StatTile label="Total tabungan" value={formatRupiah(d.totalSavings)} sub="Dari semua target" onPress={() => router.push('/savings')} isDesktop={isDesktop} character="savings" />
         <StatTile
           label="Rasio pengeluaran"
           value={ratio === null ? '–' : `${ratio.toLocaleString('id-ID')}%`}
           badge={ratio === null ? undefined : ratio <= 80 ? <Badge label="Sehat" tone="income" /> : ratio <= 100 ? <Badge label="Waspada" tone="warning" /> : <Badge label="Defisit" tone="expense" />}
           sub={ratio === null ? 'Belum ada pemasukan' : 'Dari total pemasukan'}
           isDesktop={isDesktop}
-          icon={Scale}
+          character="ratio"
         />
-        <StatTile label="Jumlah transaksi" value={String(d.transactionCount)} sub="Pada periode ini" isDesktop={isDesktop} icon={Receipt} />
+        <StatTile label="Jumlah transaksi" value={String(d.transactionCount)} sub="Pada periode ini" isDesktop={isDesktop} character="notes" />
       </Animated.View>
 
       <View style={[styles.charts, isDesktop && styles.chartsDesktop]}>
@@ -273,13 +274,13 @@ function DashboardBody({ d, isDesktop, periodRow }: { d: Dashboard; isDesktop: b
   );
 }
 
-/** Kartu ringkasan: ikon, label, angka, keterangan. Susunannya sama di semua kartu supaya label & angka sebaris. */
-function StatTile({ label, value, badge, sub, onPress, isDesktop, icon }: { label: string; value: string; badge?: React.ReactNode; sub: string; onPress?: () => void; isDesktop: boolean; icon: LucideIcon }) {
+/** Kartu ringkasan: karakter, label, angka, keterangan. Susunannya sama di semua kartu supaya label & angka sebaris. */
+function StatTile({ label, value, badge, sub, onPress, isDesktop, character }: { label: string; value: string; badge?: React.ReactNode; sub: string; onPress?: () => void; isDesktop: boolean; character: MenuCharacterName }) {
   const { colors } = useTheme();
   return (
     <Card style={[styles.tile, { flexBasis: isDesktop ? '23%' : '47%' }]} onPress={onPress} accessibilityLabel={onPress ? `${label}: ${value}, ${sub}` : undefined}>
       <View style={styles.tileTop}>
-        <IconTile icon={icon} color={colors.primaryText} />
+        <MenuCharacter name={character} size={40} />
         {badge ?? (onPress ? <ChevronRight size={18} color={colors.textFaint} /> : null)}
       </View>
       <View style={{ gap: 2 }}>

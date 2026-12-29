@@ -1,7 +1,9 @@
-import { Lightbulb, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { formatRupiah } from '@shared/money';
 import { IconTile, Text } from '@/components';
+import { useCategories } from '@/features/data';
+import { MenuCharacter } from '@/features/menu/MenuCharacter';
+import { iconByName } from '@/lib/icons';
 import type { Insight } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
@@ -42,12 +44,10 @@ function rowOf(i: Insight): Row {
 /** `running`: periode belum selesai, jadi server membandingkan sampai hari yang sama saja (Laporan memakai periode penuh). */
 export function InsightCard({ items, running }: { items: Insight[]; running?: boolean }) {
   const { colors } = useTheme();
+  // Server hanya mengirim nama kategorinya; karakternya diambil dari daftar kategori.
+  const { data } = useCategories();
   if (!items.length) return null;
-  const look: Record<Tone, { Icon: LucideIcon; color: string }> = {
-    good: { Icon: TrendingDown, color: colors.income },
-    bad: { Icon: TrendingUp, color: colors.expense },
-    info: { Icon: Lightbulb, color: colors.transfer },
-  };
+  const tones: Record<Tone, string> = { good: colors.income, bad: colors.expense, info: colors.transfer };
   return (
     <View style={styles.list} accessibilityLabel="Ringkasan otomatis">
       {items.some((i) => 'previous' in i) ? (
@@ -57,10 +57,11 @@ export function InsightCard({ items, running }: { items: Insight[]; running?: bo
       ) : null}
       {items.map((i, idx) => {
         const r = rowOf(i);
-        const { Icon, color } = look[r.tone];
+        const color = tones[r.tone];
+        const cat = 'category' in i ? data?.items.find((c) => c.type === 'EXPENSE' && c.name === i.category) : undefined;
         return (
           <View key={idx} style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <IconTile icon={Icon} color={color} />
+            {'category' in i ? <IconTile icon={iconByName(cat?.icon)} color={cat?.color ?? color} /> : <MenuCharacter name={i.kind === 'projection' ? 'calendar' : 'reports'} size={40} />}
             <View style={styles.left}>
               <Text weight="600" numberOfLines={1}>
                 {r.title}

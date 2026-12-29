@@ -19,7 +19,7 @@ function character(name: string): LucideIcon {
   return Character as unknown as LucideIcon;
 }
 
-const { transfer, adjustment, ...choices } = Object.fromEntries(Object.keys(CATEGORY_ART).map((k) => [k, character(k)]));
+const { transfer, adjustment, over, ...choices } = Object.fromEntries(Object.keys(CATEGORY_ART).map((k) => [k, character(k)]));
 
 /** Karakter yang bisa dipilih pengguna untuk kategori/akun/target. Kunci = nama ikon yang disimpan di DB. */
 export const ICONS: Record<string, LucideIcon> = choices;
@@ -37,6 +37,7 @@ export const ACCOUNT_TYPE_ICON: Record<AccountType, string> = {
   CREDIT_CARD: 'credit-card',
 };
 
+export const OVER_ICON = over!;
 export const TRANSFER_ICON = transfer!;
 export const ADJUSTMENT_ICON = adjustment!;
 

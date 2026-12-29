@@ -13,6 +13,9 @@ const ART = {
   // Struk tagihan yang datang lagi tiap bulan.
   recurring:
     shape('M12 6H48V54l-6 -4 -6 4 -6 -4 -6 4 -6 -4 -6 4z', WHITE) + line('M20 14h20', LIGHT, 3) + face(30, 26, [1.5, 1.5]) + disc(49, 47, 11.5, CORAL) + line('M43.800 45.500a5.600 5.600 0 0 1 10 -1.200M54.200 48.500a5.600 5.600 0 0 1 -10 1.200M54.200 40.600v3.900h-3.900M43.800 53.400v-3.900h3.900', WHITE, 2.2),
+  // Timbangan: uang masuk melawan uang keluar.
+  ratio:
+    line('M32 14V54', NAVY, 5) + line('M9 14H55', NAVY, 5) + line('M9 14L3 34M9 14L15 34M55 14L49 34M55 14L61 34', NAVY, 2) + coin(9, 29, 5.500) + box(50, 25, 10, 9, 2, CORAL) + shape('M1.500 33H16.500Q16.500 42 9 42T1.500 33Z', BLUE) + shape('M47.500 33H62.500Q62.500 42 55 42T47.500 33Z', BLUE) + box(16, 52, 32, 9, 4, BLUE) + disc(32, 31, 15.500, GREEN) + face(32, 28) + disc(32, 9, 5, GOLD),
   // Lembar laporan berambut grafik batang.
   reports: box(11, 19, 11, 26, 3, CORAL) + box(26.5, 11, 11, 34, 3, GOLD) + box(42, 4, 11, 40, 3, GREEN) + box(7, 29, 50, 30, 9, BLUE) + face(32, 41, [1.500, -2]),
   // Empat kotak menu; dua yang atas mengintip.

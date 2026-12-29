@@ -73,6 +73,8 @@ export const CATEGORY_ART: Record<string, (c: string) => string> = {
   plane: (c) => shape('M45 27L51 8Q52 5 55 5H59Q62 5 61 9L58 34Z', c) + shape('M2 36Q4 21 24 21H52Q61 24 59 34Q56 46 42 46H16Q2 46 2 36Z', c) + face(20, 32, [-1.500, 0]) + shape('M34 36H49L43 57Q42 60 39 60H35Q32 60 33 57Z', PALE) + line('M36 28h1M43 28h1M50 28h1', WHITE, 4),
   // Perisai dana darurat.
   'shield-check': (c) => shape('M30 4Q32 3 34 4L56 11V30C56 45 46 55 32 61C18 55 8 45 8 30V11Z', c) + face(31, 27, [0.5, 0]) + badge(GREEN, 'M44.500 50.500l4 4 7 -8'),
+  // Perisai yang khawatir: jatah hari ini terlewati.
+  over: (c) => shape('M30 4Q32 3 34 4L56 11V30C56 45 46 55 32 61C18 55 8 45 8 30V11Z', c) + face(31, 27, [0, 1.500], 'worried') + badge(GOLD_DEEP, 'M50 44v7M50 56v.2'),
   // Koin yang berpindah.
   transfer: (c) => disc(32, 32, 19, GOLD) + face(32, 30, [2, 0]) + line('M7 27A26 26 0 0 1 49 12M49 3.500V13H39.500', NAVY, 8) + line('M57 37A26 26 0 0 1 15 52M15 60.500V51H24.500', NAVY, 8) + line('M7 27A26 26 0 0 1 49 12M49 3.500V13H39.500', c, 3.800) + line('M57 37A26 26 0 0 1 15 52M15 60.500V51H24.500', c, 3.800),
   // Kalkulator untuk mencocokkan saldo.
