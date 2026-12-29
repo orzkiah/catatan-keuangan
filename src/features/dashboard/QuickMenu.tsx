@@ -1,35 +1,26 @@
 import { router, type Href } from "expo-router";
-import {
-  BarChart3,
-  LayoutGrid,
-  PieChart,
-  PiggyBank,
-  Repeat,
-  type LucideIcon,
-} from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Card, Text } from "@/components";
-import { useTheme } from "@/theme/ThemeProvider";
+import { MenuCharacter, type MenuCharacterName } from "@/features/menu/MenuCharacter";
 import { spacing } from "@/theme/tokens";
 
-type Item = { icon: LucideIcon; label: string; href: Href };
+type Item = { character: MenuCharacterName; label: string; href: Href };
 
 // Empat menu yang paling sering dipakai; sisanya di "Semua menu" (halaman Profil & Lainnya).
 const ITEMS: Item[] = [
-  { icon: PieChart, label: "Anggaran", href: "/budget" },
-  { icon: PiggyBank, label: "Tabungan", href: "/savings" },
-  { icon: Repeat, label: "Tagihan", href: "/recurring" },
-  { icon: BarChart3, label: "Laporan", href: "/reports" },
-  { icon: LayoutGrid, label: "Semua menu", href: "/more" },
+  { character: "budget", label: "Anggaran", href: "/budget" },
+  { character: "savings", label: "Tabungan", href: "/savings" },
+  { character: "recurring", label: "Tagihan", href: "/recurring" },
+  { character: "reports", label: "Laporan", href: "/reports" },
+  { character: "more", label: "Semua menu", href: "/more" },
 ];
 
-/** Satu baris menu ikon di bawah kartu saldo. */
+/** Satu baris menu berkarakter di bawah kartu saldo. */
 export function QuickMenu() {
-  const { colors } = useTheme();
   return (
     <Card padded={false}>
       <View style={styles.row}>
-        {ITEMS.map(({ icon: Icon, label, href }) => (
+        {ITEMS.map(({ character, label, href }) => (
           <Pressable
             key={label}
             onPress={() => router.navigate(href)}
@@ -42,11 +33,7 @@ export function QuickMenu() {
             ]}
             testID={`quick-${label}`}
           >
-            <View
-              style={[styles.icon, { backgroundColor: colors.primarySoft }]}
-            >
-              <Icon size={22} color={colors.primaryText} strokeWidth={2} />
-            </View>
+            <MenuCharacter name={character} />
             <Text
               variant="tiny"
               align="center"
@@ -78,11 +65,4 @@ const styles = StyleSheet.create({
   // Kolom "Semua menu" sedikit lebih lebar agar labelnya muat di HP sempit (360 px).
   wide: { flex: 1.3 },
   label: { fontSize: 11, lineHeight: 14 },
-  icon: {
-    width: 48,
-    height: 48,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-  },
 });

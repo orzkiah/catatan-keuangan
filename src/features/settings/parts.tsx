@@ -3,6 +3,7 @@ import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, IconTile, PasswordField, Sheet, Text, TextField, useToast } from '@/components';
+import { MenuCharacter, type MenuCharacterName } from '@/features/menu/MenuCharacter';
 import { PasswordChecklist } from '@/features/auth/PasswordChecklist';
 import { validateEmail, validatePassword } from '@/features/auth/validation';
 import { errorMessage, useAuth } from '@/lib/auth';
@@ -12,6 +13,7 @@ import { radius, spacing } from '@/theme/tokens';
 
 export function MenuRow({
   icon: Icon,
+  character,
   label,
   value,
   hint,
@@ -20,7 +22,6 @@ export function MenuRow({
   testID,
   boxed,
 }: {
-  icon: LucideIcon;
   label: string;
   value?: string;
   hint?: string;
@@ -29,7 +30,7 @@ export function MenuRow({
   testID?: string;
   /** Tiap menu jadi kartu sendiri dengan jarak antar-baris. */
   boxed?: boolean;
-}) {
+} & ({ icon: LucideIcon; character?: undefined } | { character: MenuCharacterName; icon?: undefined })) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -43,7 +44,7 @@ export function MenuRow({
         { backgroundColor: pressed || hovered ? colors.surfaceAlt : boxed ? colors.surface : 'transparent' },
       ]}
     >
-      <IconTile icon={Icon} color={danger ? colors.expense : colors.primaryText} />
+      {character ? <MenuCharacter name={character} size={40} /> : <IconTile icon={Icon} color={danger ? colors.expense : colors.primaryText} />}
       <View style={{ flex: 1, minWidth: 0, paddingVertical: spacing.sm }}>
         <Text weight="600" color={danger ? 'expense' : 'text'}>
           {label}

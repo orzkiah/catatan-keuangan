@@ -12,6 +12,7 @@ import { uploadFile } from '@/lib/files';
 import { ocrSupported, scanReceipt, type ScanResult } from '@/lib/ocr';
 import { enqueue, isNetworkError } from '@/lib/offline';
 import { resolveDetected, saveRule } from '@/features/autocapture/store';
+import { celebrate } from '@/features/celebrate/SaveCelebration';
 import { FavoriteChips, readLastPick, saveLastPick, useFavorites } from '@/features/transactions/quickEntry';
 import { PAYMENT_METHOD_LABEL, type Account, type Category, type PaymentMethod, type Transaction, type TxStatus } from '@/lib/types';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -248,8 +249,10 @@ export default function TransactionForm() {
         if (receipt) await uploadFile(fetchRaw, `/transactions/${res.transaction.id}/attachments`, receipt).catch(() => toast('Transaksi tersimpan, tapi foto struk gagal dilampirkan.', 'error'));
       }
       refreshFinance();
-      toast(editId ? 'Transaksi diperbarui' : 'Transaksi tersimpan');
       finish(addAnother);
+      // Mengisi beruntun, mengubah, transfer, dan yang masih tertunda cukup pesan singkat.
+      if (editId || addAnother || body.type === 'TRANSFER' || body.status !== 'COMPLETED') toast(editId ? 'Transaksi diperbarui' : 'Transaksi tersimpan');
+      else celebrate({ type: body.type, amount: body.amount ?? 0, name: body.name, date: body.date ?? todayJakarta(), account: accounts.data?.items.find((a) => a.id === accountId)?.name });
     } catch (e) {
       // Tanpa sinyal: transaksi baru disimpan di HP dan dikirim otomatis saat online (edit tetap butuh koneksi).
       if (!editId && isNetworkError(e)) {

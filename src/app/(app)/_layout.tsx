@@ -1,6 +1,7 @@
 import { Redirect, Stack } from 'expo-router';
 import { Platform, View } from 'react-native';
 import { AutoCaptureSync } from '@/features/autocapture/store';
+import { SaveCelebration } from '@/features/celebrate/SaveCelebration';
 import { AppLockGate } from '@/features/lock/AppLock';
 import { OfflineBanner } from '@/features/shell/OfflineBanner';
 import { Sidebar } from '@/features/shell/Sidebar';
@@ -50,6 +51,7 @@ export default function AppLayout() {
       </View>
       <AutoCaptureSync />
       <OfflineBanner />
+      <SaveCelebration />
       <AppLockGate />
     </View>
   );

@@ -8,6 +8,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { DATE_FORMATS, formatDMY, todayJakarta } from '@shared/dates';
 import { CURRENCIES } from '@shared/money';
 import { Badge, Button, Card, Divider, ErrorState, IconTile, Loading, Screen, Segmented, Select, SwitchRow, Text, useConfirm, useToast } from '@/components';
+import { isSoundOn, setSoundOn, soundAvailable } from '@/features/celebrate/sound';
 import { PinSheet } from '@/features/lock/AppLock';
 import { PrefsSheet } from '@/features/notifications/PrefsSheet';
 import { ConfirmPasswordSheet, MenuRow } from '@/features/settings/parts';
@@ -34,8 +35,10 @@ export default function SettingsScreen() {
   const [pinMode, setPinMode] = useState<'set' | 'change' | 'disable' | null>(null);
   const [bioOk, setBioOk] = useState(false);
   const [bioOn, setBioOn] = useState(false);
+  const [sound, setSound] = useState(true);
   useEffect(() => {
     hasPin().then(setPinOn);
+    isSoundOn().then(setSound);
     bioAvailable().then(setBioOk);
     bioEnabled().then(setBioOn);
   }, []);
@@ -274,6 +277,18 @@ export default function SettingsScreen() {
             );
           })}
         </View>
+        {soundAvailable ? (
+          <SwitchRow
+            title="Suara saat menyimpan"
+            hint="Ikut diam saat HP dalam mode senyap"
+            value={sound}
+            onChange={(v) => {
+              setSound(v);
+              void setSoundOn(v);
+            }}
+            testID="settings-sound"
+          />
+        ) : null}
       </Card>
 
       <AutoCaptureSetting title={<Group title="Catat otomatis" />} />
